@@ -216,7 +216,7 @@ export function ExerciseInsights({
         <View style={styles.tabBody}>
           {tab === 'history' ? <ExerciseHistory sessions={sessions} unit={unit} /> : null}
           {tab === 'charts' ? <ExerciseCharts sessions={sessions} unit={unit} /> : null}
-          {tab === 'records' ? <ExerciseRecords sessions={sessions} unit={unit} /> : null}
+          {tab === 'records' ? <ExerciseRecords sessions={sessions} unit={unit} goalKey={logKey} /> : null}
         </View>
       )}
     </View>

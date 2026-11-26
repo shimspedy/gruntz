@@ -47,6 +47,8 @@ export const FAILURE_MESSAGE: Record<TeamFailure, string> = {
   'already-in-team': 'You are already in that team.',
   'too-many-teams': `You can be in up to ${MAX_TEAMS} teams. Leave one to join another.`,
   'rate-limited': 'Too many tries in a row. Wait a while, then try again.',
+  'not-leader': 'Only a team leader can do that.',
+  invalid: 'That plan can’t be shared. Pick another and try again.',
   error: 'That didn’t go through. Check your connection and try again.',
 };
 

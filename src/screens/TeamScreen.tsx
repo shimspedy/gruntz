@@ -4,7 +4,9 @@ import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { fetchMyTeams, leaveTeam, nudgeTeammate, removeTeamMember, rotateInviteCode, setTeamVisibility, syncTeamStatus, type Team, type TeamFailure, type TeamMember } from '../services/teams';
+import { fetchMyTeams, leaveTeam, nudgeTeammate, removeTeamMember, rotateInviteCode, setTeamPtPlan, setTeamVisibility, syncTeamStatus, type Team, type TeamFailure, type TeamMember } from '../services/teams';
+import { getWorkoutPlan } from '../data/workoutPlans';
+import { usePlanLibraryStore } from '../store/usePlanLibraryStore';
 import { loadProfilePhotoLocation } from '../services/profilePhoto';
 import { useChromePrefs } from '../store/useUiStore';
 import type { RootStackParamList } from '../types/navigation';
@@ -222,6 +224,7 @@ export default function TeamScreen() {
               Listed under Communities: anyone can find and join it.{team.description ? ` “${team.description}”` : ''}
             </Text>
           ) : null}
+          <TeamPlanCard team={team} onChanged={load} />
           <Text variant="overline" tone="secondary" style={styles.label}>
             {team.members.length === 1 ? '1 athlete' : `${team.members.length} athletes`}
           </Text>
@@ -341,6 +344,48 @@ function MemberPhoto({ member }: { member: TeamMember }) {
   );
 }
 
+/**
+ * The team's PT plan. A leader shares the library plan they are following; everyone
+ * else opens it from here. Unofficial: it organises training, it is not an order.
+ */
+function TeamPlanCard({ team, onChanged }: { team: Team; onChanged: () => Promise<void> | void }) {
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const myPlanId = usePlanLibraryStore((s) => s.activePlanId);
+  const [saving, setSaving] = useState(false);
+  const plan = team.ptPlanId ? getWorkoutPlan(team.ptPlanId) : undefined;
+  const mine = myPlanId ? getWorkoutPlan(myPlanId) : undefined;
+  if (!team.ptSupported || (!plan && !(team.isLeader && mine))) return null;
+
+  const set = async (planId: string | null) => {
+    setSaving(true);
+    const result = await setTeamPtPlan(team.id, planId);
+    setSaving(false);
+    if (!result.ok) { toast(FAILURE_MESSAGE[result.reason], { tone: 'error', icon: 'alert' }); return; }
+    haptic.success();
+    toast(planId ? 'Team plan shared' : 'Team plan cleared', { icon: 'check' });
+    await onChanged();
+  };
+
+  return (
+    <View style={[styles.inviteCard, { marginTop: space.md, flexDirection: 'column', alignItems: 'stretch' }]}>
+      <Text variant="subhead" tone="secondary">Team PT plan</Text>
+      <Text variant="headline" style={{ marginTop: 4 }}>{plan ? plan.title : 'No team plan yet'}</Text>
+      <Text variant="footnote" tone="tertiary" style={{ marginTop: 2 }}>
+        {plan ? `${plan.summary.duration_weeks ?? '–'} weeks · ${plan.summary.days_per_week ?? '–'} days a week${team.ptNote ? ` · ${team.ptNote}` : ''}` : `Share ${mine?.title} so the team trains the same plan.`}
+      </Text>
+      {plan ? <Button title="Open plan" size="md" variant="secondary" style={{ marginTop: space.md }} onPress={() => navigation.navigate('LibraryPlanDetail', { planId: plan.id })} /> : null}
+      {team.isLeader && mine && mine.id !== plan?.id ? (
+        <Button title={plan ? `Switch to ${mine.title}` : 'Share my current plan'} size="md" variant={plan ? 'secondary' : 'primary'} disabled={saving} style={{ marginTop: space.sm }} onPress={() => void set(mine.id)} />
+      ) : null}
+      {team.isLeader && plan ? (
+        <Tap feedback="opacity" hitSlop={8} onPress={() => void set(null)} style={{ marginTop: space.sm, alignSelf: 'center' }} accessibilityLabel="Clear team plan">
+          <Text variant="footnote" tone="tertiary">Clear team plan</Text>
+        </Tap>
+      ) : null}
+    </View>
+  );
+}
+
 function RosterRow({ member, last, onOptions }: { member: TeamMember; last: boolean; onOptions?: () => void }) {
   return (
     <View
@@ -360,6 +405,7 @@ function RosterRow({ member, last, onOptions }: { member: TeamMember; last: bool
         <Text variant="footnote" tone="tertiary" style={{ marginTop: 2 }} numberOfLines={1}>
           {member.role === 'leader' ? 'Leader · ' : ''}
           {member.trainedToday ? 'Trained today' : `${STATUS_LABEL[member.status]} · ${relativeTime(member.updatedAt)}`}
+          {member.test ? ` · ${member.test.label} ${member.test.points}${member.test.passing === true ? ' pass' : member.test.passing === false ? ' not yet' : ''}` : ''}
         </Text>
       </View>
       <View style={styles.rosterStat}>

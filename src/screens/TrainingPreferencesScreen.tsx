@@ -14,6 +14,7 @@ import { haptic } from '../ui/haptics';
 import { toast } from '../ui/Toast';
 import { color, space } from '../ui/tokens';
 import { KG_PER_LB } from '../utils/units';
+import { isMilitaryProfile } from '../features/serviceAudience';
 
 const GOALS = ['Build Muscle', 'Get Stronger', 'Lose Fat', 'Improve Endurance', 'Start Moving', 'Build Discipline', 'Military Prep'];
 const LEVELS: UserProfile['fitness_level'][] = ['beginner', 'intermediate', 'advanced'];
@@ -24,6 +25,13 @@ const GEAR: { id: string; label: string }[] = [
   { id: 'home', label: 'Dumbbells or bands' },
   { id: 'pool', label: 'Pool' },
   { id: 'ruck', label: 'Ruck' },
+];
+const EVENTS: { id: NonNullable<UserProfile['target_event']>; label: string; military?: boolean }[] = [
+  { id: '5k', label: '5K' },
+  { id: '10k', label: '10K' },
+  { id: 'half_marathon', label: 'Half marathon' },
+  { id: 'ruck_march', label: 'Ruck march', military: true },
+  { id: 'boot_camp', label: 'Boot camp', military: true },
 ];
 const INTENSITY: UserProfile['preferred_intensity'][] = ['low', 'moderate', 'high'];
 // Age drives real programming — adaptiveCoach and baseCampWorkouts soften volume and
@@ -54,6 +62,8 @@ export default function TrainingPreferencesScreen() {
   const setProfile = useUserStore((s) => s.setProfile);
 
   const [goals, setGoals] = useState<string[]>(profile?.goals ?? []);
+  // Follows the draft, so ticking Military Prep here shows the pool and ruck gear at once.
+  const military = isMilitaryProfile({ goals, service_status: profile?.service_status });
   const [level, setLevel] = useState(profile?.fitness_level ?? 'beginner');
   const [days, setDays] = useState(profile?.workout_days_per_week ?? 4);
   const [minutes, setMinutes] = useState(profile?.preferred_session_minutes ?? 30);
@@ -63,6 +73,8 @@ export default function TrainingPreferencesScreen() {
   const [age, setAge] = useState<NonNullable<UserProfile['age_range']> | undefined>(profile?.age_range);
   const metric = profile?.settings.units === 'metric';
   const [bodyWeight, setBodyWeight] = useState<number | undefined>(profile?.body_weight_lbs);
+  const [event, setEvent] = useState<UserProfile['target_event']>(profile?.target_event);
+  const events = EVENTS.filter((e) => military || !e.military);
 
   if (!profile) {
     return (
@@ -84,14 +96,16 @@ export default function TrainingPreferencesScreen() {
       fitness_level: level,
       workout_days_per_week: days,
       preferred_session_minutes: minutes,
-      available_equipment: gear,
+      available_equipment: military ? gear : gear.filter((g) => g !== 'pool' && g !== 'ruck'),
       has_gym_access: gear.includes('gym'),
-      has_pool_access: gear.includes('pool'),
-      has_ruck_access: gear.includes('ruck'),
+      has_pool_access: military && gear.includes('pool'),
+      has_ruck_access: military && gear.includes('ruck'),
       preferred_intensity: intensity,
       movement_limitations: limits,
       age_range: age,
       body_weight_lbs: bodyWeight,
+      // A military-only event can't stay set after Military Prep is dropped.
+      target_event: events.some((e) => e.id === event) ? event : undefined,
     });
     if (profile.settings.notifications_enabled) {
       const [hour, minute] = (profile.settings.reminder_time || '07:00').split(':').map(Number);
@@ -124,6 +138,13 @@ export default function TrainingPreferencesScreen() {
           ))}
         </Section>
 
+        <Section title="Training for">
+          <Chip label="Nothing specific" active={!event} onPress={() => setEvent(undefined)} />
+          {events.map((e) => (
+            <Chip key={e.id} label={e.label} active={event === e.id} onPress={() => setEvent(e.id)} />
+          ))}
+        </Section>
+
         <Section title="Experience">
           {LEVELS.map((l) => (
             <Chip key={l} label={cap(l)} active={level === l} onPress={() => setLevel(l)} />
@@ -143,7 +164,7 @@ export default function TrainingPreferencesScreen() {
         </Section>
 
         <Section title="Equipment">
-          {GEAR.map((g) => (
+          {GEAR.filter((g) => military || (g.id !== 'pool' && g.id !== 'ruck')).map((g) => (
             <Chip key={g.id} label={g.label} active={gear.includes(g.id)} onPress={() => toggle(gear, setGear, g.id)} />
           ))}
         </Section>

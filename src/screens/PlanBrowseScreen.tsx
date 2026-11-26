@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlanCard, PlanRow } from '../components/PlanCards';
 import { TabHeader } from '../components/TabHeader';
 import { useTabChromeInset } from '../navigation/TabBar';
-import { allPlans, planCategories, PLAN_COUNT, type WorkoutPlan } from '../data/workoutPlans';
+import { planCategories, planCountFor, plansFor, type WorkoutPlan } from '../data/workoutPlans';
 import { EQUIPMENT_LABEL } from '../features/planDisplay';
 import { effectiveEquipmentAccess, recommendPlans } from '../features/planRecommend';
 import { usePlanFollowers } from '../hooks/usePlanFollowers';
@@ -19,6 +19,7 @@ import { Segmented } from '../ui/Segmented';
 import { Text } from '../ui/Text';
 import { color, radius, space } from '../ui/tokens';
 import { useContentSize } from '../ui/useContentSize';
+import { isMilitaryProfile } from '../features/serviceAudience';
 
 const LEVEL_FILTERS: (string | null)[] = [null, 'beginner', 'intermediate', 'advanced'];
 const GEAR_FILTERS: (WorkoutPlan['match']['equipment_access'] | null)[] = [null, 'none', 'minimal'];
@@ -59,6 +60,7 @@ export default function PlanBrowseScreen() {
   const isTab = useRoute().name === 'Plans';
   const tabBottom = useTabChromeInset();
   const profile = useUserStore((s) => s.profile);
+  const military = isMilitaryProfile(profile);
   const activeId = usePlanLibraryStore((s) => s.activePlanId);
   const [kind, setKind] = useState<Kind>('program');
   const [category, setCategory] = useState<string | null>(null);
@@ -73,12 +75,12 @@ export default function PlanBrowseScreen() {
 
   const followers = usePlanFollowers();
   const matched = useMemo(() => (profile ? recommendPlans(profile, 8, followers) : []), [profile, followers]);
-  const categories = useMemo(() => planCategories(kind), [kind]);
+  const categories = useMemo(() => planCategories(kind, military), [kind, military]);
 
   const plans = useMemo(() => {
-    const inCategory = category ? new Set(planCategories().find((c) => c.id === category)?.plan_ids ?? []) : null;
+    const inCategory = category ? new Set(planCategories(undefined, military).find((c) => c.id === category)?.plan_ids ?? []) : null;
     const q = query.trim().toLowerCase();
-    return allPlans().filter(
+    return plansFor(military).filter(
       (p) =>
         p.kind === kind &&
         (!inCategory || inCategory.has(p.id)) &&
@@ -89,7 +91,7 @@ export default function PlanBrowseScreen() {
         (!gear || (gear === 'gym' ? true : gear === 'minimal' ? effectiveEquipmentAccess(p) !== 'gym' : effectiveEquipmentAccess(p) === 'none')) &&
         (!q || p.title.toLowerCase().includes(q) || (p.summary.main_goal ?? '').toLowerCase().includes(q) || p.match.goals.some((g) => g.toLowerCase().includes(q))),
     );
-  }, [kind, category, days, level, gear, query]);
+  }, [kind, category, days, level, gear, query, military]);
 
   // Filtering while scrolled deep into another list otherwise leaves you mid-nowhere.
   const resetTop = () => list.current?.scrollToOffset({ offset: 0, animated: false });
@@ -150,7 +152,7 @@ export default function PlanBrowseScreen() {
             setQuery(t);
             resetTop();
           }}
-          placeholder={`Search ${PLAN_COUNT} plans`}
+          placeholder={`Search ${planCountFor(military)} plans`}
           placeholderTextColor={color.textTertiary}
           style={styles.searchInput}
           selectionColor={color.accent}

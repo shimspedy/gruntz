@@ -138,8 +138,8 @@ test('a previous-day option expires and custom routines honor today’s choice',
   assert.equal(env.session.getState().exercises[0].sets.length, 3);
   env.session.getState().discard();
   env.readiness.trainingChoice = { date: pure('src/utils/dateKey.ts').getLocalDateKey(), mode: 'shorter' };
-  const plan = env.load('src/data/workoutPlans.ts').allPlans()[0];
-  const video = plan.days[0].exercises.find(e => e.video_key).video_key;
+  // A strength exercise: Gruntz's own cardio plans lead the library and are timed.
+  const video = env.load('src/data/workoutPlans.ts').allPlans().flatMap((p) => p.days[0].exercises).find((e) => e.video_key && e.measure === 'reps').video_key;
   env.session.getState().startRoutine({ id: 'test', name: 'Custom', items: [{ key: video, sets: 3, reps: 10, rest: 60 }] }, '2026-10-26');
   assert.equal(env.session.getState().exercises[0].requiredSets, 2);
 });

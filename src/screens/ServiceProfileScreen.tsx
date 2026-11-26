@@ -12,6 +12,11 @@ import { Text } from '../ui/Text';
 import { haptic } from '../ui/haptics';
 import { color, radius, space } from '../ui/tokens';
 import { BRANCH_LABEL } from './TestScreen';
+import { Sheet } from '../ui/Sheet';
+import { getLocalDateKey } from '../utils/dateKey';
+import { hasCombatStandard, scoringAge } from '../features/officialScoring';
+
+const AGES = Array.from({ length: 49 }, (_, i) => 17 + i);
 
 const BRANCHES: ServiceBranch[] = ['army', 'marines', 'navy', 'air_force', 'space_force', 'coast_guard', 'general'];
 const STATUSES: { id: ServiceStatus; label: string }[] = [
@@ -32,6 +37,10 @@ export default function ServiceProfileScreen() {
   const branch = profile?.service_branch ?? 'general';
   const tests = getTestsForBranch(branch);
   const selectedTest = tests.some((t) => t.id === profile?.fitness_test_type) ? profile?.fitness_test_type : branchDefaultTest[branch];
+
+  const [ageSheet, setAgeSheet] = React.useState(false);
+  const age = scoringAge(profile);
+  const combatAvailable = !!selectedTest && hasCombatStandard(selectedTest);
 
   const update = (patch: Partial<NonNullable<typeof profile>>) => {
     // Every row was a silent no-op before the profile loaded, which looked like the
@@ -74,12 +83,36 @@ export default function ServiceProfileScreen() {
           ))}
         </Choice>
 
+        <Choice label="Scoring">
+          <Option title="Male chart" selected={profile?.scoring_sex === 'male'} onPress={() => update({ scoring_sex: 'male' })} />
+          <Option title="Female chart" selected={profile?.scoring_sex === 'female'} onPress={() => update({ scoring_sex: 'female' })} />
+          <Option title="Age" subtitle={age ? `${age} · sets your chart age group` : 'Sets your chart age group'} selected={false} onPress={() => setAgeSheet(true)} />
+          {combatAvailable ? (
+            <Option
+              title="Combat arms standard"
+              subtitle={branch === 'army' ? 'Combat MOS: sex-neutral chart, 350 to pass' : 'Combat arms MOS: male chart, 210 to pass'}
+              selected={!!profile?.combat_standard}
+              onPress={() => update({ combat_standard: !profile?.combat_standard })}
+            />
+          ) : null}
+        </Choice>
+        <Text variant="footnote" tone="tertiary" style={styles.intro}>
+          The official score charts are normed by age and sex. Points on your Test tab are unofficial estimates.
+        </Text>
+
         <Choice label="Status">
           {STATUSES.map((s) => (
             <Option key={s.id} title={s.label} selected={profile?.service_status === s.id} onPress={() => update({ service_status: s.id })} />
           ))}
         </Choice>
       </ScrollView>
+      <Sheet visible={ageSheet} onClose={() => setAgeSheet(false)} title="Age" scrollable>
+        <View style={{ paddingBottom: space.sm }}>
+          {AGES.map((a) => (
+            <Option key={a} title={a === 65 ? '65 or older' : String(a)} selected={age === a} onPress={() => { update({ scoring_age: a, scoring_age_on: getLocalDateKey() }); setAgeSheet(false); }} />
+          ))}
+        </View>
+      </Sheet>
     </View>
   );
 }

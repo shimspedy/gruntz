@@ -11,6 +11,7 @@ import { color, font, space } from '../../ui/tokens';
 import { ExerciseVideo } from '../ExerciseVideo';
 import { ExerciseInsights } from './ExerciseInsights';
 import { SetTable } from './SetTable';
+import { describePlates, overloadSuggestion, platesFor, BAR_WEIGHT } from '../../features/gymTools';
 
 export const ExercisePage = React.memo(function ExercisePage({
   exercise,
@@ -50,6 +51,10 @@ export const ExercisePage = React.memo(function ExercisePage({
   const removeSet = useSessionStore((st) => st.removeSet);
   const removeExercise = useSessionStore((st) => st.removeExercise);
   const replaceExercise = useSessionStore((st) => st.replaceExercise);
+  const unit = units === 'metric' ? 'kg' : 'lb';
+  const working = exercise.sets.filter((st) => !st.warmup);
+  const barbell = !!ex?.equipment.some((item) => /barbell|trap bar|hex bar/i.test(item));
+  const nudge = exercise.weighted && exercise.kind === 'reps' ? overloadSuggestion(previous, working[0]?.reps, unit) : null;
   const alternative = ex?.gym_alternative_id ? getExerciseById(ex.gym_alternative_id) : undefined;
   // Sized so the set table starts above the fold: logging is the job, the video is the reference.
   // Height-capped too: on a wide window 60% of the width pushed the table off screen.
@@ -76,7 +81,23 @@ export const ExercisePage = React.memo(function ExercisePage({
     const message = `Removing ${name} means it won’t count toward today’s mission.`;
     const canWarmup = !exercise.sets.some((st) => st.warmup);
     const warmupLabel = 'Add warm-up sets';
+    const plateLabel = 'Plate math';
+    // Today's typed weight first; otherwise last session's, converted if it was logged in the other unit.
+    const last = previous?.find((st) => st.weight);
+    const lastWeight = last?.weight ? (last.unit && last.unit !== unit ? (unit === 'kg' ? last.weight * 0.45359237 : last.weight / 0.45359237) : last.weight) : undefined;
+    const rawTarget = working.find((st) => st.weight)?.weight ?? lastWeight;
+    const target = rawTarget ? Math.round(rawTarget * 10) / 10 : undefined;
+    const showPlates = () => {
+      const load = target ? platesFor(target, unit) : null;
+      Alert.alert(
+        target ? `${target} ${unit} on a ${BAR_WEIGHT[unit]} ${unit} bar` : 'Plate math',
+        !target ? 'Enter a weight in your first set to see the plates for each side.'
+          : !load ? 'That is the empty bar or lighter.'
+          : `${describePlates(load, unit)}${load.exact ? '' : `\nClosest with standard plates: ${load.loaded} ${unit}`}`,
+      );
+    };
     const options = [
+      ...(barbell ? [plateLabel] : []),
       ...(canWarmup ? [warmupLabel] : []),
       ...(alternative ? [`Replace with ${alternative.name}`] : []),
       'Remove exercise',
@@ -91,7 +112,8 @@ export const ExercisePage = React.memo(function ExercisePage({
         { title: name, message, options, destructiveButtonIndex: options.length - 2, cancelButtonIndex: options.length - 1, userInterfaceStyle: 'dark' },
         (i) => {
           const chosen = options[i];
-          if (chosen === warmupLabel) addWarmup();
+          if (chosen === plateLabel) showPlates();
+          else if (chosen === warmupLabel) addWarmup();
           else if (alternative && chosen?.startsWith('Replace with')) replace();
           else if (chosen === 'Remove exercise') remove();
         },
@@ -99,6 +121,7 @@ export const ExercisePage = React.memo(function ExercisePage({
       return;
     }
     Alert.alert(name, message, [
+      ...(barbell ? [{ text: plateLabel, onPress: showPlates }] : []),
       ...(canWarmup ? [{ text: warmupLabel, onPress: addWarmup }] : []),
       ...(alternative ? [{ text: `Replace with ${alternative.name}`, onPress: replace }] : []),
       { text: 'Remove exercise', style: 'destructive' as const, onPress: remove },
@@ -157,6 +180,12 @@ export const ExercisePage = React.memo(function ExercisePage({
       <Text variant="footnote" tone="tertiary" style={styles.sectionTag}>
         {exercise.section} · {exercise.requiredSets} {exercise.requiredSets === 1 ? 'set' : 'sets'} to complete
       </Text>
+
+      {nudge ? (
+        <Text variant="footnote" tone="accent" style={styles.sectionTag}>
+          {`Every set hit ${working[0]?.reps} reps at ${nudge.from} ${unit} last time. Try ${nudge.to} ${unit}.`}
+        </Text>
+      ) : null}
 
       <SetTable
         exercise={exercise}

@@ -85,6 +85,7 @@ import { startRetentionLifecycle } from '../services/retentionLifecycle';
 import { trackRetentionEvent } from '../services/retentionAnalytics';
 import { resolveNotificationLink } from './notificationLink';
 import { startMetaInstallTracking } from '../services/metaInstallTracking';
+import { isMilitaryProfile } from '../features/serviceAudience';
 
 
 /** How long an entitlement check stays fresh before the next foreground re-checks. */
@@ -185,7 +186,7 @@ const theme = {
 function MainTabs() {
   const insets = useSafeAreaInsets();
   // The branch fitness-test board only makes sense for Military Prep; everyone else gets Plans.
-  const military = useUserStore((s) => !!s.profile?.goals.includes('Military Prep'));
+  const military = useUserStore((s) => isMilitaryProfile(s.profile));
   return (
     <Animated.View entering={FadeIn.duration(420)} style={styles.fill}>
       <Tabs.Navigator

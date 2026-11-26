@@ -8,6 +8,7 @@ const ts = require('typescript');
 const DATA = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../src/data/workoutPlans.json'), 'utf8'));
 const workoutPlans = {
   allPlans: () => DATA.plans,
+  plansFor: () => DATA.plans,
   planExercises: () => DATA.exercises,
 };
 
@@ -17,7 +18,7 @@ function loadRecommend() {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
   }).outputText;
   const module = { exports: {} };
-  const req = (name) => (name === '../data/workoutPlans' ? workoutPlans : name === '../types' ? {} : require(name));
+  const req = (name) => (name === '../data/workoutPlans' ? workoutPlans : name === '../types' ? {} : name === './serviceAudience' ? { isMilitaryProfile: () => true } : name === '../data/gruntzPlans' ? { BROWSE_ONLY_PLAN_IDS: new Set() } : require(name));
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`, { filename })(req, module, module.exports);
   return module.exports;
 }

@@ -15,7 +15,7 @@ import { getProgramById } from '../data/programs';
 import { getFocusedProgramWorkout } from '../data/programWorkouts';
 import { getPlanWeek, pickHero } from '../features/plan';
 import { useTabChromeInset } from '../navigation/TabBar';
-import { PLAN_COUNT, type WorkoutPlan } from '../data/workoutPlans';
+import { planCountFor, type WorkoutPlan } from '../data/workoutPlans';
 import { displayTitle, planDayHero } from '../features/planDisplay';
 import { nextPlanDay, useActivePlanDeferred, usePlanLibraryStore } from '../store/usePlanLibraryStore';
 import { useProgramStore } from '../store/useProgramStore';
@@ -40,6 +40,8 @@ import { getTodaysTrainingChoice, getTrainingFocus } from '../features/trainingF
 import { trackRetentionEvent } from '../services/retentionAnalytics';
 import { useNow } from '../hooks/useNow';
 import { getLocalDateKey, parseLocalDateKey } from '../utils/dateKey';
+import { isMilitaryProfile } from '../features/serviceAudience';
+import { useActivityStatus } from '../hooks/useRunTracker';
 
 const CATEGORIES: { id: MovementCard['category']; label: string }[] = [
   { id: 'total_body', label: 'Total body' },
@@ -62,6 +64,11 @@ export default function TrainScreen() {
   const program = useProgramStore((s) => s.selectedProgram);
   const week = useProgramStore((s) => s.currentWeek);
   const profile = useUserStore((s) => s.profile);
+  // Ruck, swim and the GPS tracker are military training; civilians keep the gym.
+  const military = isMilitaryProfile(profile);
+  // A recording already under way must stay one tap away, whoever started it.
+  const trackerActive = !!useActivityStatus().sessionId;
+  const categories = military ? CATEGORIES : CATEGORIES.filter((c) => c.id !== 'ruck' && c.id !== 'swim');
   const claimed = useUserStore((s) => s.progress.claimed_missions);
   const checkIns = useReadinessStore((s) => s.checkIns);
   const testScores = useReadinessStore((s) => s.testScores);
@@ -233,7 +240,7 @@ export default function TrainScreen() {
         style={[styles.section, { marginTop: space.xxl }]}
       />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {CATEGORIES.map((c) => (
+        {categories.map((c) => (
           <Chip key={c.id} label={c.label} active={c.id === category} onPress={() => setCategory(c.id)} />
         ))}
       </ScrollView>
@@ -245,7 +252,7 @@ export default function TrainScreen() {
 
       <SectionTitle title="Field Tools" style={[styles.section, { marginTop: space.xxl }]} />
       <View style={{ gap: space.md, paddingHorizontal: space.gutter }}>
-        <ToolRow icon="run" title="Run or ruck" subtitle="GPS distance, pace and elevation" onPress={() => navigation.navigate('RunTracker')} />
+        {military || trackerActive ? <ToolRow icon="run" title="Run or ruck" subtitle="GPS distance, pace and elevation" onPress={() => navigation.navigate('RunTracker')} /> : null}
         <ToolRow
           icon="pulse"
           title="Readiness check-in"
@@ -253,7 +260,7 @@ export default function TrainScreen() {
           onPress={() => useUiStore.getState().setReadiness(true)}
         />
         <ToolRow icon="list" title="Exercise library" subtitle={`${EXERCISE_LIBRARY.length} movements with video`} onPress={() => navigation.navigate('ExerciseLibrary')} />
-        <ToolRow icon="book" title="Workout plans" subtitle={`${PLAN_COUNT} plans with video`} onPress={() => navigation.navigate('PlanBrowse')} />
+        <ToolRow icon="book" title="Workout plans" subtitle={`${planCountFor(military)} plans with video`} onPress={() => navigation.navigate('PlanBrowse')} />
         {program && !activePlan && !planPending ? <ToolRow icon="calendar" title="Weekly plan" subtitle="Seven days at a glance" onPress={() => navigation.navigate('Plan')} /> : null}
       </View>
     </ScrollView>

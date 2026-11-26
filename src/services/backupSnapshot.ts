@@ -101,7 +101,7 @@ async function removeStores(keys: string[]): Promise<void> {
 }
 
 /** Off by default, and never switched on by a backup: see `captureSnapshot` and `keepSocialSwitches`. */
-const SOCIAL_SWITCHES = ['shareWorkoutsWithTeams', 'teamNotifications', 'discoverable', 'followsAthletes'] as const;
+const SOCIAL_SWITCHES = ['shareWorkoutsWithTeams', 'teamNotifications', 'discoverable', 'followsAthletes', 'shareTestWithTeams'] as const;
 
 /**
  * A restore keeps this phone's current sharing switches, whatever the backup holds
@@ -295,11 +295,11 @@ export function validateSnapshot(value: unknown): [string, string][] {
     const state = parsed.state;
     const recordKeys: Record<string, string[]> = {
       '@gruntz_user': ['progress'], '@gruntz_exercise_log': ['logs'],
-      '@gruntz_exercise_notes': ['notes'], '@gruntz_readiness': ['testScores', 'targetScores'],
+      '@gruntz_exercise_notes': ['notes', 'goals'], '@gruntz_readiness': ['testScores', 'targetScores'],
       '@gruntz_plan_library': ['progressByPlan'],
     };
     const arrayKeys: Record<string, string[]> = {
-      '@gruntz_user': ['achievements'], '@gruntz_readiness': ['checkIns', 'trackedSessions', 'testAttempts'],
+      '@gruntz_user': ['achievements'], '@gruntz_readiness': ['checkIns', 'trackedSessions', 'testAttempts', 'bodyComp'],
       '@gruntz_plan_library': ['completedDayIds'], '@gruntz_routines': ['routines'],
       '@gruntz_challenges': ['completedDates', 'bonusDates'],
     };

@@ -20,6 +20,7 @@ import { color, font, motion, radius, space } from '../ui/tokens';
 import { getXPToNextLevel } from '../utils/xp';
 import { buildSkillMeasures, workoutDatesFromClaims } from '../features/skills';
 import { useReadinessStore } from '../store/useReadinessStore';
+import { isMilitaryProfile } from '../features/serviceAudience';
 
 
 
@@ -38,7 +39,7 @@ export default function RanksScreen() {
   useScrollToTop(ref);
   const progress = useUserStore((s) => s.progress);
   // Military framing belongs only to athletes who chose Military Prep.
-  const military = useUserStore((s) => !!s.profile?.goals.includes('Military Prep'));
+  const military = useUserStore((s) => isMilitaryProfile(s.profile));
   const unlockedCount = useUserStore((s) => s.achievements.filter((a) => a.unlocked).length);
   const xp = getXPToNextLevel(progress.current_xp);
   const rankIndex = RANK_ORDER.indexOf(progress.current_rank);

@@ -140,3 +140,16 @@ test('prebuild fails if it cannot locate the main application bundle phase', asy
   project.hash.project.objects.PBXNativeTarget.APP.buildPhases = [];
   await assert.rejects(() => generatedGuard(project), /React Native bundle phase not found/);
 });
+
+test('EAS uploads keep the website score tables the app imports', () => {
+  const fsMod = require('node:fs');
+  const pathMod = require('node:path');
+  const rootDir = pathMod.join(__dirname, '..');
+  const ignore = fsMod.readFileSync(pathMod.join(rootDir, '.easignore'), 'utf8').split('\n').map((l) => l.trim());
+  const files = ['src/features/officialScoring.ts', 'src/features/bodyComposition.ts'];
+  const imports = files.flatMap((f) => [...fsMod.readFileSync(pathMod.join(rootDir, f), 'utf8').matchAll(/from '(\.\.\/\.\.\/website\/[^']+)'/g)].map((m) => m[1]));
+  require('node:assert/strict').ok(imports.length > 0);
+  for (const spec of imports) require('node:assert/strict').ok(spec.startsWith('../../website/src/data/tools/'), `${spec} is outside the kept folder`);
+  require('node:assert/strict').ok(ignore.includes('!/website/src/data/tools/'), '.easignore must re-include website/src/data/tools');
+  require('node:assert/strict').ok(!ignore.includes('/website/'), '.easignore must not drop the whole website folder');
+});

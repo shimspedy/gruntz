@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, TextInput, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { estimated1RM, recordProgression, summarize, toUnit, useExerciseLogStore, type LoggedSet, type SessionSummary } from '../store/useExerciseLogStore';
 import { Icon } from '../ui/Icon';
 import { Chip } from '../ui/Layout';
 import { Tap } from '../ui/Pressable';
 import { Text } from '../ui/Text';
-import { color, radius, space } from '../ui/tokens';
+import { color, font, radius, space } from '../ui/tokens';
+import { useExerciseNotesStore } from '../store/useExerciseNotesStore';
+import { Sheet } from '../ui/Sheet';
+import { Button } from '../ui/Button';
+import { haptic } from '../ui/haptics';
 
 type Unit = 'lb' | 'kg';
 type Kind = 'weighted' | 'reps' | 'time';
@@ -150,6 +154,54 @@ function metricsFor(kind: Kind, unit: Unit): Metric[] {
     { id: 'max', title: 'Most reps in a set', pick: (s) => s.maxReps, format: (v) => `${Math.round(v)} reps` },
     { id: 'total', title: 'Total reps', pick: (s) => s.totalReps, format: (v) => `${Math.round(v)} reps` },
   ];
+}
+
+/** The athlete's own target for this exercise's headline record, with progress toward it. */
+function GoalRow({ goalKey, metric, current, unit, weighted, timed }: { goalKey: string; metric: Metric; current: number; unit: Unit; weighted: boolean; timed: boolean }) {
+  const stored = useExerciseNotesStore((n) => n.goals?.[goalKey]);
+  // A malformed entry (an older or hand-edited backup) reads as no goal, never as NaN.
+  const saved = stored && Number.isFinite(stored.value) && stored.value > 0 ? stored : undefined;
+  const setGoal = useExerciseNotesStore((n) => n.setGoal);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  // A weight goal set in the other unit is shown converted, never relabelled.
+  const goal = saved ? (weighted && saved.unit && saved.unit !== unit ? toUnit(saved.value, saved.unit, unit) : saved.value) : null;
+  const pct = goal ? Math.min(100, Math.round((current / goal) * 100)) : 0;
+  const label = timed ? 'seconds' : weighted ? unit : 'reps';
+  const save = () => {
+    const n = Number(draft.replace(',', '.'));
+    setGoal(goalKey, Number.isFinite(n) && n > 0 ? n : null, weighted ? unit : undefined);
+    haptic.success();
+    setEditing(false);
+  };
+  return (
+    <>
+      <Tap feedback="opacity" onPress={() => { setDraft(goal ? String(Math.round(goal * 10) / 10) : ''); setEditing(true); }} style={[styles.recordRow, styles.divider]} accessibilityLabel={goal ? `Goal ${metric.format(goal)}, ${pct} percent` : 'Set a goal'}>
+        <View style={{ flex: 1 }}>
+          <Text variant="bodyMedium">Goal</Text>
+          <Text variant="footnote" tone="tertiary" style={{ marginTop: 2 }}>{goal ? `${metric.title} · ${pct}% there` : `Set a target for ${metric.title.toLowerCase()}`}</Text>
+        </View>
+        <Text variant="headline" tone={goal && pct >= 100 ? 'accent' : 'primary'} tabular>{goal ? metric.format(goal) : 'Set'}</Text>
+      </Tap>
+      <Sheet visible={editing} onClose={() => setEditing(false)} title="Goal">
+        <View style={{ paddingHorizontal: space.gutter, paddingTop: space.sm, paddingBottom: space.md }}>
+          <Text variant="footnote" tone="secondary" style={{ marginBottom: space.md }}>{`${metric.title}, in ${label}. Leave it empty to clear the goal.`}</Text>
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            keyboardType="decimal-pad"
+            placeholder="0"
+            placeholderTextColor={color.textTertiary}
+            style={styles.goalInput}
+            selectionColor={color.accent}
+            accessibilityLabel={`Goal in ${label}`}
+            maxFontSizeMultiplier={1.8}
+          />
+          <Button title="Save goal" onPress={save} style={{ marginTop: space.md }} />
+        </View>
+      </Sheet>
+    </>
+  );
 }
 
 export function ExerciseCharts({ sessions, unit }: { sessions: SessionSummary[]; unit: Unit }) {
@@ -320,7 +372,7 @@ function ChartCard({ metric, sessions }: { metric: Metric; sessions: SessionSumm
 
 // ─── Records ──────────────────────────────────────────────────────────────
 
-export function ExerciseRecords({ sessions, unit }: { sessions: SessionSummary[]; unit: Unit }) {
+export function ExerciseRecords({ sessions, unit, goalKey }: { sessions: SessionSummary[]; unit: Unit; goalKey?: string }) {
   if (!sessions.length) {
     return <Empty icon="trophy" title="No records yet" body="Your personal bests for this exercise appear here after your first logged workout." />;
   }
@@ -358,6 +410,7 @@ export function ExerciseRecords({ sessions, unit }: { sessions: SessionSummary[]
         Personal records
       </Text>
       <View style={styles.card}>
+        {goalKey && best[0] ? <GoalRow goalKey={goalKey} metric={best[0].m} current={best[0].top ? best[0].m.pick(best[0].top) : 0} unit={unit} weighted={kind === 'weighted'} timed={kind === 'time'} /> : null}
         {best.map(({ m, top }, i) => (
           <View key={m.id} style={[styles.recordRow, i < best.length - 1 && styles.divider]}>
             <View style={{ flex: 1 }}>
@@ -452,5 +505,6 @@ const styles = StyleSheet.create({
   notEnough: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   groupLabel: { marginTop: space.lg, marginBottom: space.xs, marginLeft: 4 },
   recordRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm },
+  goalInput: { height: 52, borderRadius: radius.sm, borderCurve: 'continuous', backgroundColor: color.surface, color: color.text, fontFamily: font.medium, fontSize: 20, textAlign: 'center' },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
 });

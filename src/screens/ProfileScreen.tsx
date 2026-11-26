@@ -32,6 +32,7 @@ import { color, font, motion, radius, space } from '../ui/tokens';
 import { isBackupAvailable } from '../config/backup';
 import { getLocalDateKey } from '../utils/dateKey';
 import { shareStreak } from '../utils/socialActions';
+import { isMilitaryProfile } from '../features/serviceAudience';
 
 const WEEKS = 8;
 
@@ -60,9 +61,11 @@ export default function ProfileScreen() {
   useScrollToTop(ref);
   const displayName = useUserStore((s) => s.profile?.display_name || 'Athlete');
   const progress = useUserStore((s) => s.progress);
+  // Civilians have no tracker, but workouts imported from a watch still have a home.
+  const hasActivities = useReadinessStore((s) => s.trackedSessions.length > 0);
   const teamName = useReadinessStore((s) => (s.teamCount > 1 ? `${s.teamCount} teams` : s.teamName));
   const teamCount = useReadinessStore((s) => s.teamCount);
-  const military = useUserStore((s) => !!s.profile?.goals.includes('Military Prep'));
+  const military = useUserStore((s) => isMilitaryProfile(s.profile));
   const program = useProgramStore((s) => s.selectedProgram);
   const healthConnected = useHealthStore((s) => s.connected);
   // Teams exist only for people who chose an account; everyone else never sees them.
@@ -107,7 +110,9 @@ export default function ProfileScreen() {
         {signedIn || (__DEV__ && teamCount > 0) ? (
           <Row icon="people" title="Teams" subtitle="Your teams, chat and communities" value={teamName || undefined} onPress={() => navigation.navigate('LeaderTools')} />
         ) : null}
-        <Row icon="mapPin" title="Activity history" subtitle="Runs, rucks, hikes and share cards" onPress={() => navigation.navigate('ActivityHistory')} />
+        {military || hasActivities ? (
+          <Row icon="mapPin" title="Activity history" subtitle={military ? 'Runs, rucks, hikes and share cards' : 'Runs and walks from your watch'} onPress={() => navigation.navigate('ActivityHistory')} />
+        ) : null}
         {Platform.OS !== 'web' ? (
           <Row icon="heart" title={healthPlatformName} subtitle="Watch workouts and heart rate" value={healthConnected ? 'Connected' : undefined} onPress={() => navigation.navigate('HealthSync')} />
         ) : null}

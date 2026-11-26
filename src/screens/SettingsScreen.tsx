@@ -42,6 +42,8 @@ import { disableMetaInstallTracking, enableMetaInstallTracking, getMetaInstallTr
 import { useSignedIn } from '../hooks/useSignedIn';
 import { setDiscoverable } from '../services/athletes';
 import { disableTeamNotifications, enableTeamNotifications } from '../services/teamPush';
+import { isMilitaryProfile } from '../features/serviceAudience';
+import { localTestShare, syncTeamTest } from '../services/teams';
 
 /** Times people actually train. Settings said "change it anytime" while 07:00 was hardcoded. */
 const REMINDER_TIMES = ['05:30', '06:00', '06:30', '07:00', '08:00', '12:00', '17:00', '18:00', '19:00', '20:00'];
@@ -68,6 +70,10 @@ export default function SettingsScreen() {
   const audioCues = useReadinessStore((s) => s.audioCues);
   const keepScreenAwake = useReadinessStore((s) => s.keepScreenAwake);
   const batterySaver = useReadinessStore((s) => s.batterySaver);
+  const trimRouteEnds = useReadinessStore((s) => s.trimRouteEnds);
+  const deployedMode = useReadinessStore((s) => s.deployedMode);
+  const shareTest = useReadinessStore((s) => s.shareTestWithTeams);
+  const military = useUserStore((s) => isMilitaryProfile(s.profile));
   const setField = useReadinessStore((s) => s.setFieldPreference);
   const shareWorkouts = useReadinessStore((s) => s.shareWorkoutsWithTeams);
   const teamNotifications = useReadinessStore((s) => s.teamNotifications);
@@ -261,6 +267,12 @@ export default function SettingsScreen() {
           <Row icon="timer" title="Rest timer sound" subtitle="Chimes when your rest ends, over your music" toggle={!restSoundOff} onToggle={(v) => setRestSoundOff(!v)} />
           <Row icon="eye" title="Keep screen awake" subtitle="During workouts and tracked sessions" toggle={keepScreenAwake} onToggle={(v) => setField('keepScreenAwake', v)} />
           <Row icon="battery" title="Battery saver" subtitle="Lighter GPS sampling" toggle={batterySaver} onToggle={(v) => setField('batterySaver', v)} />
+          {military ? (
+            <>
+              <Row icon="lock" title="Hide route start and finish" subtitle="Saved routes drop their first and last 200 m, so where you start and stop stays private" toggle={trimRouteEnds} onToggle={(v) => setField('trimRouteEnds', v)} />
+              <Row icon="shield" title="Deployed mode" subtitle="Keeps distance, time and pace but saves no GPS route. Use it in operational areas and follow your command's device policy." toggle={deployedMode} onToggle={(v) => setField('deployedMode', v)} />
+            </>
+          ) : null}
         </Group>
 
         <Group label="Membership" style={styles.group}>
@@ -314,6 +326,19 @@ export default function SettingsScreen() {
                 subtitle="Off by default. Sends the workout name, time and set count to your private teams' chat when you finish. Weights and reps are not sent."
                 toggle={shareWorkouts}
                 onToggle={(v) => setField('shareWorkoutsWithTeams', v)}
+              />
+            ) : null}
+            {teamCount > 0 && military ? (
+              <Row
+                icon="chart"
+                title="Share test readiness"
+                subtitle="Off by default. Every team you are in, communities included, sees your test name, estimated chart points and whether you are passing. Event scores, measurements, age and sex are not sent."
+                toggle={shareTest}
+                onToggle={(v) => {
+                  setField('shareTestWithTeams', v);
+                  if (v && !localTestShare()) toast('Add your age and sex in Service profile and log a score, then your teams will see it.', { tone: 'info', icon: 'info' });
+                  void syncTeamTest().then((r) => { if (!r.ok) toast('Could not update your teams. It will retry next time.', { tone: 'info', icon: 'alert' }); });
+                }}
               />
             ) : null}
           </Group>

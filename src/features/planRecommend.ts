@@ -1,5 +1,7 @@
 import { UserProfile } from '../types';
-import { allPlans, PlanEquipmentAccess, PlanLevel, planExercises, WorkoutPlan } from '../data/workoutPlans';
+import { plansFor, PlanEquipmentAccess, PlanLevel, planExercises, WorkoutPlan } from '../data/workoutPlans';
+import { isMilitaryProfile } from './serviceAudience';
+import { BROWSE_ONLY_PLAN_IDS } from '../data/gruntzPlans';
 
 export interface PlanRecommendation {
   plan: WorkoutPlan;
@@ -39,8 +41,10 @@ function userEquipment(profile: UserProfile): PlanEquipmentAccess {
  * gear (a dumbbell stands in). Anything else beyond dumbbells, bands, kettlebells
  * and a stability ball needs a gym.
  */
-const NO_GEAR = new Set(['Bodyweight', 'Bench']);
-const HOME_GEAR = new Set([...NO_GEAR, 'Dumbbell', 'Band', 'Kettlebell', 'Stability Ball', 'Weight Plate']);
+const NO_GEAR = new Set(['Bodyweight', 'Bench', 'Pull-Up Bar']);
+/** Field gear asked about on its own (has_ruck_access / has_pool_access), never a gym signal. */
+const FIELD_GEAR: Record<string, 'ruck' | 'pool'> = { Ruck: 'ruck', Pool: 'pool' };
+const HOME_GEAR = new Set([...NO_GEAR, 'Dumbbell', 'Band', 'Kettlebell', 'Stability Ball', 'Weight Plate', 'Sandbag', 'Weight']);
 const ACCESS_CACHE = new Map<string, PlanEquipmentAccess>();
 
 export function effectiveEquipmentAccess(plan: WorkoutPlan): PlanEquipmentAccess {
@@ -55,7 +59,7 @@ export function effectiveEquipmentAccess(plan: WorkoutPlan): PlanEquipmentAccess
       if (!gear) continue;
       known = true;
       for (const item of gear) {
-        if (NO_GEAR.has(item)) continue;
+        if (NO_GEAR.has(item) || FIELD_GEAR[item]) continue;
         if (HOME_GEAR.has(item)) access = 'minimal';
         else { access = 'gym'; break; }
       }
@@ -67,6 +71,21 @@ export function effectiveEquipmentAccess(plan: WorkoutPlan): PlanEquipmentAccess
   const result = known ? access : plan.match.equipment_access;
   ACCESS_CACHE.set(plan.id, result);
   return result;
+}
+
+const FIELD_CACHE = new Map<string, { ruck: boolean; pool: boolean }>();
+/** Whether a plan needs a ruck or a pool, read from its exercises. */
+export function fieldGearOf(plan: WorkoutPlan): { ruck: boolean; pool: boolean } {
+  const cached = FIELD_CACHE.get(plan.id);
+  if (cached) return cached;
+  const library = planExercises();
+  const out = { ruck: false, pool: false };
+  for (const day of plan.days) for (const slot of day.exercises) for (const item of library[slot.exercise_id]?.equipment ?? []) {
+    const kind = FIELD_GEAR[item];
+    if (kind) out[kind] = true;
+  }
+  FIELD_CACHE.set(plan.id, out);
+  return out;
 }
 
 /**
@@ -87,6 +106,9 @@ function scorePlan(plan: WorkoutPlan, profile: UserProfile, relaxed = false, fol
   const planAccess = effectiveEquipmentAccess(plan);
   if (access === 'none' && planAccess !== 'none') return null;
   if (access === 'minimal' && planAccess === 'gym') return null;
+  const field = fieldGearOf(plan);
+  if (field.ruck && !profile.has_ruck_access) return null;
+  if (field.pool && !profile.has_pool_access) return null;
   const levelGap = LEVEL_RANK[m.fitness_level] - LEVEL_RANK[profile.fitness_level];
   const cautious = (profile.movement_limitations ?? []).length > 0;
   if (!relaxed && levelGap >= 2) return null;
@@ -120,6 +142,12 @@ function scorePlan(plan: WorkoutPlan, profile: UserProfile, relaxed = false, fol
     else if (m.session_minutes > minutes) score -= 1;
   }
 
+  // The event they named is the strongest signal there is: its plan leads the list.
+  if (profile.target_event && TARGET_EVENT_PLAN[profile.target_event] === plan.id) {
+    score += 12;
+    reasons.unshift('Built for your event');
+  }
+
   score += plan.stats.video_coverage * 2;
   const following = followers[plan.id];
   if (following && following >= 3) {
@@ -128,6 +156,14 @@ function scorePlan(plan: WorkoutPlan, profile: UserProfile, relaxed = false, fol
   }
   return { plan, score: Math.round(score * 100) / 100, reasons };
 }
+
+export const TARGET_EVENT_PLAN: Record<NonNullable<UserProfile['target_event']>, string> = {
+  '5k': 'gz-couch-to-5k',
+  '10k': 'gz-10k-builder',
+  half_marathon: 'gz-half-marathon',
+  ruck_march: 'gz-ruck-march-prep',
+  boot_camp: 'gz-boot-camp-prep',
+};
 
 const rank = (plans: WorkoutPlan[], profile: UserProfile, relaxed: boolean, followers: Record<string, number>) =>
   plans
@@ -141,9 +177,14 @@ const rank = (plans: WorkoutPlan[], profile: UserProfile, relaxed: boolean, foll
  * plans the user can still do with their equipment.
  */
 export function recommendPlans(profile: UserProfile, limit = 10, followers: Record<string, number> = {}): PlanRecommendation[] {
-  const programs = allPlans().filter((p) => p.kind === 'program');
+  const programs = plansFor(isMilitaryProfile(profile)).filter((p) => p.kind === 'program' && !BROWSE_ONLY_PLAN_IDS.has(p.id));
   const strict = rank(programs, profile, false, followers).slice(0, limit);
-  if (strict.length >= limit) return strict;
   const taken = new Set(strict.map((r) => r.plan.id));
-  return [...strict, ...rank(programs, profile, true, followers).filter((r) => !taken.has(r.plan.id))].slice(0, limit);
+  const list = strict.length >= limit ? strict : [...strict, ...rank(programs, profile, true, followers).filter((r) => !taken.has(r.plan.id))].slice(0, limit);
+  // The event they named always leads, even when a filter (gear, level) would drop it:
+  // someone training for a ruck march should never be told there is no ruck plan.
+  const eventPlan = profile.target_event ? programs.find((p) => p.id === TARGET_EVENT_PLAN[profile.target_event!]) : undefined;
+  if (!eventPlan || list[0]?.plan.id === eventPlan.id) return list;
+  const lead: PlanRecommendation = { plan: eventPlan, score: (list[0]?.score ?? 0) + 1, reasons: ['Built for your event'] };
+  return [lead, ...list.filter((r) => r.plan.id !== eventPlan.id)].slice(0, limit);
 }

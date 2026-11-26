@@ -5,6 +5,11 @@ import { getSupabase } from './supabaseClient';
 import { syncProfilePhoto } from './profilePhotoCloud';
 import { getLocalDateKey } from '../utils/dateKey';
 import { requestPush } from './pushRequest';
+import { isMilitaryProfile } from '../features/serviceAudience';
+import { estimateOfficialScore, scoringAge } from '../features/officialScoring';
+import { screenBodyComposition } from '../features/bodyComposition';
+import { branchDefaultTest, militaryTests } from '../data/militaryTests';
+import type { FitnessTestType } from '../types';
 
 /**
  * Teams ("Leader tools"): a leader creates a team, athletes join with its invite code,
@@ -30,6 +35,8 @@ export type TeamMember = {
   isMe: boolean;
   /** A short-lived link to the member's photo; null when they have none. Your own row uses the local photo. */
   avatarUrl: string | null;
+  /** Only when the member chose to share it: their test, estimated chart points and verdict. */
+  test?: { label: string; points: number; passing: boolean | null } | null;
 };
 
 export type Team = {
@@ -41,6 +48,11 @@ export type Team = {
   isPublic: boolean;
   description: string;
   members: TeamMember[];
+  /** The library plan the leader set for team PT, with their note. */
+  ptPlanId?: string | null;
+  ptNote?: string;
+  /** False until the server has the PT plan migration; the card stays hidden until then. */
+  ptSupported?: boolean;
 };
 
 /** A public team as a stranger sees it: no code, no roster. */
@@ -52,7 +64,7 @@ export type PublicTeam = {
   isMember: boolean;
 };
 
-export type TeamFailure = 'signed-out' | 'unavailable' | 'not-found' | 'full' | 'already-in-team' | 'too-many-teams' | 'rate-limited' | 'error';
+export type TeamFailure = 'signed-out' | 'unavailable' | 'not-found' | 'full' | 'already-in-team' | 'too-many-teams' | 'rate-limited' | 'not-leader' | 'invalid' | 'error';
 /** How many teams one athlete may belong to; matches the database rule. */
 export const MAX_TEAMS = 10;
 export type TeamResult<T> = { ok: true; value: T } | { ok: false; reason: TeamFailure };
@@ -85,6 +97,8 @@ function failureFor(message: string | undefined): TeamFailure {
   if (message.includes('TOO_MANY_TEAMS')) return 'too-many-teams';
   if (message.includes('NOT_SIGNED_IN')) return 'signed-out';
   if (message.includes('RATE_LIMITED')) return 'rate-limited';
+  if (message.includes('NOT_LEADER')) return 'not-leader';
+  if (message.includes('INVALID_PLAN') || message.includes('INVALID_TEST')) return 'invalid';
   return 'error';
 }
 
@@ -118,18 +132,27 @@ export async function fetchMyTeams(): Promise<TeamResult<Team[]>> {
   try {
     // Row-level security returns only the caller's own teams, so no filter is needed
     // and none could widen the result.
-    const { data: teams, error: teamError } = await supabase.from('teams').select('id, name, invite_code, is_public, description').order('name', { ascending: true });
+    // The PT plan and test columns arrive with a later migration; until it is applied the
+    // wider select fails, so fall back to the original columns rather than losing teams.
+    let teamQuery = await supabase.from('teams').select('id, name, invite_code, is_public, description, pt_plan_id, pt_note').order('name', { ascending: true });
+    const extended = !teamQuery.error;
+    if (!extended) teamQuery = await supabase.from('teams').select('id, name, invite_code, is_public, description').order('name', { ascending: true }) as typeof teamQuery;
+    const { data: teams, error: teamError } = teamQuery;
     if (teamError) return fail('error');
     if (!teams?.length) {
       useReadinessStore.getState().setTeam('', '', 0);
       useTeamInboxStore.getState().setTeamIds([]);
       return { ok: true, value: [] };
     }
-    const { data: rows, error: rosterError } = await supabase
-      .from('team_members')
-      .select('team_id, user_id, display_name, role, sessions, streak, status, updated_at, avatar_version, last_trained_at, week_start, week_sessions')
-      .order('role', { ascending: true })
-      .order('display_name', { ascending: true });
+    const roster = extended
+      ? await supabase.from('team_members')
+        .select('team_id, user_id, display_name, role, sessions, streak, status, updated_at, avatar_version, last_trained_at, week_start, week_sessions, test_label, test_points, test_passing')
+        .order('role', { ascending: true }).order('display_name', { ascending: true })
+      : await supabase.from('team_members')
+        .select('team_id, user_id, display_name, role, sessions, streak, status, updated_at, avatar_version, last_trained_at, week_start, week_sessions')
+        .order('role', { ascending: true }).order('display_name', { ascending: true });
+    const rows = roster.data as Array<{ team_id: string; user_id: string; display_name: string; role: string; sessions: number | null; streak: number | null; status: 'green' | 'amber' | 'red'; updated_at: string; avatar_version: number | null; last_trained_at: string | null; week_start: string | null; week_sessions: number | null; test_label?: string | null; test_points?: number | string | null; test_passing?: boolean | null }> | null;
+    const rosterError = roster.error;
     if (rosterError) return fail('error');
     // Photos are read through links that expire; a failure here only costs the pictures.
     const withPhotos = [...new Set((rows ?? []).filter((row) => row.user_id !== user.value && (row.avatar_version ?? 0) > 0).map((row) => row.user_id))];
@@ -153,8 +176,14 @@ export async function fetchMyTeams(): Promise<TeamResult<Team[]>> {
         trainedToday: !!row.last_trained_at && getLocalDateKey(new Date(row.last_trained_at)) === today,
         isMe: row.user_id === user.value,
         avatarUrl: links.get(avatarPath(row.user_id)) ?? null,
+        test: typeof row.test_label === 'string'
+          ? { label: row.test_label, points: Number(row.test_points) || 0, passing: typeof row.test_passing === 'boolean' ? row.test_passing : null }
+          : null,
       }));
-      return { id: team.id, name: team.name, inviteCode: team.invite_code, isLeader: members.some((m) => m.isMe && m.role === 'leader'), isPublic: team.is_public === true, description: team.description ?? '', members };
+      return { id: team.id, name: team.name, inviteCode: team.invite_code, isLeader: members.some((m) => m.isMe && m.role === 'leader'), isPublic: team.is_public === true, description: team.description ?? '', members,
+        ptPlanId: typeof (team as { pt_plan_id?: unknown }).pt_plan_id === 'string' ? (team as { pt_plan_id: string }).pt_plan_id : null,
+        ptNote: typeof (team as { pt_note?: unknown }).pt_note === 'string' ? (team as { pt_note: string }).pt_note : '',
+        ptSupported: extended };
     });
     // Cached so a finished workout knows whether there is a team to update without asking the network.
     useReadinessStore.getState().setTeam(value[0].name, value[0].inviteCode, value.length);
@@ -253,8 +282,54 @@ export async function syncTeamStatus(): Promise<TeamResult<null>> {
   if (!useReadinessStore.getState().teamCount) return { ok: true, value: null };
   const mine = localTeamStatus();
   const result = await call('update_team_status', { p_sessions: mine.sessions, p_streak: mine.streak, p_status: mine.status, p_display_name: mine.displayName });
-  if (result.ok) await syncProfilePhoto();
+  if (result.ok) {
+    await syncProfilePhoto();
+    // Best effort: a server without the test migration must not fail the status sync.
+    await syncTeamTest().catch(() => undefined);
+  }
   return result;
+}
+
+/**
+ * Sends the athlete's test readiness when they have chosen to share it, and clears it
+ * when they have not. Only the test's short name, estimated points and verdict leave
+ * the phone; event scores, measurements, age and sex never do.
+ */
+let lastTestSent: string | null = null;
+
+export async function syncTeamTest(): Promise<TeamResult<null>> {
+  const share = localTestShare();
+  // Only a change is sent. The first sync after launch always goes out, so a share
+  // turned off on another phone or a failed earlier send is still corrected.
+  const key = JSON.stringify(share);
+  if (key === lastTestSent) return { ok: true, value: null };
+  const result = await call('update_team_test', share ? { p_label: share.label, p_points: share.points, p_passing: share.passing } : { p_label: null, p_points: null, p_passing: null });
+  if (result.ok) lastTestSent = key;
+  return result;
+}
+
+export function localTestShare(): { label: string; points: number; passing: boolean | null } | null {
+  const readiness = useReadinessStore.getState();
+  const profile = useUserStore.getState().profile;
+  if (!readiness.shareTestWithTeams || !profile || !isMilitaryProfile(profile)) return null;
+  const testId = profile.fitness_test_type ?? branchDefaultTest[profile.service_branch ?? 'general'];
+  const test = militaryTests[testId];
+  if (!test) return null;
+  const scores = Object.fromEntries(test.events.map((e) => [e.id, readiness.testScores[`${test.id}:${e.id}`] ?? 0]));
+  const latest = readiness.bodyComp.at(-1);
+  const ratio = latest ? screenBodyComposition(profile.service_branch ?? 'general', latest)?.ratio ?? null : null;
+  const estimate = estimateOfficialScore(testId, scores, { sex: profile.scoring_sex, age: scoringAge(profile), combat: profile.combat_standard, waistToHeight: ratio });
+  if (!estimate || !estimate.entered) return null;
+  return { label: TEST_SHORT[testId] ?? test.name.slice(0, 24), points: estimate.total, passing: estimate.passing };
+}
+
+const TEST_SHORT: Partial<Record<FitnessTestType, string>> = {
+  army_aft: 'AFT', marine_pft: 'PFT', marine_cft: 'CFT', navy_prt: 'PRT', air_force_pfra: 'PFA', coast_guard_pft: 'CG PFT',
+};
+
+/** Leaders only: point the team at a library plan for PT. A null plan clears it. */
+export async function setTeamPtPlan(teamId: string, planId: string | null, note = ''): Promise<TeamResult<null>> {
+  return call('set_team_pt_plan', { p_team_id: teamId, p_plan_id: planId, p_note: note.trim().slice(0, 200) });
 }
 
 const AVATAR_BUCKET = 'team-avatars';

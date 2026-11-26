@@ -7,12 +7,23 @@ interface ExerciseNotesState {
   /** Keyed like the exercise log: the clip key (library slug), else the exercise id. */
   notes: Record<string, string>;
   setNote: (key: string, note: string) => void;
+  /** A target for the exercise's headline record (est. 1RM, most reps or longest hold), in the unit it was set in. */
+  goals: Record<string, { value: number; unit?: 'lb' | 'kg' }>;
+  setGoal: (key: string, value: number | null, unit?: 'lb' | 'kg') => void;
 }
 
 export const useExerciseNotesStore = create<ExerciseNotesState>()(
   persist(
     (set) => ({
       notes: {},
+      goals: {},
+      setGoal: (key, value, unit) =>
+        set((s) => {
+          const next = { ...(s.goals ?? {}) };
+          if (value && Number.isFinite(value) && value > 0) next[key] = { value, ...(unit ? { unit } : {}) };
+          else delete next[key];
+          return { goals: next };
+        }),
       setNote: (key, note) =>
         set((s) => {
           const next = { ...s.notes };

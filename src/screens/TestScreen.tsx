@@ -33,6 +33,9 @@ import { hasTestScoreChanges, prepareTestScoreEntry } from '../features/testScor
 import { formatEventValue, testCardModel } from '../features/shareCards';
 import { ShareCardSheet } from '../components/share/ShareCardSheet';
 import { KG_PER_LB } from '../utils/units';
+import { canScore, estimateOfficialScore, scoringAge } from '../features/officialScoring';
+import { screenBodyComposition, validMeasurement } from '../features/bodyComposition';
+import { syncTeamTest } from '../services/teams';
 
 /** Opening a URL can fail (no browser, malformed link); say so instead of doing nothing. */
 async function openSource(url: string) {
@@ -51,6 +54,10 @@ export const BRANCH_LABEL: Record<ServiceBranch, string> = {
 };
 
 export { formatEventValue };
+
+const BRANCH_SHORT: Record<ServiceBranch, string> = {
+  army: 'Army', marines: 'Marine Corps', navy: 'Navy', air_force: 'Air Force', space_force: 'Space Force', coast_guard: 'Coast Guard', general: 'DoD',
+};
 
 const unitLabel = (u: TestEventDefinition['unit']) => (u === 'seconds' ? 'min:sec' : u === 'pounds' ? 'lb' : u);
 
@@ -116,6 +123,17 @@ export default function TestScreen() {
   const focusedDay = focus && program ? getFocusedProgramWorkout(program, week, profile, focus) : null;
   const attempts = testAttempts.filter((attempt) => attempt.testId === test.id).sort((a, b) => (b.recordedAt ? Date.parse(b.recordedAt) : -Infinity) - (a.recordedAt ? Date.parse(a.recordedAt) : -Infinity));
   const retest = nextRetestDate(attempts, test.id);
+  const bodyComp = useReadinessStore((s) => s.bodyComp);
+  const [taping, setTaping] = useState(false);
+  const latestTape = bodyComp.at(-1);
+  const screening = latestTape ? screenBodyComposition(branch, latestTape) : null;
+  const scorable = canScore(test.id);
+  const estimate = estimateOfficialScore(test.id, scoped, {
+    sex: profile?.scoring_sex,
+    age: scoringAge(profile),
+    combat: profile?.combat_standard,
+    waistToHeight: screening?.ratio ?? null,
+  });
 
   return (
     <ScrollView ref={ref} style={styles.screen} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: bottom }} showsVerticalScrollIndicator={false}>
@@ -150,6 +168,28 @@ export default function TestScreen() {
           <Text variant="footnote" tone="tertiary" style={{ marginTop: space.xs }}>
             Based on {readiness.entered} of {readiness.total} events. Log the rest for a full picture.
           </Text>
+        ) : null}
+
+        {scorable && estimate && estimate.entered > 0 ? (
+          <View style={styles.priority}>
+            <View style={{ flex: 1 }}>
+              <Text variant="footnote" tone="tertiary">Chart points{estimate.combat ? ' · combat standard' : ''}</Text>
+              <Text variant="headline" style={{ marginTop: 2 }} tabular>
+                {estimate.total} <Text variant="subhead" tone="tertiary">/ {estimate.maxPoints}</Text>
+              </Text>
+            </View>
+            <View style={styles.vr} />
+            <View style={{ flex: 1, paddingLeft: space.md }}>
+              <Text variant="footnote" tone="tertiary">{estimate.requiredTotal != null ? `Needs ${estimate.requiredTotal}` : 'Every event at minimum'}</Text>
+              <Text variant="headline" tone={estimate.passing === false ? 'secondary' : estimate.passing ? 'accent' : 'primary'} style={{ marginTop: 2 }}>
+                {estimate.passing == null ? (estimate.needsBodyComposition ? 'Add waist' : 'Log all events') : estimate.passing ? estimate.className ?? 'Passing' : 'Not yet'}
+              </Text>
+            </View>
+          </View>
+        ) : scorable && !estimate ? (
+          <Tap feedback="opacity" hitSlop={8} onPress={() => navigation.navigate('ServiceProfile')} accessibilityLabel="Add age and sex for chart points">
+            <Text variant="footnote" tone="accent" style={{ marginTop: space.xs }}>Add your age and sex to see chart points</Text>
+          </Tap>
         ) : null}
 
         {tests.length > 1 ? (
@@ -221,6 +261,19 @@ export default function TestScreen() {
         </View>
       ) : null}
 
+      <View style={[styles.card, { marginTop: space.md }]}>
+        <Text variant="overline" tone="secondary">Body composition</Text>
+        <Text variant="headline" style={{ marginTop: 8 }}>
+          {screening ? `Waist-to-height ${screening.ratio}` : 'Log your waist and height'}
+        </Text>
+        <Text variant="callout" tone="secondary" style={{ marginTop: 6 }}>
+          {screening
+            ? `${screening.meets ? 'Meets' : 'Over'} the ${screening.branchRule ? BRANCH_SHORT[branch] : 'DoD'} standard (${screening.cutoffLabel})${latestTape ? ` · ${new Date(`${latestTape.date}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : ''}. ${screening.note ?? 'Measured twice a year.'}`
+            : 'Waist at the navel divided by height is the DoD screen. Tape it twice a year, a week away from your test.'}
+        </Text>
+        <Button title={screening ? 'Log a new measurement' : 'Log measurement'} size="md" variant="secondary" onPress={() => setTaping(true)} style={{ marginTop: space.md }} />
+      </View>
+
       <SectionTitle title="Event Board" action="Branch" onAction={() => navigation.navigate('ServiceProfile')} style={styles.section} />
       <View style={{ gap: space.sm, paddingHorizontal: space.md }}>
         {test.events.map((e, i) => {
@@ -228,6 +281,7 @@ export default function TestScreen() {
           const target = targetScores[key(e.id)] ?? e.target;
           const pct = current > 0 ? Math.round(Math.min(100, (e.direction === 'higher' ? current / target : target / current) * 100)) : 0;
           const trend = getTestTrend(test.id, e, attempts);
+          const chart = estimate?.events[e.id];
           return (
             <Animated.View key={e.id} entering={FadeInDown.delay(i * motion.stagger).duration(320)} style={styles.event}>
               <View style={styles.eventHead}>
@@ -266,7 +320,11 @@ export default function TestScreen() {
                 </Text>
               </View>
               <Bar progress={pct / 100} height={5} trackColor={color.surfaceHigh} />
-              <Text variant="caption" tone="tertiary" style={{ marginTop: 5 }}>Of your target · preparation estimate</Text>
+              <Text variant="caption" tone="tertiary" style={{ marginTop: 5 }}>
+                {chart
+                  ? `${current ? `${chart.points} pts` : 'Of your target'}${chart.minimumPerformance != null ? ` · minimum ${formatEventValue(chart.minimumPerformance, e.unit)}` : ''}${chart.scoredAs ? ` · scored as ${chart.scoredAs.toLowerCase()}` : ''}`
+                  : 'Of your target · preparation estimate'}
+              </Text>
               {trend ? (
                 <View style={{ marginTop: 10 }}>
                   <Text variant="subhead" tone={trend.improved ? 'accent' : 'secondary'}>
@@ -314,6 +372,7 @@ export default function TestScreen() {
       </Tap>
 
       <ShareCardSheet visible={sharing} onClose={() => setSharing(false)} source="test" model={sharing ? testCardModel(test, scoped, readiness) : null} />
+      <BodyCompSheet visible={taping} onClose={() => setTaping(false)} metric={metric} />
       <LogScoresSheet visible={logging} onClose={() => setLogging(false)} testId={test.id} events={test.events} />
 
       <Sheet visible={dateSheet} onClose={() => setDateSheet(false)} title="Test date">
@@ -394,6 +453,7 @@ function LogScoresSheet({ visible, onClose, testId, events }: { visible: boolean
       setTarget(`${testId}:${e.id}`, prepared.targets[e.id]);
     });
     scheduleBackup();
+    if (recordsAttempt && useReadinessStore.getState().shareTestWithTeams) void syncTeamTest().catch(() => undefined);
     if (recordsAttempt) trackRetentionEvent('test_attempt_saved', { source: first ? 'baseline' : 'retest' });
     else if (targetsChanged) trackRetentionEvent('test_targets_updated');
     haptic.success();
@@ -447,6 +507,72 @@ function LogScoresSheet({ visible, onClose, testId, events }: { visible: boolean
       </View>
       <View style={{ paddingHorizontal: space.gutter, paddingTop: space.md }}>
         <Button title={hasScores ? 'Save progress check' : 'Save targets'} onPress={save} />
+      </View>
+    </Sheet>
+  );
+}
+
+const CM_PER_IN = 2.54;
+
+function BodyCompSheet({ visible, onClose, metric }: { visible: boolean; onClose: () => void; metric: boolean }) {
+  const save = useReadinessStore((s) => s.saveBodyComp);
+  const [waist, setWaist] = useState('');
+  const [height, setHeight] = useState('');
+  const unit = metric ? 'cm' : 'in';
+
+  React.useEffect(() => {
+    if (!visible) return;
+    const last = useReadinessStore.getState().bodyComp.at(-1);
+    // Height rarely changes, so it carries over; the waist is taped fresh.
+    setHeight(last ? String(Math.round((metric ? last.heightIn * CM_PER_IN : last.heightIn) * 10) / 10) : '');
+    setWaist('');
+  }, [visible, metric]);
+
+  const submit = () => {
+    const toIn = (t: string) => {
+      const n = Number(t.replace(',', '.'));
+      return metric ? n / CM_PER_IN : n;
+    };
+    const waistIn = toIn(waist);
+    const heightIn = toIn(height);
+    if (!validMeasurement(waistIn, heightIn)) {
+      toast(`Check your waist and height in ${unit}`, { icon: 'alert', tone: 'error' });
+      return;
+    }
+    save({ date: getLocalDateKey(), waistIn, heightIn });
+    scheduleBackup();
+    if (useReadinessStore.getState().shareTestWithTeams) void syncTeamTest().catch(() => undefined);
+    haptic.success();
+    onClose();
+    toast('Measurement saved', { icon: 'check' });
+  };
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Body composition" scrollable>
+      <View style={{ paddingHorizontal: space.gutter, paddingTop: space.sm }}>
+        <Text variant="footnote" tone="secondary" style={{ marginBottom: space.md }}>Measure your waist at the navel, relaxed, after breathing out. Stand tall without shoes for height. Unofficial estimate.</Text>
+        {([['Waist', waist, setWaist], ['Height', height, setHeight]] as const).map(([label, value, setValue]) => (
+          <View key={label} style={styles.logRow}>
+            <View style={{ flex: 1, paddingRight: 8 }}>
+              <Text variant="subhead">{label}</Text>
+              <Text variant="caption" tone="tertiary">{unit}</Text>
+            </View>
+            <TextInput
+              maxFontSizeMultiplier={1.8}
+              value={value}
+              onChangeText={setValue}
+              placeholder="0"
+              placeholderTextColor={color.textTertiary}
+              keyboardType="decimal-pad"
+              style={[styles.logInput, styles.logCol]}
+              selectionColor={color.accent}
+              accessibilityLabel={`${label} in ${unit}`}
+            />
+          </View>
+        ))}
+      </View>
+      <View style={{ paddingHorizontal: space.gutter, paddingTop: space.md }}>
+        <Button title="Save measurement" onPress={submit} />
       </View>
     </Sheet>
   );

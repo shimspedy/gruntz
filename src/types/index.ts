@@ -1,6 +1,7 @@
 export type EquipmentAccess = 'none' | 'minimal' | 'gym';
 
 export type ServiceBranch = 'army' | 'marines' | 'navy' | 'air_force' | 'space_force' | 'coast_guard' | 'general';
+export type TargetEvent = '5k' | '10k' | 'half_marathon' | 'ruck_march' | 'boot_camp';
 export type ServiceStatus = 'active' | 'reserve' | 'guard' | 'veteran' | 'rotc' | 'recruit' | 'civilian';
 export type FitnessTestType = 'army_aft' | 'marine_pft' | 'marine_cft' | 'navy_prt' | 'air_force_pfra' | 'space_force_hpa' | 'coast_guard_pft' | 'general_readiness';
 
@@ -172,6 +173,19 @@ export interface UserProfile {
   service_status?: ServiceStatus;
   fitness_test_type?: FitnessTestType;
   fitness_test_date?: string | null;
+  /** Chart sex for test scoring. The official tables are normed by it; optional. */
+  scoring_sex?: 'male' | 'female';
+  /**
+   * Age the athlete picked for chart scoring, and the local date they picked it. Age is
+   * counted forward from that date, so it ticks over a year later, not every 1 January.
+   * Optional; scoring stays off without it.
+   */
+  scoring_age?: number;
+  scoring_age_on?: string;
+  /** Score on the combat-arms standard (Army AFT combat, Marine combat arms PFT). */
+  combat_standard?: boolean;
+  /** An event the athlete is training toward; boosts the matching Gruntz plan. */
+  target_event?: TargetEvent;
   occupational_demands?: string[];
   settings: UserSettings;
 }

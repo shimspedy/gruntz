@@ -16,6 +16,7 @@ import { Tap } from '../ui/Pressable';
 import { Text } from '../ui/Text';
 import { color, motion, radius, space } from '../ui/tokens';
 import { useContentSize } from '../ui/useContentSize';
+import { isMilitaryProfile, MILITARY_PROGRAM_IDS } from '../features/serviceAudience';
 
 export const PROGRAM_ART: Record<ProgramId, string> = { basecamp: 'goblet_squat', raider: 'deadlift', recon: 'pullups' };
 
@@ -24,6 +25,7 @@ export default function ProgramSelectScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useContentSize();
   const profile = useUserStore((s) => s.profile);
+  const military = isMilitaryProfile(profile);
   const current = useProgramStore((s) => s.selectedProgram);
   const rec = useMemo(() => (profile ? recommendProgramForProfile(profile) : null), [profile]);
 
@@ -32,9 +34,9 @@ export default function ProgramSelectScreen() {
       <NavHeader title="Programs" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl, paddingHorizontal: space.md, gap: space.md }} showsVerticalScrollIndicator={false}>
         <Text variant="callout" tone="secondary" style={{ paddingHorizontal: 8, marginBottom: 4 }}>
-          Start with Base Camp, or move into tactical prep when you’re ready.
+          {military ? 'Start with Base Camp, or move into tactical prep when you’re ready.' : 'Base Camp builds strength and conditioning around your schedule.'}
         </Text>
-        {PROGRAMS.map((p, i) => {
+        {PROGRAMS.filter((p) => military || p.id === current || !(MILITARY_PROGRAM_IDS as readonly string[]).includes(p.id)).map((p, i) => {
           const tag = current === p.id ? 'Current' : rec?.programId === p.id ? 'Recommended' : null;
           return (
             <Animated.View key={p.id} entering={FadeInDown.delay(i * motion.stagger).duration(360)}>

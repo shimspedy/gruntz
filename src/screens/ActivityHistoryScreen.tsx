@@ -7,6 +7,7 @@ import type { RootStackParamList } from '../types/navigation';
 import type { ActivityType } from '../types/activity';
 import { useReadinessStore, type TrackedSession } from '../store/useReadinessStore';
 import { useUserStore } from '../store/useUserStore';
+import { isMilitaryProfile } from '../features/serviceAudience';
 import { activityAccent, activityAscent, activityDateLabel, activityDistance, activityDuration, activityLabel, activityPace, activityTotals, sortActivities, type ActivityUnits } from '../utils/activityDisplay';
 import { ActivityRouteArt } from '../components/activity/ActivityRouteArt';
 import { useActivityRoute } from '../hooks/useActivityRoute';
@@ -24,6 +25,7 @@ export default function ActivityHistoryScreen() {
   const insets = useSafeAreaInsets();
   const sessions = useReadinessStore((state) => state.trackedSessions);
   const units = useUserStore((state) => state.profile?.settings.units ?? 'imperial');
+  const military = useUserStore((state) => isMilitaryProfile(state.profile));
   const [filter, setFilter] = useState<Filter>('all');
   const activities = useMemo(() => sortActivities(sessions.filter((session) => filter === 'all' || session.type === filter)), [sessions, filter]);
   const totals = useMemo(() => activityTotals(activities), [activities]);
@@ -51,8 +53,8 @@ export default function ActivityHistoryScreen() {
           </View>
         </>}
         ListEmptyComponent={<EmptyState icon="location" title={filter === 'all' ? 'Your next adventure starts here' : `No ${activityLabel(filter).toLowerCase()}s yet`}
-          body="Track an activity to save its route, distance and time. Your field notes build with every finish.">
-          <Button title={filter === 'all' ? 'Track an activity' : `Start ${filter === 'walk' ? 'an' : 'a'} ${activityLabel(filter).toLowerCase()}`} icon="plus" onPress={() => navigation.navigate('RunTracker', { type: filter === 'all' ? 'run' : filter })} />
+          body={military ? 'Track an activity to save its route, distance and time. Your field notes build with every finish.' : 'Runs and walks from your watch appear here once Health sync is on.'}>
+          {military ? <Button title={filter === 'all' ? 'Track an activity' : `Start ${filter === 'walk' ? 'an' : 'a'} ${activityLabel(filter).toLowerCase()}`} icon="plus" onPress={() => navigation.navigate('RunTracker', { type: filter === 'all' ? 'run' : filter })} /> : null}
         </EmptyState>}
         renderItem={({ item }) => <HistoryCard session={item} units={units} onOpen={open} />}
         ItemSeparatorComponent={Separator} />

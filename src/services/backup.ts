@@ -302,7 +302,7 @@ async function forgetAccountTeams(): Promise<void> {
     ]);
     useReadinessStore.getState().setTeam('', '', 0);
     // These were the previous account's choices; the next account on this phone makes its own.
-    useReadinessStore.setState({ shareWorkoutsWithTeams: false, teamNotifications: false, discoverable: false, followsAthletes: false });
+    useReadinessStore.setState({ shareWorkoutsWithTeams: false, teamNotifications: false, discoverable: false, followsAthletes: false, shareTestWithTeams: false });
     useTeamInboxStore.getState().setTeamIds([]);
     useTeamInboxStore.setState({ lastReadAt: {}, latestAt: {} });
   } catch (error) {

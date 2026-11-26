@@ -239,7 +239,7 @@ test('signing out forgets the previous account\'s team name, invite code and inb
   const env = account();
   await env.service.signOut();
   assert.equal(env.state.userId, null);
-  assert.deepEqual(env.caches.readiness, { teamName: '', teamCode: '', teamCount: 0, shareWorkoutsWithTeams: false, teamNotifications: false, discoverable: false, followsAthletes: false },
+  assert.deepEqual(env.caches.readiness, { teamName: '', teamCode: '', teamCount: 0, shareWorkoutsWithTeams: false, teamNotifications: false, discoverable: false, followsAthletes: false, shareTestWithTeams: false },
     'the previous account\'s team and its sharing, notification and findability choices all reset');
   assert.deepEqual(env.caches.inbox, { teamIds: [], lastReadAt: {}, latestAt: {} }, 'team ids, read marks and last-message times all go');
   // A failed local sign-out still clears the caches.

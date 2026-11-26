@@ -285,7 +285,7 @@ export default function ExerciseDetailScreen() {
             <View style={{ marginTop: space.lg }}>
               {tab === 'history' ? <ExerciseHistory sessions={sessions} unit={unit} /> : null}
               {tab === 'charts' ? <ExerciseCharts sessions={sessions} unit={unit} /> : null}
-              {tab === 'records' ? <ExerciseRecords sessions={sessions} unit={unit} /> : null}
+              {tab === 'records' ? <ExerciseRecords sessions={sessions} unit={unit} goalKey={ex ? exerciseLogKey(ex) : undefined} /> : null}
             </View>
           )}
         </View>

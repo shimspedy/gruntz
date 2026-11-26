@@ -10,6 +10,7 @@ import { useUserStore } from '../store/useUserStore';
 import type { IconName } from '../ui/Icon';
 import { toast } from '../ui/Toast';
 import { getLocalDateKey } from '../utils/dateKey';
+import { isMilitaryProfile } from '../features/serviceAudience';
 
 export interface CreateAction {
   icon: IconName;
@@ -25,6 +26,9 @@ export function useCreateActions(): CreateAction[] {
   const close = () => useUiStore.getState().setCreateMenu(false);
   const sessionActive = useSessionStore((s) => s.active);
   const activity = useActivityStatus();
+  // GPS tracking is military training; an activity already recording always stays reachable.
+  const military = useUserStore((s) => isMilitaryProfile(s.profile));
+  const showTracker = military || !!activity.sessionId;
 
   const openMission = () => {
     close();
@@ -61,7 +65,7 @@ export function useCreateActions(): CreateAction[] {
     navigation.navigate('Plan');
   };
 
-  return [
+  const actions: (CreateAction | null)[] = [
     {
       icon: sessionActive ? 'play' : 'sparkles',
       title: sessionActive ? 'Resume workout' : "Today's mission",
@@ -79,7 +83,7 @@ export function useCreateActions(): CreateAction[] {
         navigation.navigate('RoutineEditor');
       },
     },
-    {
+    !showTracker ? null : {
       icon: 'run',
       title: activity.sessionId ? `${activity.isTracking ? 'Resume' : 'Save'} ${activity.activityType === 'walk' ? 'indoor walk' : activity.activityType}` : 'Run, ruck, hike or indoor walk',
       subtitle: activity.sessionId ? 'Return to your current activity' : 'Record your route and share the finish',
@@ -107,4 +111,5 @@ export function useCreateActions(): CreateAction[] {
       },
     },
   ];
+  return actions.filter((a): a is CreateAction => a !== null);
 }

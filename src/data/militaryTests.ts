@@ -61,7 +61,7 @@ export const militaryTests: Record<FitnessTestType, MilitaryTestDefinition> = {
     ],
   },
   air_force_pfra: {
-    id: 'air_force_pfra', name: 'Air Force Physical Fitness Readiness Assessment', branch: 'air_force', effectiveLabel: 'Effective March 2026',
+    id: 'air_force_pfra', name: 'Air Force Physical Fitness Assessment', branch: 'air_force', effectiveLabel: 'Effective March 2026',
     sourceLabel: 'Official DAF fitness guidance', sourceUrl: 'https://www.afpc.af.mil/Career-Management/Fitness-Program/',
     events: [
       { id: 'pushups', name: 'Muscular Strength Event', shortName: 'Strength', unit: 'reps', direction: 'higher', baseline: 20, target: 60, alternatives: ['1-min push-ups', '2-min hand-release push-ups'] },

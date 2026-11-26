@@ -7,6 +7,7 @@ import { loadRoute } from '../store/activityRoutes';
 import { useHealthStore } from '../store/useHealthStore';
 import { saveTrackedActivity, useReadinessStore } from '../store/useReadinessStore';
 import { useUserStore } from '../store/useUserStore';
+import { isMilitaryProfile } from '../features/serviceAudience';
 import type { RoutePoint } from '../types/activity';
 import { healthSyncAllowed, healthSyncGeneration, trackHealthImportWrite } from './healthSyncGate';
 import { reportHandled } from './crashReporting';
@@ -391,7 +392,7 @@ async function sync(): Promise<HealthSyncResult | null> {
       sessions: () => useReadinessStore.getState().trackedSessions,
       connected: () => useHealthStore.getState().connected && connectionEpoch === epoch && healthSyncAllowed() && healthSyncGeneration() === generation,
       loadRoute: async (id) => await loadRoute(id) ?? undefined,
-      saveImported: (activity) => trackHealthImportWrite(saveTrackedActivity(activity)),
+      saveImported: (activity) => trackHealthImportWrite(saveTrackedActivity(activity, { routePrivacy: isMilitaryProfile(useUserStore.getState().profile) })),
       credit: (activity) => useUserStore.getState().recordTrackedSession({
         id: activity.id, type: activity.type, miles: activity.distanceMiles, seconds: activity.durationSeconds,
       }),

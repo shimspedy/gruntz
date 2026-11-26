@@ -1,6 +1,7 @@
 import { branchDefaultTest, militaryTests, type TestEventDefinition } from '../data/militaryTests';
 import type { Exercise, FitnessTestType, UserProfile, WorkoutDay } from '../types';
 import { getLocalDateKey } from '../utils/dateKey';
+import { isMilitaryProfile } from './serviceAudience';
 
 export type TrainingMode = 'planned' | 'shorter' | 'recovery';
 export interface TrainingChoice { date: string; mode: TrainingMode }
@@ -60,7 +61,7 @@ export function getTrainingFocus(
   targets: Record<string, number> = {},
   now = new Date(),
 ): TrainingFocus | null {
-  if (!profile?.goals?.includes('Military Prep')) return null;
+  if (!profile || !isMilitaryProfile(profile)) return null;
   const test = militaryTests[profile.fitness_test_type ?? branchDefaultTest[profile.service_branch ?? 'general']];
   if (!test) return null;
   const ranked = test.events.flatMap((event) => {

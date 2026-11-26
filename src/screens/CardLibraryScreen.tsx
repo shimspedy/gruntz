@@ -19,6 +19,7 @@ import { Text } from '../ui/Text';
 import { color, motion, radius, space } from '../ui/tokens';
 import { getTopRecommendations } from '../utils/recommendations';
 import { cardHero } from './TrainScreen';
+import { isMilitaryProfile } from '../features/serviceAudience';
 
 export default function CardLibraryScreen() {
   const navigation = useNavigation();
@@ -29,15 +30,18 @@ export default function CardLibraryScreen() {
   const trialStartedAt = useSubscriptionStore((s) => s.trialStartedAt);
   const entitlementActive = useSubscriptionStore((s) => s.entitlementActive);
   const unlocked = hasTrainingAccess({ trialStartedAt, entitlementActive });
-  const [tab, setTab] = useState<'movement' | 'swim'>(params?.category === 'swim' ? 'swim' : 'movement');
+  const military = isMilitaryProfile(profile);
+  const [chosenTab, setTab] = useState<'movement' | 'swim'>(params?.category === 'swim' ? 'swim' : 'movement');
+  // Swim and ruck cards are military training; civilians see the gym cards only.
+  const tab = military ? chosenTab : 'movement';
   const recs = useMemo(() => new Map(getTopRecommendations(progress, 12, profile).map((r) => [r.card_id, r])), [progress, profile]);
-  const cards: MovementCard[] = tab === 'swim' ? getAllSwimCards() : getAllMovementCards();
+  const cards: MovementCard[] = tab === 'swim' ? getAllSwimCards() : getAllMovementCards().filter((c) => military || c.category !== 'ruck');
 
   return (
     <View style={styles.screen}>
       <NavHeader title="Training cards" />
       <View style={{ paddingHorizontal: space.md, paddingBottom: space.md }}>
-        <Segmented value={tab} onChange={setTab} options={[{ value: 'movement', label: 'Movement' }, { value: 'swim', label: 'Swim' }]} />
+        {military ? <Segmented value={tab} onChange={setTab} options={[{ value: 'movement', label: 'Movement' }, { value: 'swim', label: 'Swim' }]} /> : null}
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl }} showsVerticalScrollIndicator={false} scrollEnabled={unlocked}>
         <Animated.View key={tab} entering={FadeIn.duration(220)}>

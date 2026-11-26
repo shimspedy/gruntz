@@ -7,6 +7,8 @@ import { clearRoutes, inlineRoute, saveRoute } from './activityRoutes';
 import { createFlushableStorage } from './flushableStorage';
 import { READINESS_STORAGE_KEY, readinessStorage } from './readinessStorage';
 import { militaryTests } from '../data/militaryTests';
+import type { BodyCompMeasurement } from '../features/bodyComposition';
+import { applyRoutePrivacy } from '../features/routePrivacy';
 import { reportHandled } from '../services/crashReporting';
 import type { FitnessTestType } from '../types';
 import { isTestAttempt, isTrainingChoice, type TestAttempt, type TrainingChoice, type TrainingMode } from '../features/trainingFocus';
@@ -69,12 +71,18 @@ interface ReadinessState {
   audioCues: boolean;
   keepScreenAwake: boolean;
   batterySaver: boolean;
+  /** On by default: saved routes lose their first and last 200 m, so start and finish points stay private. */
+  trimRouteEnds: boolean;
+  /** Off by default: no GPS route is kept at all; distance, time and pace still are. For operational areas. */
+  deployedMode: boolean;
   trackedSessions: TrackedSession[];
   includeActivityRoutesInBackup: boolean;
   /** Off unless chosen: a finished workout posts its name, time and set count to the athlete's private teams. */
   shareWorkoutsWithTeams: boolean;
   /** Off unless chosen: this phone receives pushes for team chat, nudges and new followers. */
   teamNotifications: boolean;
+  /** Off unless chosen: teammates see this athlete's test, estimated chart points and pass / not yet. */
+  shareTestWithTeams: boolean;
   /** Off unless chosen: other signed-in athletes can find this athlete by name and follow them. */
   discoverable: boolean;
   /** Set once the athlete follows someone, so their own card stays current for the people they follow. */
@@ -83,11 +91,14 @@ interface ReadinessState {
   teamName: string;
   teamCode: string;
   teamCount: number;
+  /** Waist and height tapes, newest last. Kept to the last 24 (about ten years of semiannual checks). */
+  bodyComp: BodyCompMeasurement[];
+  saveBodyComp: (entry: BodyCompMeasurement) => void;
   saveCheckIn: (checkIn: DailyReadinessCheckIn) => void;
   saveTestAttempt: (testId: FitnessTestType, scores: Record<string, number>, recordedAt?: string) => boolean;
   setTrainingChoice: (mode: TrainingMode, date?: string) => void;
   setTargetScore: (eventId: string, value: number) => void;
-  setFieldPreference: (key: 'fieldMode' | 'audioCues' | 'keepScreenAwake' | 'batterySaver' | 'shareWorkoutsWithTeams' | 'teamNotifications' | 'discoverable' | 'followsAthletes', value: boolean) => void;
+  setFieldPreference: (key: 'fieldMode' | 'audioCues' | 'keepScreenAwake' | 'batterySaver' | 'trimRouteEnds' | 'deployedMode' | 'shareTestWithTeams' | 'shareWorkoutsWithTeams' | 'teamNotifications' | 'discoverable' | 'followsAthletes', value: boolean) => void;
   /**
    * Adds a summary. True only for a newly saved activity, so callers award lifetime
    * stats once. An activity with a route is refused: use `saveTrackedActivity`, which
@@ -97,6 +108,11 @@ interface ReadinessState {
   setTrackedHeartRate: (id: string, heartRate: { average: number; max: number }) => void;
   setIncludeActivityRoutesInBackup: (include: boolean) => void;
   setTeam: (name: string, code: string, count?: number) => void;
+}
+
+function isBodyCompMeasurement(value: unknown): value is BodyCompMeasurement {
+  const m = value as BodyCompMeasurement;
+  return !!m && typeof m.date === 'string' && Number.isFinite(m.waistIn) && Number.isFinite(m.heightIn);
 }
 
 /** Clamp to a range, falling back when the value is missing or not a number. */
@@ -126,7 +142,12 @@ export const useReadinessStore = create<ReadinessState>()(
   persist(
     (set, get) => ({
       checkIns: [], testScores: {}, targetScores: {}, testAttempts: [], trainingChoice: null, fieldMode: false, audioCues: true,
-      keepScreenAwake: true, batterySaver: false, trackedSessions: [], teamName: '', teamCode: '', teamCount: 0,
+      keepScreenAwake: true, batterySaver: false, trimRouteEnds: true, deployedMode: false, shareTestWithTeams: false, trackedSessions: [], teamName: '', teamCode: '', teamCount: 0,
+      bodyComp: [],
+      // One measurement per day: re-taping today replaces today's entry.
+      saveBodyComp: (entry) => set((state) => ({
+        bodyComp: [...state.bodyComp.filter((m) => m.date !== entry.date), entry].sort((a, b) => a.date.localeCompare(b.date)).slice(-24),
+      })),
       includeActivityRoutesInBackup: false,
       shareWorkoutsWithTeams: false, teamNotifications: false, discoverable: false, followsAthletes: false,
       saveCheckIn: (checkIn) => set((state) => ({
@@ -198,6 +219,7 @@ export const useReadinessStore = create<ReadinessState>()(
           ...current, ...saved,
           testAttempts: Array.isArray(saved.testAttempts) ? saved.testAttempts.filter(isTestAttempt) : [],
           trainingChoice: isTrainingChoice(saved.trainingChoice) ? saved.trainingChoice : null,
+          bodyComp: Array.isArray(saved.bodyComp) ? saved.bodyComp.filter(isBodyCompMeasurement) : [],
         };
       },
       // Deliberately not a persist `version` bump: an older build must still be able
@@ -215,11 +237,15 @@ export const useReadinessStore = create<ReadinessState>()(
  * route write adds nothing; calling again with the same ID is safe and never
  * duplicates the activity.
  */
-export async function saveTrackedActivity(session: RecordedActivity): Promise<boolean> {
+export async function saveTrackedActivity(session: RecordedActivity, options: { routePrivacy?: boolean } = {}): Promise<boolean> {
   if (useReadinessStore.getState().trackedSessions.some((item) => item.id === session.id)) return false;
   const prepared = prepareTrackedSession(session);
   if (!prepared) return false;
-  const { summary, route } = splitTrackedSession(prepared);
+  // Route privacy belongs to military athletes, the only ones with the GPS tracker;
+  // callers say whether it applies.
+  const { deployedMode, trimRouteEnds } = useReadinessStore.getState();
+  const kept = options.routePrivacy ? applyRoutePrivacy(prepared.route, { deployedMode, trimRouteEnds }) : prepared.route;
+  const { summary, route } = splitTrackedSession({ ...prepared, route: kept });
   if (route) await saveRoute(summary.id, route);
   return useReadinessStore.getState().addTrackedSession(summary);
 }

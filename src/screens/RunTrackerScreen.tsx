@@ -17,6 +17,7 @@ import { flushReadinessPersistence, saveTrackedActivity, useReadinessStore } fro
 import { KG_PER_LB } from '../store/useExerciseLogStore';
 import { DEFAULT_BODY_WEIGHT_LBS } from '../hooks/useRunTracker';
 import { flushUserPersistence, useUserStore } from '../store/useUserStore';
+import { isMilitaryProfile } from '../features/serviceAudience';
 import { ActivityRouteMap } from '../components/activity/ActivityRouteMap';
 import type { RootStackParamList } from '../types/navigation';
 import type { ActivityType } from '../types/activity';
@@ -272,7 +273,7 @@ export default function RunTrackerScreen() {
         steps: final.steps,
         stepsLimited: final.stepsLimited,
         caloriesEstimate: final.caloriesEstimate,
-      });
+      }, { routePrivacy: isMilitaryProfile(useUserStore.getState().profile) });
       if (!added && !useReadinessStore.getState().trackedSessions.some((session) => session.id === id)) throw new Error('This activity could not be saved. Your recording is kept for retry.');
       recordTrackedSession({ id, type: final.activityType, miles: final.distanceMiles, seconds: Math.round(final.durationMs / 1000) });
       // Keep the finished draft until the history store has persisted. A storage

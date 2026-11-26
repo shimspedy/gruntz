@@ -78,7 +78,14 @@ play-service-account.json
 /marketing/
 /screenshots/
 /docs/
-/website/
+# The app imports the transcribed score tables from website/src/data/tools
+# (src/features/officialScoring.ts, bodyComposition.ts), so only those stay.
+/website/*
+!/website/src/
+/website/src/*
+!/website/src/data/
+/website/src/data/*
+!/website/src/data/tools/
 /app-store-assets/
 /.claude/
 /.venv*/
