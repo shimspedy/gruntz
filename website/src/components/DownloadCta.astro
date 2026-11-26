@@ -12,7 +12,8 @@ interface Props {
 }
 const { lang = 'en', title, sub, cta, placement } = Astro.props as Props;
 const t = content[lang];
-const label = cta ?? (lang === 'es' ? 'Descargar Gruntz' : 'Download Gruntz');
+const label = cta ?? (lang === 'es' ? 'Descargar en el App Store' : 'Download on the App Store');
+const androidLabel = lang === 'es' ? 'Android · Lista de espera' : 'Android · Join the waitlist';
 ---
 
 <section class="border-t border-bone/10 bg-ink-2">
@@ -22,11 +23,9 @@ const label = cta ?? (lang === 'es' ? 'Descargar Gruntz' : 'Download Gruntz');
       <p class="mt-5 max-w-[48ch] text-lg leading-relaxed text-bone-2">{sub}</p>
     </div>
     <div class="md:justify-self-end">
-      <div class="flex flex-wrap items-center gap-4">
+      <div class="flex flex-wrap items-center gap-3" data-store-pair>
         <a class={buttonVariants({ size: 'lg' })} href={site.appStoreUrl} target="_blank" rel="noopener" data-cta={placement}>{label}</a>
-        <a href={site.appStoreUrl} target="_blank" rel="noopener" class="inline-flex" data-cta={`${placement}-badge`}>
-          <img src="/brand/app-store-badge.svg" alt={t.hero.badgeAlt} width="144" height="48" loading="lazy" />
-        </a>
+        <button type="button" class={`${buttonVariants({ variant: 'outline', size: 'lg' })} [html:not(.js)_&]:hidden`} data-android-waitlist={placement}>{androidLabel}</button>
       </div>
       <p class="mt-5 max-w-[44ch] text-sm leading-relaxed text-bone-3">{t.cta.fine}</p>
     </div>
