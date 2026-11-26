@@ -2,6 +2,7 @@
 import '../styles/global.css';
 import { site } from '../data/site';
 import { content, languages, localePath, type Lang } from '../i18n/content';
+import AndroidWaitlist from '../components/AndroidWaitlist.astro';
 
 interface Props {
   title?: string;
@@ -71,8 +72,10 @@ const alternates = isHome
   <body>
     <a class="skip-link" href="#main">{lang === 'es' ? 'Saltar al contenido' : 'Skip to content'}</a>
     <slot />
+    <AndroidWaitlist lang={lang} />
     <script>
       import '../scripts/islands.tsx';
+      import '../scripts/android-waitlist.ts';
     </script>
   </body>
 </html>

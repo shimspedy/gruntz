@@ -6,6 +6,7 @@ import Footer from './Footer.astro';
 import Blocks from './Blocks.astro';
 import GuideCard from './GuideCard.astro';
 import DownloadCta from './DownloadCta.astro';
+import InlineCta from './InlineCta.astro';
 import Faq from './react/Faq';
 import { site } from '../data/site';
 import { guideByKey } from '../data/guides';
@@ -24,6 +25,8 @@ const verified = new Date(`${guide.verified}T12:00:00Z`).toLocaleDateString('en-
 const related = guide.related.map(guideByKey).filter((g): g is Guide => Boolean(g));
 const faqItems = guide.faq.map((f) => ({ q: f.q, a: inline(f.a) }));
 const photo = guidePhotos[guide.slug];
+// The download card sits after the middle section, so readers meet it mid-post.
+const ctaAfter = Math.max(0, Math.ceil(guide.sections.length / 2) - 1);
 
 const publisher = { '@type': 'Organization', name: site.name, url: site.url, logo: new URL('/brand/gruntz-icon.png', site.url).toString() };
 const jsonLd = [
@@ -95,10 +98,21 @@ const jsonLd = [
 
         <div class="min-w-0">
           <div class="prose-g max-w-[72ch] [&>h2:first-child]:mt-0">
-            {guide.sections.map((s) => (
+            {guide.sections.map((s, i) => (
               <Fragment>
                 <h2 id={s.id}>{s.title}</h2>
                 <Blocks blocks={s.blocks} />
+                {i === ctaAfter && guide.sections.length > 1 ? (
+                  <InlineCta
+                    class="my-12"
+                    placement={isTest ? 'guide-test' : 'guide-training'}
+                    screen={isTest ? '/app/test-current.webp' : '/app/train-current.webp'}
+                    title={isTest ? `Train for the ${guide.name} in Gruntz` : 'Train this plan in Gruntz'}
+                    sub={isTest
+                      ? 'Log each event, compare progress checks, and see which event sits furthest from your target. A preparation benchmark, not an official score.'
+                      : 'Get today’s workout, log every set, and keep your training history in one place.'}
+                  />
+                ) : null}
               </Fragment>
             ))}
           </div>

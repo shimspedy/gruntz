@@ -1,0 +1,87 @@
+---
+import type { Lang } from '../i18n/content';
+import { buttonVariants } from './ui/button';
+
+/**
+ * Android waitlist. Netlify Forms picks this form up from the built HTML at deploy time
+ * (data-netlify), and new entries are emailed from the Netlify Forms notification settings.
+ * Only opened by src/scripts/android-waitlist.ts on Android, so iPhone visitors never see it.
+ */
+interface Props { lang?: Lang }
+const { lang = 'en' } = Astro.props as Props;
+const es = lang === 'es';
+const t = es
+  ? {
+      title: 'Gruntz para Android está en camino',
+      sub: 'Deja tu correo y te avisamos cuando Gruntz llegue a Google Play.',
+      label: 'Correo electrónico',
+      submit: 'Unirme a la lista',
+      close: 'Cerrar',
+      done: 'Estás en la lista. Te escribiremos cuando Gruntz llegue a Google Play.',
+      fail: 'No se pudo guardar. Inténtalo de nuevo en un momento.',
+      fine: 'Solo usamos tu correo para este aviso. Consulta la',
+      policy: 'política de privacidad',
+    }
+  : {
+      title: 'Gruntz for Android is on the way',
+      sub: 'Leave your email and we will tell you when Gruntz is on Google Play.',
+      label: 'Email',
+      submit: 'Join the waitlist',
+      close: 'Close',
+      done: 'You are on the list. We will email you when Gruntz is on Google Play.',
+      fail: 'That did not go through. Try again in a moment.',
+      fine: 'Your email is used only for this notice. See the',
+      policy: 'privacy policy',
+    };
+---
+
+<dialog
+  id="android-waitlist"
+  aria-labelledby="android-waitlist-title"
+  data-done={t.done}
+  data-fail={t.fail}
+  class="m-auto w-[min(440px,calc(100%-32px))] rounded-2xl border border-bone/10 bg-ink-2 p-0 text-bone backdrop:bg-ink/80"
+>
+  <div class="relative p-6 sm:p-8">
+    <button
+      type="button"
+      data-waitlist-close
+      aria-label={t.close}
+      class="absolute right-3 top-3 grid size-10 place-items-center rounded-full text-bone-2 transition-colors duration-150 ease-out hover:bg-bone/5 hover:text-bone"
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+    </button>
+    <p class="stamp">Google Play · Waitlist</p>
+    <h2 id="android-waitlist-title" class="display-kicker mt-3 pr-8 text-[24px]">{t.title}</h2>
+    <p class="mt-3 text-[15px] leading-relaxed text-bone-2">{t.sub}</p>
+
+    <form
+      name="android-waitlist"
+      method="POST"
+      data-netlify="true"
+      netlify-honeypot="bot-field"
+      class="mt-6 grid gap-3"
+    >
+      <input type="hidden" name="form-name" value="android-waitlist" />
+      <input type="hidden" name="page" value="" />
+      <input type="hidden" name="placement" value="" />
+      <input type="hidden" name="lang" value={lang} />
+      <p hidden><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
+      <label for="android-waitlist-email" class="text-sm font-medium text-bone">{t.label}</label>
+      <input
+        id="android-waitlist-email"
+        name="email"
+        type="email"
+        required
+        maxlength="254"
+        autocomplete="email"
+        inputmode="email"
+        placeholder="you@example.com"
+        class="h-12 rounded-xl border border-bone/15 bg-ink px-4 text-base text-bone placeholder:text-bone-3 focus:border-accent-text focus:outline-none"
+      />
+      <button type="submit" class={`${buttonVariants({ size: 'lg' })} mt-1 w-full`}>{t.submit}</button>
+      <p data-waitlist-status role="status" aria-live="polite" class="min-h-5 text-sm leading-5 text-bone-2"></p>
+    </form>
+    <p class="text-[13px] leading-5 text-bone-3">{t.fine} <a href="/privacy-policy" class="underline underline-offset-[3px] hover:text-bone">{t.policy}</a>.</p>
+  </div>
+</dialog>

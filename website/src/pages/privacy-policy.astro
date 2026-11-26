@@ -1,7 +1,7 @@
 ---
 import LegalLayout from '../layouts/LegalLayout.astro';
 import { site } from '../data/site';
-const updated = 'November 12, 2026';
+const updated = 'November 26, 2026';
 ---
 
 <LegalLayout
@@ -312,6 +312,15 @@ const updated = 'November 12, 2026';
     <a href="https://www.facebook.com/privacy/policy/">Meta's Privacy Policy</a>.
   </p>
 
+  <h3>Android waitlist on this website</h3>
+  <p>
+    Gruntz is not yet on Google Play. If you join the Android waitlist on gruntzfit.com, we collect
+    the <strong>email address</strong> you enter, the page you joined from and the site language.
+    We use it only to tell you when Gruntz is available for Android. The form is stored by Netlify,
+    which hosts this website. To be removed from the list, email
+    <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.
+  </p>
+
   <h2>2. How We Use Information</h2>
   <ul>
     <li>Deliver the core mission flow, progress system, and training reference content.</li>
@@ -334,6 +343,7 @@ const updated = 'November 12, 2026';
   <p>We may rely on the following categories of third parties to operate the app:</p>
   <ul>
     <li>RevenueCat for subscription and entitlement management.</li>
+    <li>Netlify, which hosts this website, for storing Android waitlist sign-ups.</li>
     <li>Meta for optional app-install and app-open advertising measurement, after your permission.</li>
     <li>
       Supabase for optional account sign-in, progress backup storage, team rosters, athlete

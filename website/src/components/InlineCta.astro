@@ -1,0 +1,52 @@
+---
+import { site } from '../data/site';
+import { buttonVariants } from './ui/button';
+
+/**
+ * Download card set inside the body of a guide, tool or reference page, between sections.
+ * On Android the button opens the waitlist dialog instead (src/scripts/android-waitlist.ts).
+ */
+interface Props {
+  title: string;
+  sub: string;
+  placement: string;
+  /** A real app capture from /public/app/. */
+  screen?: string;
+  class?: string;
+}
+const { title, sub, placement, screen = '/app/train-current.webp', class: extra = '' } = Astro.props as Props;
+---
+
+<aside
+  aria-label="Get the Gruntz app"
+  class={`relative grid overflow-hidden rounded-2xl border border-bone/10 bg-ink-2 sm:grid-cols-[minmax(0,1fr)_176px] ${extra}`}
+>
+  <div class="flex flex-col gap-4 p-6 sm:p-8">
+    <p class="stamp flex items-center gap-2">
+      <img src="/brand/gruntz-icon.png" width="24" height="24" alt="" class="size-6 rounded-md" loading="lazy" />
+      <span>0500 · Gruntz app</span>
+    </p>
+    <p class="display-kicker text-[22px] text-bone sm:text-[26px]">{title}</p>
+    <p class="max-w-[46ch] text-[15px] leading-relaxed text-bone-2">{sub}</p>
+    <div class="mt-1 flex flex-wrap items-center gap-x-4 gap-y-3">
+      <a
+        class={`${buttonVariants({ size: 'md' })} no-underline hover:text-white`}
+        href={site.appStoreUrl}
+        target="_blank"
+        rel="noopener"
+        data-cta={`inline-${placement}`}
+      >Download Gruntz</a>
+      <span class="stamp" data-ios-only>{site.trialDays} days included · iPhone</span>
+    </div>
+  </div>
+  <div class="relative hidden sm:block" aria-hidden="true">
+    <img
+      src={screen}
+      width="402"
+      height="874"
+      alt=""
+      loading="lazy"
+      class="absolute left-0 top-8 w-[160px] rounded-t-[24px] border-x border-t border-bone/15"
+    />
+  </div>
+</aside>

@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from './Header.astro';
 import Footer from './Footer.astro';
 import DownloadCta from './DownloadCta.astro';
+import InlineCta from './InlineCta.astro';
 import Faq from './react/Faq';
 import { site } from '../data/site';
 import { inline, plain } from '../data/guides/types';
@@ -98,6 +99,13 @@ if (app) {
 
     <div class="shell py-10 md:py-14">
       <slot />
+
+      <InlineCta
+        class="mt-16 max-w-[72ch]"
+        placement="tool"
+        title={cta?.title ?? 'Train for it in Gruntz'}
+        sub={cta?.sub ?? 'Daily military-style workouts, a set-by-set log, and fitness-test tracking for all six branches.'}
+      />
 
       {faq.length ? (
         <section id="faq" class="mt-16 max-w-[72ch] scroll-mt-24" aria-labelledby="faq-title">
