@@ -1,0 +1,33 @@
+---
+import ToolPage from '../../../../components/ToolPage.astro';
+import MedalCard from '../../../../components/MedalCard.astro';
+import { BRANCHES, type Branch } from '../../../../data/tools/types';
+import { medals, medalsProvenance, MEDAL_CLASSES } from '../../../../data/tools/reference/medals';
+
+export function getStaticPaths() {
+  return BRANCHES.map((b) => ({ params: { branch: b.id } }));
+}
+const id = Astro.params.branch as Branch;
+const branch = BRANCHES.find((b) => b.id === id)!;
+const list = medals.filter((m) => m.branches.includes(id));
+const own = list.filter((m) => m.branches.length < BRANCHES.length);
+---
+
+<ToolPage
+  metaTitle={`${branch.short} Medals: Pictures and Meanings`.slice(0, 60)}
+  description={`Medals ${branch.name} members can earn, with pictures, what each is for and who qualifies.`.slice(0, 155)}
+  h1={`${branch.short} medals`}
+  lede={`${list.length} medals on this site that ${branch.short} members can earn. ${own.length} of them are not shared by all six branches.`}
+  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Medals', href: '/reference/medals/' }, { name: branch.short, href: `/reference/medals/branch/${id}/` }]}
+  provenance={medalsProvenance}
+  related={[{ name: `${branch.short} ribbons in order`, href: `/reference/awards/${id}/` }, { name: `${branch.short} ranks`, href: `/reference/ranks/${id}/` }, { name: 'Ribbon devices', href: '/reference/medals/devices/' }, { name: 'All medals', href: '/reference/medals/' }]}
+>
+  {MEDAL_CLASSES.map((c) => ({ c, items: list.filter((m) => m.class === c.id) })).filter((g) => g.items.length).map(({ c, items }, i) => (
+    <section class={i ? 'mt-14' : ''} aria-labelledby={c.id}>
+      <h2 id={c.id} class="text-[28px] font-bold leading-tight [font-stretch:112%]">{c.plural}</h2>
+      <ul class="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+        {items.map((m) => <li><MedalCard medal={m} /></li>)}
+      </ul>
+    </section>
+  ))}
+</ToolPage>

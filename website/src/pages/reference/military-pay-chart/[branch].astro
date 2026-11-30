@@ -1,0 +1,46 @@
+---
+import ToolPage from '../../../components/ToolPage.astro';
+import { BRANCHES, type Branch } from '../../../data/tools/types';
+import { ranks } from '../../../data/tools/reference/ranks';
+import { drill, flatAdvisorPay, isBillet, money, payHref, paySteps, payTable, rankHref, rankOrder } from '../../../data/tools/pay-helpers';
+
+export function getStaticPaths() {
+  return BRANCHES.map((b) => ({ params: { branch: b.id } }));
+}
+const id = Astro.params.branch as Branch;
+const branch = BRANCHES.find((b) => b.id === id)!;
+const groups = ([['enlisted', 'Enlisted'], ['warrant', 'Warrant officers'], ['officer', 'Officers']] as const)
+  .map(([c, label]) => ({ c, label, list: ranks.filter((r) => r.branch === id && r.category === c && !isBillet(r) && paySteps(r.grade).length).sort((a, b) => rankOrder(a) - rankOrder(b)) }))
+  .filter((g) => g.list.length);
+const low = groups[0].list[0];
+---
+
+<ToolPage
+  metaTitle={`${branch.short} Pay Chart ${payTable.year}: Pay by Rank`.slice(0, 60)}
+  description={`${payTable.year} ${branch.name} basic pay for every rank: starting and top monthly pay, plus Guard and Reserve drill pay where it applies.`.slice(0, 155)}
+  h1={`${payTable.year} ${branch.short} pay by rank`}
+  lede={`Lowest and highest monthly basic pay for each ${branch.short} rank. Open a rank for its full table and calculator.`}
+  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Military pay chart', href: '/reference/military-pay-chart/' }, { name: branch.short, href: `/reference/military-pay-chart/${id}/` }]}
+  provenance={payTable.provenance}
+  faq={[
+    { q: `How much does a new ${branch.short} recruit make?`, a: `${low.title} (${low.grade}) basic pay starts at ${money(paySteps(low.grade)[0][1])} a month in ${payTable.year}, after the first four months. Allowances are extra.` },
+    { q: `Does the ${branch.short} pay more than other branches?`, a: 'Not in basic pay, which is the same for everyone with the same grade and years of service. Special pay, bonuses and allowances can differ.' },
+    { q: 'What do senior enlisted advisors earn?', a: `The top enlisted advisor in each branch is paid a flat ${money(flatAdvisorPay)} a month in basic pay in ${payTable.year}.` },
+  ]}
+  related={[{ name: 'Full military pay chart', href: '/reference/military-pay-chart/' }, { name: `${branch.short} ranks`, href: `/reference/ranks/${id}/` }, ...BRANCHES.filter((b) => b.id !== id).map((b) => ({ name: `${b.short} pay`, href: `/reference/military-pay-chart/${b.id}/` }))].slice(0, 8)}
+>
+  {groups.map((g, i) => (
+    <section class={i ? 'mt-14' : ''} aria-labelledby={g.c}>
+      <h2 id={g.c} class="text-[28px] font-bold leading-tight [font-stretch:112%]">{g.label}</h2>
+      <div class="mt-5 overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
+        <table class="chart w-full min-w-[640px] text-[15px] tabular-nums">
+          <thead><tr><th scope="col">Grade</th><th scope="col">Rank</th><th scope="col">Lowest monthly</th><th scope="col">Highest monthly</th><th scope="col">Lowest drill</th></tr></thead>
+          <tbody>{g.list.map((r) => {
+            const s = paySteps(r.grade);
+            return <tr><th scope="row">{r.grade}</th><td><a class="text-bone hover:text-accent-text" href={payHref(r) ?? rankHref(r)}>{r.title}</a></td><td>{money(s[0][1])}</td><td>{money(Math.max(...s.map((x) => x[1])))}</td><td>{money(drill(s[0][1]))}</td></tr>;
+          })}</tbody>
+        </table>
+      </div>
+    </section>
+  ))}
+</ToolPage>

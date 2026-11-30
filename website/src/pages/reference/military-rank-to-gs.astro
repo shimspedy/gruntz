@@ -1,0 +1,31 @@
+---
+import ToolPage from '../../components/ToolPage.astro';
+import { BRANCHES } from '../../data/tools/types';
+import { ranks } from '../../data/tools/reference/ranks';
+import { gsProvenance, gsRows } from '../../data/tools/reference/gs';
+import { isBillet } from '../../data/tools/pay-helpers';
+
+const titles = (branch: string, grade: string) => ranks.filter((r) => r.branch === branch && r.grade === grade && !isBillet(r)).map((r) => r.abbr).join(', ') || '–';
+---
+
+<ToolPage
+  metaTitle="Military Rank to GS Grade: Comparison Chart"
+  description="Compare military pay grades with civilian GS grades for all six branches, and see why the chart does not decide federal job grades or pay."
+  h1="Military rank to GS grade"
+  lede="A comparison of military grades and civilian General Schedule (GS) grades. It is a protocol guide and does not decide which federal jobs you qualify for or what you would be paid."
+  crumbs={[{ name: 'Military ranks', href: '/reference/ranks/' }, { name: 'Rank to GS grade', href: '/reference/military-rank-to-gs/' }]}
+  provenance={gsProvenance}
+  faq={[
+    { q: 'What GS grade is an O-4?', a: 'This table pairs O-4 with GS-12. The match is for protocol only. It does not mean an O-4 qualifies for a GS-12 job.' },
+    { q: 'Can I use this chart when I apply for a federal job?', a: 'Not to show that you qualify. Agencies look at your experience and education against the requirements in the job announcement.' },
+    { q: 'What does SES mean?', a: 'SES is the Senior Executive Service, the leadership level above GS-15. The table pairs it with generals and admirals.' },
+  ]}
+  related={[{ name: 'Military ranks', href: '/reference/ranks/' }, { name: 'Military pay chart', href: '/reference/military-pay-chart/' }]}
+>
+  <div class="overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
+    <table class="chart w-full min-w-[820px] text-[14px]">
+      <thead><tr><th scope="col">Grade</th><th scope="col">Civilian grade</th>{BRANCHES.map((b) => <th scope="col">{b.short}</th>)}</tr></thead>
+      <tbody>{gsRows.map((r) => <tr><th scope="row">{r.grade}</th><td class="text-bone">{r.gs}</td>{BRANCHES.map((b) => <td>{titles(b.id, r.grade)}</td>)}</tr>)}</tbody>
+    </table>
+  </div>
+</ToolPage>

@@ -31,6 +31,22 @@ Fact rules for the test guides, also at the top of `src/data/guides/tests.ts`: n
 - **Search:** each page has its own title (60 characters max) and description (155 max), BreadcrumbList, FAQPage, and WebApplication data on calculators; charts are real HTML tables so they can be indexed. Checked by `tests/website-tools.test.cjs`.
 - **Interactive parts** are React islands mounted by `src/scripts/islands.tsx` (fitness, body composition, phonetic speller, ribbon rack); each loads only its own chart.
 
+## Medals, pay by rank, Army jobs and dictionary (November 30, 2026)
+
+Covers the page types found on military-ranks.org through search results. That site blocks automated visits, so its full URL list was not read, and no text or images were taken from it.
+
+- **Medals** (`/reference/medals/`, by type, by branch, and devices): `reference/medals.ts` and `reference/devices.ts`. Army and joint criteria come from the July 1, 2008 edition of 32 CFR Part 578 (GovInfo), which is no longer in the current CFR. Anything not from that text is listed in `unverified`. The regulation has errors of its own; the two we avoid are noted at the top of `medals.ts`.
+- **Medal pictures:** `medal-images.ts` and `public/medals/`. Public domain only, according to each file's Wikimedia Commons record, and each one looked at by a person or agent before use. Do not match pictures by file name alone: `GoodConduct1.jpg` is not the Army Good Conduct Medal. Pictures sit on a white panel in both themes because many have white backgrounds. A medal without a picture shows its ribbon, if its pattern is known.
+- **Pay:** always read a grade's steps with `paySteps()` in `reference/pay.ts`. JavaScript puts the `under2` key last, which once made starting pay wrong.
+- **Jobs in every branch** (`/reference/jobs/<branch>/<code>-<title>/`): addresses and lookups are in `job-pages.ts`, write-ups in `reference/job-details/`. Match by category **and** code: the Army uses 15B, 15C and 15D for two jobs each, and other codes have been reused over time. Coast Guard officers have no codes, so they have no pages.
+  - **Facts:** Army enlisted and some officer jobs use the current DA Pam 611-21 chapters, and Air Force jobs use the 2025 directories (`src` names the manual). `earlier` means the facts came from the founder's other site, mosroadmap.com. Those pages say "Some values awaiting confirmation". The marines.mil and mynavyhr.navy.mil manuals refuse automated downloads.
+  - **Requirements** (`facts`) are copied by script, only from DA Pam 611-21 Chapter 10C. A score appears only when the section has exactly one aptitude rule. Never take scores or training lengths from mosroadmap's Army pages: some are placeholders.
+  - **Wording:** all rewritten. No 7 words in a row match the source used, and 13 of the 1,207 jobs compared with mosroadmap share a short phrase, mostly official names.
+  - **No page yet:** 273 finished write-ups were held back. Their source described another job, was marked obsolete, was about one line, had no job facts, or was shared by three or more jobs (for example, all 68 Marine linguist jobs). An Army job with a goarmy.com summary shows that as a credited quote instead.
+  - **Parsing the Air Force directories:** changed lines start with a private symbol (U+F0EA). Remove it first, or the newest entries are skipped.
+- **Rank to GS:** from an archived 2004 Marine Corps page, which says the table is for Geneva Convention purposes only. The page says so too.
+- **Dictionary:** original plain-language definitions on one page, readable without JavaScript. Search only hides entries. The job lists use the same filter, `ListFilter.tsx`.
+
 ## Earlier notes (October 30, 2026)
 
 The homepage connects the six-branch comic campaign to Gruntz's daily training plans, workout log, test-event progress, and XP/ranks. The visual direction uses cream editorial paper, dark training panels, the existing Gruntz blue, original comics, and genuine app captures.

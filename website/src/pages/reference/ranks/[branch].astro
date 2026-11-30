@@ -51,6 +51,7 @@ const top = mine.filter((r) => r.category === 'enlisted').sort((a, b) => order(b
   {groups.map((g) => (
     <section class="mt-14 scroll-mt-24" id={g.c} aria-labelledby={`${g.c}-h`}>
       <h2 id={`${g.c}-h`} class="text-[28px] font-bold leading-tight [font-stretch:112%]">{label[g.c]} ranks</h2>
+      <p class="mt-2 text-[15px]"><a class="text-accent-text hover:text-bone" href={`/reference/rank-lists/${id}-${g.c === 'warrant' ? 'warrant-officer' : g.c}-ranks/`}>Table with pay</a></p>
       <ol class="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {g.list.map((r) => {
           const photo = insigniaImage(r.branch, r.abbr);

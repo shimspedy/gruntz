@@ -1,0 +1,54 @@
+---
+import ToolPage from '../../../components/ToolPage.astro';
+import { BRANCHES, type Rank } from '../../../data/tools/types';
+import { insigniaSvg } from '../../../data/tools/insignia';
+import { insigniaCredit, insigniaImage } from '../../../data/tools/insignia-images';
+import { ranks, provenance } from '../../../data/tools/reference/ranks';
+import { isBillet, money, payHref, paySteps, payTable, rankHref, rankOrder } from '../../../data/tools/pay-helpers';
+
+const LABEL = { enlisted: 'enlisted', warrant: 'warrant officer', officer: 'officer' } as const;
+export function getStaticPaths() {
+  const cats = { enlisted: 'enlisted', warrant: 'warrant-officer', officer: 'officer' } as const;
+  return BRANCHES.flatMap((b) => (Object.keys(cats) as (keyof typeof cats)[])
+    .filter((c) => ranks.some((r) => r.branch === b.id && r.category === c))
+    .map((c) => ({ params: { list: `${b.id}-${cats[c]}-ranks` }, props: { branch: b, category: c } })));
+}
+interface Props { branch: (typeof BRANCHES)[number]; category: Rank['category'] }
+const { branch, category } = Astro.props as Props;
+const label = LABEL[category];
+const list = ranks.filter((r) => r.branch === branch.id && r.category === category).sort((a, b) => rankOrder(a) - rankOrder(b));
+const others = BRANCHES.filter((b) => b.id !== branch.id && ranks.some((r) => r.branch === b.id && r.category === category));
+const slug = `${branch.id}-${label.replace(' ', '-')}-ranks`;
+---
+
+<ToolPage
+  metaTitle={`${branch.short} ${label.replace(/\b\w/g, (c) => c.toUpperCase())} Ranks in Order`.slice(0, 60)}
+  description={`${branch.name} ${label} ranks in order, from ${list[0].title} to ${list[list.length - 1].title}, with insignia and ${payTable.year} pay.`.slice(0, 155)}
+  h1={`${branch.short} ${label} ranks`}
+  lede={`All ${list.length} ${branch.short} ${label} rank titles, lowest to highest, with insignia and ${payTable.year} basic pay.`}
+  crumbs={[{ name: 'Military ranks', href: '/reference/ranks/' }, { name: branch.short, href: `/reference/ranks/${branch.id}/` }, { name: `${label[0].toUpperCase()}${label.slice(1)} ranks`, href: `/reference/rank-lists/${slug}/` }]}
+  provenance={provenance}
+  related={[{ name: `All ${branch.short} ranks`, href: `/reference/ranks/${branch.id}/` }, { name: `${branch.short} pay`, href: `/reference/military-pay-chart/${branch.id}/` }, ...others.map((b) => ({ name: `${b.short} ${label} ranks`, href: `/reference/rank-lists/${b.id}-${label.replace(' ', '-')}-ranks/` }))].slice(0, 8)}
+>
+  <div class="overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
+    <table class="chart w-full min-w-[640px] text-[15px]">
+      <thead><tr><th scope="col"><span class="sr-only">Insignia</span></th><th scope="col">Rank</th><th scope="col">Abbreviation</th><th scope="col">Grade</th><th scope="col">Lowest monthly pay</th></tr></thead>
+      <tbody>{list.map((r) => {
+        const img = insigniaImage(r.branch, r.abbr);
+        const svg = img ? null : insigniaSvg(r);
+        const steps = isBillet(r) ? [] : paySteps(r.grade);
+        const pay = payHref(r);
+        return (
+          <tr>
+            <td class="w-20">{img ? <img src={img} alt={`${r.title} insignia`} width="48" height="48" loading="lazy" decoding="async" class="size-12 object-contain" /> : svg ? <span class="block size-11 [&_svg]:h-full [&_svg]:w-full" set:html={svg} /> : 'None'}</td>
+            <th scope="row"><a class="hover:text-accent-text" href={rankHref(r)}>{r.title}</a></th>
+            <td>{r.abbr}</td>
+            <td class="tabular-nums">{r.grade}</td>
+            <td class="tabular-nums">{steps.length ? (pay ? <a class="text-accent-text hover:text-bone" href={pay}>{money(steps[0][1])}</a> : money(steps[0][1])) : '–'}</td>
+          </tr>
+        );
+      })}</tbody>
+    </table>
+  </div>
+  <p class="mt-4 text-[13px] text-bone-3"><a class="underline decoration-1 underline-offset-2 hover:text-bone" href={insigniaCredit.url} target="_blank" rel="noopener">{insigniaCredit.label}</a>. Use does not imply endorsement. A dash means a flat-rate post or a rank that is not on the pay chart.</p>
+</ToolPage>

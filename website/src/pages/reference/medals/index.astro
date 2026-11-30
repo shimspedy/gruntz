@@ -1,0 +1,35 @@
+---
+import ToolPage from '../../../components/ToolPage.astro';
+import MedalCard from '../../../components/MedalCard.astro';
+import { BRANCHES } from '../../../data/tools/types';
+import { medals, medalsProvenance, MEDAL_CLASSES } from '../../../data/tools/reference/medals';
+---
+
+<ToolPage
+  metaTitle="U.S. Military Medals: Pictures, Names and Meanings"
+  description="U.S. military medals with pictures: what each one is for, who can earn it and which branches award it, from the Medal of Honor to service medals."
+  h1="U.S. military medals"
+  lede={`${medals.length} decorations, campaign medals and service medals. Open one to see what it is for, who can earn it and what its ribbon looks like.`}
+  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Medals', href: '/reference/medals/' }]}
+  provenance={medalsProvenance}
+  faq={[
+    { q: 'What is the highest U.S. military medal?', a: 'The Medal of Honor. Below it are the service crosses: the Distinguished Service Cross, the Navy Cross, the Air Force Cross and the Coast Guard Cross.' },
+    { q: 'What is the difference between a decoration and a service medal?', a: 'A decoration is for something one person did, such as an act of valor. A campaign or service medal is for taking part in an operation or serving for a certain period.' },
+    { q: 'Is this every military award?', a: 'No. Each branch also has unit awards, ribbons without a medal, and badges. The branch pages list ribbons in the order they are worn.' },
+  ]}
+  related={[{ name: 'Ribbon devices', href: '/reference/medals/devices/', note: 'Oak leaf clusters, stars and the “V”' }, { name: 'Military ranks', href: '/reference/ranks/' }, { name: 'Military dictionary', href: '/reference/military-dictionary/' }]}
+>
+  <nav aria-label="Medals by type and branch" class="flex flex-wrap gap-2">
+    {MEDAL_CLASSES.map((c) => <a href={`/reference/medals/class/${c.id}/`} class="rounded-full border border-bone/15 px-4 py-2 text-[14px] text-bone-2 transition-colors duration-150 hover:border-bone/40 hover:text-bone">{c.plural}</a>)}
+    {BRANCHES.map((b) => <a href={`/reference/medals/branch/${b.id}/`} class="rounded-full border border-bone/15 px-4 py-2 text-[14px] text-bone-2 transition-colors duration-150 hover:border-bone/40 hover:text-bone">{b.short}</a>)}
+  </nav>
+  {MEDAL_CLASSES.map((c) => (
+    <section class="mt-14" aria-labelledby={c.id}>
+      <h2 id={c.id} class="text-[28px] font-bold leading-tight [font-stretch:112%]">{c.plural}</h2>
+      <p class="mt-2 text-[16px] text-bone-2">{c.blurb}</p>
+      <ul class="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+        {medals.filter((m) => m.class === c.id).map((m) => <li><MedalCard medal={m} /></li>)}
+      </ul>
+    </section>
+  ))}
+</ToolPage>

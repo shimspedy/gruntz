@@ -1,0 +1,118 @@
+---
+import ToolPage from '../../../components/ToolPage.astro';
+import MedalCard from '../../../components/MedalCard.astro';
+import HonoreeTicket from '../../../components/HonoreeTicket.astro';
+import { RibbonSvg } from '../../../components/react/RibbonRack';
+import { BRANCHES, type Honoree } from '../../../data/tools/types';
+import { honoreePhoto } from '../../../data/tools/honoree-photos';
+import { medalImage, medalVersions } from '../../../data/tools/medal-images';
+import { medalRibbon } from '../../../data/tools/medal-ribbons';
+import { devices } from '../../../data/tools/reference/devices';
+import { medals, medalSources, medalsProvenance, MEDAL_CLASSES, type Medal } from '../../../data/tools/reference/medals';
+
+export function getStaticPaths() {
+  return medals.map((medal) => ({ params: { slug: medal.slug }, props: { medal } }));
+}
+interface Props { medal: Medal }
+const { medal: m } = Astro.props as Props;
+const cls = MEDAL_CLASSES.find((c) => c.id === m.class)!;
+const img = medalImage(m.slug);
+const versions = medalVersions(m.slug);
+const ribbon = medalRibbon(m);
+const worn = devices.filter((d) => d.medals.includes(m.slug));
+const branchNames = m.branches.length === BRANCHES.length ? 'All six branches' : m.branches.map((b) => BRANCHES.find((x) => x.id === b)!.short).join(', ');
+const same = medals.filter((x) => x.class === m.class && x.slug !== m.slug);
+const at = medals.filter((x) => x.class === m.class).findIndex((x) => x.slug === m.slug);
+const near = [...same.slice(Math.max(0, at - 2), at + 2)].slice(0, 4);
+
+// Recipients already on the rank pages: a short selection, one per conflict.
+const honoreeMods = import.meta.glob<{ honorees?: Honoree[] }>('../../../data/tools/reference/honorees/*.ts', { eager: true });
+const seen = new Set<string>();
+const recipients = m.slug !== 'medal-of-honor' ? [] : Object.values(honoreeMods).flatMap((x) => x.honorees ?? [])
+  .filter((h) => honoreePhoto(h.branch, h.name))
+  .sort((a, b) => b.year - a.year)
+  .filter((h) => !seen.has(h.conflict) && seen.add(h.conflict))
+  .slice(0, 6);
+
+const the = `the ${m.name}`;
+const title = [`${m.name}: Meaning, Criteria and Picture`, `${m.name}: Meaning and Criteria`, `${m.name}: Criteria`, m.name].find((t) => t.length <= 60) ?? m.name.slice(0, 60);
+const provenance = { verified: medalsProvenance.verified, sources: medalSources(m), notes: m.cfr ? medalsProvenance.notes : undefined, unverified: m.unverified ?? [] };
+const short = (s: string) => (s.length <= 155 ? s : `${s.slice(0, 154).replace(/\s+\S*$/, '').replace(/[,;:.]$/, '')}…`);
+---
+
+<ToolPage
+  metaTitle={title}
+  description={short(m.summary)}
+  h1={m.name}
+  lede={m.summary}
+  eyebrow={cls.name}
+  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Medals', href: '/reference/medals/' }, { name: m.name, href: `/reference/medals/${m.slug}/` }]}
+  provenance={provenance}
+  faq={[
+    { q: `What is ${the} for?`, a: m.summary },
+    { q: `Which branches award ${the}?`, a: `${branchNames}.` },
+    ...(m.year && m.slug !== 'purple-heart' ? [{ q: `When was ${the} created?`, a: `${m.year}${m.basis ? `, by ${m.basis.charAt(0).toLowerCase() === 'a' ? m.basis.replace(/^Act/, 'an Act') : m.basis}` : ''}.` }] : []),
+  ]}
+  related={[{ name: cls.plural, href: `/reference/medals/class/${cls.id}/` }, { name: 'All medals', href: '/reference/medals/' }, ...(m.branches.length < BRANCHES.length ? m.branches.slice(0, 2).map((b) => ({ name: `${BRANCHES.find((x) => x.id === b)!.short} medals`, href: `/reference/medals/branch/${b}/` })) : [{ name: 'Ribbon devices', href: '/reference/medals/devices/' }])]}
+>
+  <div class="grid gap-10 lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-14">
+    <aside class="lg:sticky lg:top-24 lg:self-start">
+      <figure class="rounded-2xl border border-bone/10 bg-ink-2 p-4">
+        <div class="grid min-h-[280px] place-items-center rounded-xl bg-white p-6">
+          {img ? <img src={img.src} alt={`${m.name}${versions.length ? ', Army version' : ''}`} width={img.width} height={img.height} fetchpriority="high" decoding="async" class="max-h-[420px] w-auto max-w-full object-contain" />
+            : ribbon ? <RibbonSvg stripes={ribbon} title={`${m.name} ribbon`} width={200} /> : <p class="text-[15px] text-coal-3">No public-domain picture found yet</p>}
+        </div>
+        {img ? <figcaption class="mt-5 text-[13px] leading-5 text-bone-3">{versions.length ? 'Army version. ' : ''}<a class="underline decoration-1 underline-offset-2 hover:text-bone" href={img.page} target="_blank" rel="noopener">Public-domain image, Wikimedia Commons</a></figcaption> : null}
+      </figure>
+      <dl class="mt-4 divide-y divide-bone/10 rounded-2xl border border-bone/10 bg-ink-2 px-6 text-[15px]">
+        <div class="py-4"><dt class="text-bone-3">Type</dt><dd class="mt-1">{cls.name}</dd></div>
+        <div class="py-4"><dt class="text-bone-3">Awarded by</dt><dd class="mt-1">{branchNames}</dd></div>
+        {m.year ? <div class="py-4"><dt class="text-bone-3">Created</dt><dd class="mt-1 tabular-nums">{m.year}</dd></div> : null}
+        {m.basis ? <div class="py-4"><dt class="text-bone-3">Created by</dt><dd class="mt-1">{m.basis}</dd></div> : null}
+        {ribbon ? <div class="py-4"><dt class="text-bone-3">Ribbon</dt><dd class="mt-2"><RibbonSvg stripes={ribbon} title={`${m.name} ribbon`} width={112} /></dd></div> : null}
+      </dl>
+    </aside>
+
+    <article class="prose-g min-w-0 max-w-[72ch]">
+      <h2 id="criteria" class="!mt-0">Who can earn it</h2>
+      <ul>{m.criteria.map((c) => <li>{c}</li>)}</ul>
+      {m.design ? <Fragment><h2 id="design">What it looks like</h2><p>{m.design}</p></Fragment> : null}
+      {versions.length ? (
+        <Fragment>
+          <h2 id="versions">Versions</h2>
+          <ul class="not-prose !mt-6 !grid !list-none grid-cols-1 gap-3 !p-0 sm:grid-cols-2">
+            {versions.map((v) => (
+              <li class="!m-0 rounded-2xl border border-bone/10 bg-ink-2 p-5">
+                <span class="grid h-60 place-items-center rounded-xl bg-white p-3"><img src={v.src} alt={`${m.name}, ${v.label}`} width={v.width} height={v.height} loading="lazy" decoding="async" class="max-h-52 w-auto max-w-full object-contain" /></span>
+                <span class="mt-4 block text-[16px] font-semibold text-bone">{v.label}</span>
+                <a class="text-[13px]" href={v.page} target="_blank" rel="noopener">Public-domain image, Wikimedia Commons</a>
+              </li>
+            ))}
+          </ul>
+        </Fragment>
+      ) : null}
+      {worn.length ? (
+        <Fragment>
+          <h2 id="devices">Devices worn with it</h2>
+          <ul>{worn.map((d) => <li><a href={`/reference/medals/devices/${d.slug}/`}>{d.name}</a>: {d.summary}</li>)}</ul>
+        </Fragment>
+      ) : null}
+      {recipients.length ? (
+        <Fragment>
+          <h2 id="recipients">Recipients</h2>
+          <p>A small selection, one from each conflict. More are on the <a href="/reference/ranks/">rank pages</a>.</p>
+          <div class="not-prose !mt-6 grid gap-4">
+            {recipients.map((h) => <HonoreeTicket name={h.name} rankAtAction={h.rankAtAction} conflict={h.conflict} year={h.year} story={h.story} posthumous={h.posthumous} citation={h.source.url} photo={honoreePhoto(h.branch, h.name)} fallbackImg={null} />)}
+          </div>
+        </Fragment>
+      ) : null}
+    </article>
+  </div>
+
+  {near.length ? (
+    <section class="mt-16" aria-labelledby="similar">
+      <h2 id="similar" class="text-[28px] font-bold leading-tight [font-stretch:112%]">Similar medals</h2>
+      <ul class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">{near.map((x) => <li><MedalCard medal={x} /></li>)}</ul>
+    </section>
+  ) : null}
+</ToolPage>

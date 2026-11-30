@@ -20,6 +20,8 @@ const registry: Record<string, () => Promise<{ default: ComponentType<any> }>> =
   nav: () => import('../components/react/MobileNav'),
   fitness: () => import('../components/react/FitnessCalculator'),
   bodycomp: () => import('../components/react/BodyCompCalculator'),
+  filter: () => import('../components/react/ListFilter'),
+  pay: () => import('../components/react/PayCalculator'),
   phonetic: () => import('../components/react/PhoneticSpeller'),
   ribbons: () => import('../components/react/RibbonRack'),
   'army-promotion': () => import('../components/react/ArmyPromotionCalculator'),

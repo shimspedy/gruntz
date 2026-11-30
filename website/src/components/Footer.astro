@@ -43,6 +43,9 @@ const columns = [
       { label: es ? 'Todas las herramientas' : 'All tools', href: '/tools/' },
       ...catalog().filter((i) => i.group === 'Fitness tests' || i.href === '/reference/ranks/' || i.href === '/reference/military-pay-chart/')
         .slice(0, 9).map((i) => ({ label: i.name, href: i.href })),
+      { label: es ? 'Trabajos militares' : 'Military jobs', href: '/reference/jobs/' },
+      { label: es ? 'Medallas militares' : 'Military medals', href: '/reference/medals/' },
+      { label: es ? 'Diccionario militar' : 'Military dictionary', href: '/reference/military-dictionary/' },
     ],
   },
   {

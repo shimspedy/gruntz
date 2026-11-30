@@ -1,0 +1,52 @@
+---
+import ToolPage from '../../components/ToolPage.astro';
+import ListFilter from '../../components/react/ListFilter';
+import { terms, termId, TERM_KINDS } from '../../data/tools/reference/dictionary';
+
+const sorted = [...terms].sort((a, b) => a.term.localeCompare(b.term, 'en', { sensitivity: 'base' }));
+const letters = [...new Set(sorted.map((t) => t.term[0].toUpperCase()))];
+const kindName = (id: string) => ({ acronym: 'Acronym', term: 'Term', slang: 'Slang', radio: 'Radio' })[id] ?? id;
+const props = { kinds: TERM_KINDS, total: terms.length, label: 'Search the dictionary', example: 'SITREP…', noun: 'entries' };
+---
+
+<ToolPage
+  metaTitle="Military Dictionary: Terms, Acronyms and Slang"
+  description={`A plain-language military dictionary: ${terms.length} acronyms, terms, slang words and radio phrases from every branch, with a quick search.`}
+  h1="Military dictionary"
+  lede={`${terms.length} military acronyms, terms, slang words and radio phrases, explained in plain language.`}
+  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Military dictionary', href: '/reference/military-dictionary/' }]}
+  faq={[
+    { q: 'Is this the official DoD dictionary?', a: 'No. These are our own plain-language explanations of common usage. The Joint Staff publishes the official DoD Dictionary of Military and Associated Terms.' },
+    { q: 'What is the difference between roger and wilco?', a: 'Roger means you received the whole message. Wilco means you understand and will do what it asks, so there is no need to say both.' },
+    { q: 'What does POG mean?', a: 'It stands for person other than grunt: anyone outside the infantry. Depending on who says it, it can be friendly or rude.' },
+  ]}
+  related={[{ name: 'Military phonetic alphabet', href: '/reference/phonetic-alphabet/' }, { name: 'Military ranks', href: '/reference/ranks/' }, { name: 'U.S. military medals', href: '/reference/medals/' }]}
+>
+  <section aria-label="Search and filter" data-island="filter" data-props={JSON.stringify(props)}>
+    <ListFilter {...props} />
+  </section>
+
+  <nav aria-label="Jump to a letter" class="mt-6 flex flex-wrap gap-1">
+    {letters.map((l) => <a href={`#letter-${l.toLowerCase()}`} class="grid size-10 place-items-center rounded-lg text-[15px] font-semibold text-bone-2 transition-colors duration-150 hover:bg-ink-3 hover:text-bone">{l}</a>)}
+  </nav>
+
+  {letters.map((l) => (
+    <section class="mt-12" data-letter={l} aria-labelledby={`letter-${l.toLowerCase()}`}>
+      <h2 id={`letter-${l.toLowerCase()}`} class="scroll-mt-24 text-[28px] font-bold leading-tight [font-stretch:112%]">{l}</h2>
+      <dl class="mt-4 divide-y divide-bone/10 border-y border-bone/10">
+        {sorted.filter((t) => t.term[0].toUpperCase() === l).map((t) => (
+          <div id={termId(t)} data-term={`${t.term} ${t.full ?? ''} ${t.meaning}`.toLowerCase()} data-kind={t.kind} class="grid scroll-mt-24 gap-1 py-4 md:grid-cols-[240px_minmax(0,1fr)] md:gap-8">
+            <dt>
+              <span class="text-[17px] font-semibold">{t.term}</span>
+              <span class="mt-0.5 block text-[13px] text-bone-3">{kindName(t.kind)}{t.used ? `, ${t.used}` : ''}</span>
+            </dt>
+            <dd class="max-w-[68ch] text-[16px] leading-relaxed text-bone-2">
+              {t.full ? <span class="block font-medium text-bone">{t.full}</span> : null}
+              {t.meaning}{t.href ? <Fragment> <a class="text-accent-text underline decoration-1 underline-offset-[3px] hover:text-bone" href={t.href} aria-label={`More about ${t.term}`}>More</a></Fragment> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  ))}
+</ToolPage>

@@ -19,7 +19,7 @@ const speller = { letters: letters.map(({ letter, word }) => ({ letter, word }))
     { q: 'Why do people say Niner instead of nine?', a: 'Nine can be confused with the German “nein” and with five over a poor radio link. Niner keeps them apart.' },
     { q: 'Is the military alphabet the same as the NATO alphabet?', a: 'Yes. U.S. forces use the same ICAO and NATO spelling alphabet as civil aviation and allied militaries.' },
   ]}
-  related={[{ name: 'Military ranks', href: '/reference/ranks/' }, { name: 'Military bases', href: '/reference/military-bases/' }]}
+  related={[{ name: 'Military dictionary', href: '/reference/military-dictionary/' }, { name: 'Military ranks', href: '/reference/ranks/' }, { name: 'Military bases', href: '/reference/military-bases/' }]}
 >
   <section aria-label="Spell it out" data-island="phonetic" data-props={JSON.stringify(speller)}>
     <PhoneticSpeller {...speller} />

@@ -1,0 +1,36 @@
+---
+import ToolPage from '../../../components/ToolPage.astro';
+import { BRANCHES } from '../../../data/tools/types';
+import { jobWord } from '../../../data/tools/catalog';
+import { branchJobs, fieldName, jobPages } from '../../../data/tools/job-pages';
+
+const rows = BRANCHES.map((b) => {
+  const jobs = branchJobs(b.id);
+  return { b, total: jobs.length, pages: jobPages.filter((p) => p.job.branch === b.id).length, fields: [...new Set(jobs.map((j) => fieldName(j.field)))].slice(0, 4) };
+});
+const total = jobPages.length;
+---
+
+<ToolPage
+  metaTitle="Military Jobs by Branch: MOS, AFSC and Rating Lists"
+  description="Look up jobs in all six U.S. branches: Army and Marine Corps MOS, Air Force AFSC, Space Force SFSC, and Navy and Coast Guard ratings."
+  h1="Military jobs by branch"
+  lede={`Find a job by its code or title. ${total.toLocaleString('en-US')} jobs have their own page covering what the job does, pay and similar jobs.`}
+  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Jobs', href: '/reference/jobs/' }]}
+  faq={[
+    { q: 'What is the difference between an MOS, an AFSC and a rating?', a: 'They are all job codes. The Army and Marine Corps use MOS (Military Occupational Specialty). The Air Force uses AFSC (Air Force Specialty Code), and the Space Force uses SFSC (Space Force Specialty Code). The Navy and Coast Guard call their enlisted jobs ratings. Army officers have an AOC (area of concentration), and Navy officers have a designator.' },
+    { q: 'Can the same code mean two different jobs?', a: 'Yes. Branches reuse codes, and one branch can use a code for two jobs. In the Army, for example, 15B is both an enlisted repairer and an officer specialty.' },
+    { q: 'How do I find out which jobs I qualify for?', a: 'For enlisted jobs, it usually depends on your ASVAB line scores, a medical exam and any clearance the job needs. Openings also change, so ask a recruiter what is available.' },
+  ]}
+  related={[{ name: 'Military ranks', href: '/reference/ranks/' }, { name: 'Military pay chart', href: '/reference/military-pay-chart/' }, { name: 'Military dictionary', href: '/reference/military-dictionary/' }]}
+>
+  <ul class="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+    {rows.map(({ b, total: n, pages, fields }) => (
+      <li><a href={`/reference/jobs/${b.id}/`} class="flex h-full flex-col gap-3 rounded-2xl border border-bone/10 bg-ink-2 p-6 transition-colors duration-150 ease-out hover:border-bone/25 hover:bg-ink-3">
+        <span class="text-[21px] font-semibold leading-snug [font-stretch:112%]">{jobWord[b.id].plural}</span>
+        <span class="text-[15px] text-bone-2 tabular-nums">{n.toLocaleString('en-US')} listed{pages ? `, ${pages.toLocaleString('en-US')} with a page` : ''}</span>
+        <span class="text-[15px] leading-relaxed text-bone-3">{fields.join(', ')}</span>
+      </a></li>
+    ))}
+  </ul>
+</ToolPage>

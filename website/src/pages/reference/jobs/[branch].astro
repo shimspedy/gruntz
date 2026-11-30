@@ -2,6 +2,8 @@
 import ToolPage from '../../../components/ToolPage.astro';
 import { BRANCHES, type Branch, type Job, type Provenance } from '../../../data/tools/types';
 import { jobWord } from '../../../data/tools/catalog';
+import ListFilter from '../../../components/react/ListFilter';
+import { fieldName, jobHref } from '../../../data/tools/job-pages';
 
 const modules = import.meta.glob<{ jobs: Job[]; provenance: Provenance }>('../../../data/tools/reference/jobs/*.ts', { eager: true });
 
@@ -20,6 +22,14 @@ const byCategory = (['enlisted', 'warrant', 'officer'] as const).map((c) => {
   return { c, fields: fields.map((f) => ({ field: f, jobs: list.filter((j) => j.field === f).sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true })) })) };
 }).filter((g) => g.fields.length);
 const label = { enlisted: 'Enlisted', warrant: 'Warrant officer', officer: 'Officer' };
+// Different fields can share a name (several Marine ones do), so those also show their number.
+const names = [...new Set(jobs.map((j) => j.field))].map(fieldName);
+const fieldLabel = (f: string) => {
+  const n = fieldName(f);
+  const number = f.match(/^OccFld (\d+)/)?.[1];
+  return number && names.filter((x) => x === n).length > 1 ? `${n} (${number})` : n;
+};
+const filter = { kinds: byCategory.map((g) => ({ id: g.c, name: label[g.c] })), total: jobs.length, label: 'Search by code, title or field', example: `${jobs[0].code}…`, noun: 'jobs' };
 const enlistedCount = jobs.filter((j) => j.category === 'enlisted').length;
 ---
 
@@ -28,7 +38,7 @@ const enlistedCount = jobs.filter((j) => j.category === 'enlisted').length;
   description={`The complete ${word.plural.toLowerCase()} for ${new Date().getFullYear()}: every ${word.long} code and title, grouped by career field.`.slice(0, 155)}
   h1={word.plural}
   lede={`Every current ${branch.name} ${word.long} with its code and title, grouped by career field.`}
-  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: word.plural, href: `/reference/jobs/${id}/` }]}
+  crumbs={[{ name: 'Jobs', href: '/reference/jobs/' }, { name: word.plural, href: `/reference/jobs/${id}/` }]}
   provenance={provenance}
   faq={[
     { q: `How many ${word.short === 'Rating' ? 'enlisted ratings' : `enlisted ${word.short}s`} does the ${branch.short} have?`, a: `${enlistedCount} are listed on this page. Codes are added, merged and retired over time, so check the current manual before you choose.` },
@@ -36,25 +46,37 @@ const enlistedCount = jobs.filter((j) => j.category === 'enlisted').length;
   ]}
   related={[{ name: 'Military ranks', href: `/reference/ranks/${id}/` }, ...BRANCHES.filter((b) => b.id !== id).map((b) => ({ name: jobWord[b.id].plural, href: `/reference/jobs/${b.id}/` }))].slice(0, 6)}
 >
-  <nav aria-label="Career fields" class="max-w-[72ch]">
-    <p class="stamp">Jump to a field</p>
-    <ul class="mt-3 flex flex-wrap gap-2">
-      {byCategory.flatMap((g) => g.fields.map((f) => (
-        <li><a href={`#${g.c}-${slug(f.field)}`} class="inline-block rounded-full border border-bone/15 px-3 py-1.5 text-[13px] text-bone-2 transition-colors duration-150 hover:border-bone/40 hover:text-bone">{f.field}</a></li>
-      )))}
-    </ul>
-  </nav>
+  <section aria-label="Search jobs" class="mb-10" data-island="filter" data-props={JSON.stringify(filter)}>
+    <ListFilter {...filter} />
+  </section>
+
+  <details class="group rounded-2xl border border-bone/10 bg-ink-2">
+    <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 text-[16px] font-semibold transition-colors duration-150 hover:bg-ink-3 md:px-6 [&::-webkit-details-marker]:hidden">
+      Browse by field
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="shrink-0 text-bone-3 group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
+    </summary>
+    <nav aria-label="Career fields" class="grid gap-8 border-t border-bone/10 p-5 md:p-6">
+      {byCategory.map((g) => (
+        <div>
+          {byCategory.length > 1 ? <p class="text-[14px] font-semibold">{label[g.c]}</p> : null}
+          <ul class="mt-2 gap-x-8 sm:columns-2 lg:columns-3">
+            {g.fields.map((f) => <li class="break-inside-avoid"><a href={`#${g.c}-${slug(f.field)}`} class="block py-1.5 text-[15px] leading-6 text-bone-2 hover:text-bone">{fieldLabel(f.field)}</a></li>)}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  </details>
 
   {byCategory.map((g) => (
-    <section class="mt-14" aria-labelledby={g.c}>
+    <section class="mt-14" data-letter aria-labelledby={g.c}>
       <h2 id={g.c} class="text-[28px] font-bold leading-tight [font-stretch:112%]">{label[g.c]} {word.short === 'Rating' && g.c === 'enlisted' ? 'ratings' : `${word.short}s`}</h2>
       {g.fields.map((f) => (
-        <div class="mt-8" id={`${g.c}-${slug(f.field)}`}>
-          <h3 class="text-[19px] font-semibold">{f.field}</h3>
+        <div class="mt-8 scroll-mt-24" data-letter id={`${g.c}-${slug(f.field)}`}>
+          <h3 class="text-[19px] font-semibold">{fieldLabel(f.field)}</h3>
           <div class="mt-3 overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
             <table class="chart w-full text-[15px]">
               <thead><tr><th scope="col" class="w-32">{word.short}</th><th scope="col">Title</th></tr></thead>
-              <tbody>{f.jobs.map((j) => <tr><th scope="row" class="font-mono tabular-nums">{j.code}</th><td class="whitespace-normal text-bone">{j.title}</td></tr>)}</tbody>
+              <tbody>{f.jobs.map((j) => <tr data-term={`${j.code} ${j.title} ${f.field}`.toLowerCase()} data-kind={g.c}><th scope="row" class="font-mono tabular-nums">{j.code || '–'}</th><td class="whitespace-normal text-bone [overflow-wrap:anywhere]">{jobHref(j) ? <a class="hover:text-accent-text" href={jobHref(j)}>{j.title}</a> : j.title}</td></tr>)}</tbody>
             </table>
           </div>
         </div>
