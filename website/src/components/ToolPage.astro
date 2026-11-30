@@ -21,7 +21,7 @@ interface Props {
   description: string;
   h1: string;
   lede: string;
-  /** Trail after Home, last item is this page. */
+  /** Trail after Home: one item per part of the address, ending with this page. Checked below. */
   crumbs: { name: string; href: string }[];
   provenance?: Provenance;
   faq?: { q: string; a: string }[];
@@ -38,6 +38,12 @@ const { metaTitle, description, h1, lede, crumbs, provenance, faq = [], related:
 const live = livePaths();
 const related = wanted.filter((r) => !/^\/(tools|reference|heritage)\//.test(r.href) || live.has(r.href));
 const url = new URL(Astro.url.pathname, site.url).toString();
+// The breadcrumb must follow the address, one step per folder, or the build stops.
+const parts = Astro.url.pathname.split('/').filter(Boolean);
+const expected = parts.map((_, i) => `/${parts.slice(0, i + 1).join('/')}/`);
+if (crumbs.map((c) => c.href).join(' ') !== expected.join(' ')) {
+  throw new Error(`Breadcrumb on ${Astro.url.pathname} should be ${expected.join(' ')} but is ${crumbs.map((c) => c.href).join(' ')}`);
+}
 const verified = provenance?.verified
   ? new Date(`${provenance.verified}T12:00:00Z`).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' })
   : null;

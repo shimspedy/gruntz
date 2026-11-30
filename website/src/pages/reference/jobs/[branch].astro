@@ -39,7 +39,7 @@ const enlistedCount = jobs.filter((j) => j.category === 'enlisted').length;
   description={`The complete ${word.plural.toLowerCase()} for ${new Date().getFullYear()}: every ${word.long} code and title, grouped by career field.`.slice(0, 155)}
   h1={word.plural}
   lede={`Every current ${branch.name} ${word.long} with its code and title, grouped by career field.`}
-  crumbs={[{ name: 'Jobs', href: '/reference/jobs/' }, { name: word.plural, href: `/reference/jobs/${id}/` }]}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Jobs', href: '/reference/jobs/' }, { name: word.plural, href: `/reference/jobs/${id}/` }]}
   provenance={provenance}
   faq={[
     { q: `How many ${word.short === 'Rating' ? 'enlisted ratings' : `enlisted ${word.short}s`} does the ${branch.short} have?`, a: `${enlistedCount} are listed on this page. Codes are added, merged and retired over time, so check the current manual before you choose.` },

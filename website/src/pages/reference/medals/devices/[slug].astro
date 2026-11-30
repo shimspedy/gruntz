@@ -26,7 +26,7 @@ const provenance = { ...devicesProvenance, unverified: d.slug === 'v-device' ? d
   description={`${d.summary} See what it looks like, the Army rules and the medals it is worn on.`.slice(0, 155)}
   h1={d.name}
   lede={d.summary}
-  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Medals', href: '/reference/medals/' }, { name: 'Devices', href: '/reference/medals/devices/' }, { name: d.name, href: `/reference/medals/devices/${d.slug}/` }]}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Medals', href: '/reference/medals/' }, { name: 'Devices', href: '/reference/medals/devices/' }, { name: d.name, href: `/reference/medals/devices/${d.slug}/` }]}
   provenance={provenance}
   related={devices.filter((x) => x.slug !== d.slug).slice(0, 4).map((x) => ({ name: x.name, href: `/reference/medals/devices/${x.slug}/` }))}
 >

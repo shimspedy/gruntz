@@ -72,9 +72,16 @@ The founder supplied the PDF (FY2027 MOS Manual, in effect from October 1, 2026)
 The founder asked to remove comics completely and to make everything on the site easy to find from the homepage.
 
 - **Comics:** the reader, its menu links and `public/comics/` are gone, and a test keeps them out. The ad source files in `marketing/` were kept. The October 30 notes below describe the old homepage.
-- **Directory** (`components/Explore.astro`, right after the hero): search, then 12 topics, then every branch's pages. It is also linked from the hero, header and footer. It uses plain ruled lists, so the photographs stay the bright moments. The branch lists are native `<details>`: open from 768 px, closed below that, and reset when the window crosses that width (fold, unfold or resize). Without JavaScript they stay open and the search box is hidden.
+- **Directory** (`components/Explore.astro`, right after the hero): search, 14 topics, then one link per branch. It is also linked from the hero, header and footer. Each branch page (`/tools/<branch>/`) lists everything for that branch, including its ranks, pay, medals, bases and test guides (`branchExtras()`). It uses plain ruled lists, so the photographs stay the bright moments. Without JavaScript the search box is hidden and every link still works.
+- **One job per section** (founder's request): the hero makes the promise, gives the trial terms and carries the former-Marine line. The directory holds the links. "Who Gruntz is for" covers people, not features. Only the app section explains features. The founder section says why the app exists. The FAQ has the details (price, tests, affiliation), and the last section only has the download button. "Field manual" was removed because it repeated the directory. Before adding a section, check that its links and claims are not already on the page.
 - **Links and search** come from `data/tools/explore.ts`, so new catalog, job, rank, medal, device, term and guide data appears on its own. A new kind of page must be added there. Search covers every page except the homepages, admin, team invites, privacy and terms. Jobs without a page lead to their branch's list.
 - **Search** (`SiteSearch.tsx`) uses cmdk with our own ranking (`search.ts`). It loads `/search-index.json` (about 45 KB compressed) on first use, so the first page load doesn't include it, and works with the current CSP. Results are real links, and only addresses on this site are accepted. Nothing typed is sent anywhere.
+
+## Every address has a page (November 30, 2026)
+
+- **Parent pages:** `/reference/`, `/heritage/`, `/reference/awards/`, `/reference/medals/branch/`, `/reference/medals/class/` and `/reference/rank-lists/` had pages below them but none of their own. Each now has one, with content built from existing data. They are listed in `PARENT_PAGES` (`catalog.ts`). A test fails if a folder has no page.
+- **Breadcrumbs follow the address**, one step per folder, and every step opens a page. `ToolPage.astro` uses one list for the visible trail and the Google data, and stops the build if it doesn't match the address. Don't send a step to a "better" page, and link related pages elsewhere.
+- **Leader titles** in the heritage data are plurals. Use `oneLeader()` for one person.
 
 ## Earlier notes (October 30, 2026)
 

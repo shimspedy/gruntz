@@ -1,0 +1,52 @@
+---
+import ToolPage from '../../components/ToolPage.astro';
+import { jobWord, livePaths } from '../../data/tools/catalog';
+import { topics } from '../../data/tools/explore';
+import { BRANCHES, type Branch } from '../../data/tools/types';
+
+const live = livePaths();
+const byHref = new Map(topics('en').map((t) => [t.href, t]));
+const perBranch = (href: (b: Branch) => string, label: (b: (typeof BRANCHES)[number]) => string = (b) => b.short) =>
+  BRANCHES.map((b) => ({ name: label(b), href: href(b.id) })).filter((l) => live.has(l.href));
+
+const sections = [
+  { href: '/reference/jobs/', links: perBranch((b) => `/reference/jobs/${b}/`, (b) => jobWord[b.id].plural) },
+  { href: '/reference/ranks/', links: [...perBranch((b) => `/reference/ranks/${b}/`), { name: 'Enlisted, warrant and officer lists', href: '/reference/rank-lists/' }, { name: 'Rank to GS grade', href: '/reference/military-rank-to-gs/' }] },
+  { href: '/reference/military-pay-chart/', links: perBranch((b) => `/reference/military-pay-chart/${b}/`) },
+  { href: '/reference/medals/', links: [{ name: 'Medals by branch', href: '/reference/medals/branch/' }, { name: 'Medals by type', href: '/reference/medals/class/' }, { name: 'Ribbon devices', href: '/reference/medals/devices/' }] },
+  { href: '/reference/awards/', links: perBranch((b) => `/reference/awards/${b}/`) },
+  { href: '/reference/military-bases/', links: perBranch((b) => `/reference/military-bases/${b}/`) },
+  { href: '/reference/military-dictionary/', links: [] },
+  { href: '/reference/phonetic-alphabet/', links: [] },
+].map((s) => ({ ...s, topic: byHref.get(s.href)! }));
+---
+
+<ToolPage
+  metaTitle="Military Reference: Jobs, Ranks, Pay and Medals"
+  description="U.S. military reference for all six branches: jobs, ranks, pay, medals, ribbons, bases, a dictionary and the phonetic alphabet."
+  h1="Military reference"
+  lede="Jobs, ranks, pay, medals, ribbons, bases and military terms. Pick a subject, or go straight to your branch."
+  crumbs={[{ name: 'Reference', href: '/reference/' }]}
+  faq={[
+    { q: 'Are these pages official?', a: 'No. Gruntz is independent. Many pages list their sources and the date they were last checked. Always check current rules with your command, a recruiter or a career counselor.' },
+    { q: 'Where are the score calculators?', a: 'The fitness test, body composition and promotion calculators are on the [tools page](/tools/).' },
+  ]}
+  related={[{ name: 'Calculators', href: '/tools/', note: 'Fitness tests, body composition and promotion' }, { name: 'Branch history', href: '/heritage/', note: 'Founding dates, leaders and equipment' }]}
+>
+  <ul class="grid border-t border-bone/10 md:grid-cols-2 md:gap-x-16">
+    {sections.map(({ href, topic, links }) => (
+      <li class="border-b border-bone/10 py-7">
+        <div class="flex items-baseline justify-between gap-6">
+          <h2 class="text-[24px] font-bold leading-tight [font-stretch:112%]"><a class="transition-colors duration-150 ease-out hover:text-accent-text" href={href}>{topic.name}</a></h2>
+          {topic.count ? <span class="shrink-0 font-mono text-[15px] text-bone-3 tabular-nums">{topic.count.toLocaleString('en-US')}</span> : null}
+        </div>
+        <p class="mt-1 text-[16px] leading-relaxed text-bone-2">{topic.blurb}</p>
+        {links.length ? (
+          <ul class="mt-2 flex flex-wrap gap-x-6">
+            {links.map((l) => <li><a class="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent-text transition-colors duration-150 ease-out hover:text-bone" href={l.href}>{l.name}</a></li>)}
+          </ul>
+        ) : null}
+      </li>
+    ))}
+  </ul>
+</ToolPage>

@@ -129,7 +129,7 @@ const en = {
       name: 'Test progress',
       short: 'Track your logged fitness-test events',
       headline: 'See where your test events stand.',
-      copy: 'Save results, compare progress checks, and see your biggest logged gap to a target. The preparation benchmark is an estimate; verify official standards with your service.',
+      copy: 'Save results, compare progress checks, and see your biggest logged gap to a target. Verify official standards with your service.',
       screen: screens.test,
     },
     {
@@ -323,7 +323,7 @@ const es: Content = {
       name: 'Progreso en las pruebas',
       short: 'Lleva un registro de tus pruebas físicas',
       headline: 'Mira cómo van tus pruebas físicas.',
-      copy: 'Guarda resultados, compara controles de progreso e identifica la mayor diferencia respecto a tu objetivo. La referencia de preparación es una estimación; verifica los estándares oficiales con tu rama.',
+      copy: 'Guarda resultados, compara controles de progreso e identifica la mayor diferencia respecto a tu objetivo. Verifica los estándares oficiales con tu rama.',
       screen: screens.test,
     },
     {

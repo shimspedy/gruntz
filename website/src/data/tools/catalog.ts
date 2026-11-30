@@ -83,6 +83,9 @@ export function catalog(): CatalogItem[] {
 
 export const GROUPS: Group[] = ['Fitness tests', 'Body composition', 'Career and promotion', 'Reference', 'Heritage'];
 
+/** Pages that list the pages below them, so every step of an address opens something. */
+export const PARENT_PAGES = ['/reference/', '/heritage/', '/reference/awards/', '/reference/medals/branch/', '/reference/medals/class/', '/reference/rank-lists/'];
+
 /**
  * Every live path under /tools/, /reference/ and /heritage/: catalog items plus the
  * per-branch rank and base pages and the branch hubs. Used to drop related links to
@@ -90,7 +93,7 @@ export const GROUPS: Group[] = ['Fitness tests', 'Body composition', 'Career and
  */
 export function livePaths(): Set<string> {
   const items = catalog();
-  const paths = new Set<string>(['/tools/', ...items.map((i) => i.href)]);
+  const paths = new Set<string>(['/tools/', ...PARENT_PAGES, ...items.map((i) => i.href)]);
   const ranks = (reference['./reference/ranks.ts']?.ranks ?? []) as { branch: string }[];
   const bases = (reference['./reference/installations.ts']?.installations ?? []) as { branch: string }[];
   for (const b of BRANCHES) {

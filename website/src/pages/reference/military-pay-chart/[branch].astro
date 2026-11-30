@@ -20,7 +20,7 @@ const low = groups[0].list[0];
   description={`${payTable.year} ${branch.name} basic pay for every rank: starting and top monthly pay, plus Guard and Reserve drill pay where it applies.`.slice(0, 155)}
   h1={`${payTable.year} ${branch.short} pay by rank`}
   lede={`Lowest and highest monthly basic pay for each ${branch.short} rank. Open a rank for its full table and calculator.`}
-  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Military pay chart', href: '/reference/military-pay-chart/' }, { name: branch.short, href: `/reference/military-pay-chart/${id}/` }]}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Military pay chart', href: '/reference/military-pay-chart/' }, { name: branch.short, href: `/reference/military-pay-chart/${id}/` }]}
   provenance={payTable.provenance}
   faq={[
     { q: `How much does a new ${branch.short} recruit make?`, a: `${low.title} (${low.grade}) basic pay starts at ${money(paySteps(low.grade)[0][1])} a month in ${payTable.year}, after the first four months. Allowances are extra.` },

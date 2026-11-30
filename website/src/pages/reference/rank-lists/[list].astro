@@ -26,7 +26,7 @@ const slug = `${branch.id}-${label.replace(' ', '-')}-ranks`;
   description={`${branch.name} ${label} ranks in order, from ${list[0].title} to ${list[list.length - 1].title}, with insignia and ${payTable.year} pay.`.slice(0, 155)}
   h1={`${branch.short} ${label} ranks`}
   lede={`All ${list.length} ${branch.short} ${label} rank titles, lowest to highest, with insignia and ${payTable.year} basic pay.`}
-  crumbs={[{ name: 'Military ranks', href: '/reference/ranks/' }, { name: branch.short, href: `/reference/ranks/${branch.id}/` }, { name: `${label[0].toUpperCase()}${label.slice(1)} ranks`, href: `/reference/rank-lists/${slug}/` }]}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Rank lists', href: '/reference/rank-lists/' }, { name: `${branch.short} ${label} ranks`, href: `/reference/rank-lists/${slug}/` }]}
   provenance={provenance}
   related={[{ name: `All ${branch.short} ranks`, href: `/reference/ranks/${branch.id}/` }, { name: `${branch.short} pay`, href: `/reference/military-pay-chart/${branch.id}/` }, ...others.map((b) => ({ name: `${b.short} ${label} ranks`, href: `/reference/rank-lists/${b.id}-${label.replace(' ', '-')}-ranks/` }))].slice(0, 8)}
 >

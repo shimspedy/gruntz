@@ -1,0 +1,57 @@
+---
+import ToolPage from '../../../components/ToolPage.astro';
+import { BRANCHES } from '../../../data/tools/types';
+import { ranks, provenance } from '../../../data/tools/reference/ranks';
+import { isBillet, rankOrder } from '../../../data/tools/pay-helpers';
+
+const groups = [
+  { id: 'enlisted', slug: 'enlisted', name: 'Enlisted ranks', about: 'Pay grades E-1 to E-9.' },
+  { id: 'warrant', slug: 'warrant-officer', name: 'Warrant officer ranks', about: 'Pay grades W-1 to W-5. Not every branch uses every grade.' },
+  { id: 'officer', slug: 'officer', name: 'Officer ranks', about: 'Pay grades O-1 to O-10.' },
+].map((g) => ({
+  ...g,
+  rows: BRANCHES.map((b) => {
+    const all = ranks.filter((r) => r.branch === b.id && r.category === g.id);
+    const list = all.filter((r) => !isBillet(r)).sort((x, y) => rankOrder(x) - rankOrder(y));
+    return { b, all, lowest: list.filter((r) => r.grade === list[0].grade), highest: list.filter((r) => r.grade === list[list.length - 1]?.grade) };
+  }).filter((r) => r.all.length),
+}));
+const without = (id: string) => BRANCHES.filter((b) => !ranks.some((r) => r.branch === b.id && r.category === id)).map((b) => b.short);
+const noWarrant = without('warrant');
+const titles = (list: { title: string; abbr: string }[]) => list.map((r) => r.title).join(' or ');
+---
+
+<ToolPage
+  metaTitle="Military Rank Lists: Enlisted, Warrant, Officer"
+  description="Enlisted, warrant officer and officer ranks for each U.S. military branch, from the lowest pay grade to the highest."
+  h1="Military rank lists"
+  lede="Pick a list to see a branch’s enlisted, warrant officer or officer ranks from lowest to highest, with insignia and pay."
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Rank lists', href: '/reference/rank-lists/' }]}
+  provenance={provenance}
+  faq={[
+    { q: 'What is the difference between enlisted members and officers?', a: 'Enlisted members carry out the work, and noncommissioned and petty officers lead at their level. Commissioned officers plan and command. Warrant officers are technical experts, ranked between the two.' },
+    ...(noWarrant.length ? [{ q: 'Which branches have no warrant officer list here?', a: `${noWarrant.join(' and ')}.` }] : []),
+  ]}
+  related={[{ name: 'All ranks by pay grade', href: '/reference/ranks/' }, { name: 'Military pay chart', href: '/reference/military-pay-chart/' }, { name: 'Rank to GS grade', href: '/reference/military-rank-to-gs/' }]}
+>
+  {groups.map((g, i) => (
+    <section class={i ? 'mt-14' : ''} aria-labelledby={g.id}>
+      <h2 id={g.id} class="text-[28px] font-bold leading-tight [font-stretch:112%]">{g.name}</h2>
+      <p class="mt-2 text-[16px] text-bone-2">{g.about}</p>
+      <div class="mt-5 overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
+        <table class="chart w-full min-w-[680px] text-[15px]">
+          <caption class="sr-only">{g.name} by branch</caption>
+          <thead><tr><th scope="col">List</th><th scope="col">Titles</th><th scope="col">Lowest grade</th><th scope="col">Highest grade</th></tr></thead>
+          <tbody>{g.rows.map(({ b, all, lowest, highest }) => (
+            <tr>
+              <th scope="row"><a class="text-accent-text hover:text-bone" href={`/reference/rank-lists/${b.id}-${g.slug}-ranks/`}>{b.short} {g.name.toLowerCase()}</a></th>
+              <td class="tabular-nums">{all.length}</td>
+              <td class="whitespace-normal">{titles(lowest)} ({lowest[0].grade})</td>
+              <td class="whitespace-normal">{titles(highest)} ({highest[0].grade})</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>
+  ))}
+</ToolPage>

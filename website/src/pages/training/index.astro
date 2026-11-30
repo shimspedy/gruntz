@@ -30,7 +30,12 @@ const jsonLd = [
   <main id="main">
     <section class="border-b border-bone/10">
       <div class="shell py-16 md:py-24">
-        <p class="stamp">Training guides</p>
+        <nav aria-label="Breadcrumb" class="stamp">
+          <ol class="flex flex-wrap gap-x-2">
+            <li><a class="hover:text-bone" href="/">Home</a> <span aria-hidden="true">/</span></li>
+            <li aria-current="page" class="text-bone-2">Training</li>
+          </ol>
+        </nav>
         <h1 class="display mt-5 max-w-[16ch] text-[36px] sm:text-[48px] lg:text-[72px]">Training plans for the events that count</h1>
         <p class="mt-6 max-w-[60ch] text-lg leading-relaxed text-bone-2">
           Week-by-week plans for the work military fitness tests keep asking for: running, rucking, pull-ups, push-ups and planks. Written to be followed, with sets, distances and progressions.

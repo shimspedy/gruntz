@@ -4,14 +4,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from './Header.astro';
 import Footer from './Footer.astro';
 import Explore from './Explore.astro';
-import GuideCard from './GuideCard.astro';
 import Faq from './react/Faq';
 import FeatureTabs from './react/FeatureTabs';
 import { buttonVariants } from './ui/button';
 import { Marquee } from './ui/marquee';
 import { site } from '../data/site';
 import { content, type Lang } from '../i18n/content';
-import { testGuides, trainingGuides, guidePath } from '../data/guides';
+import { testGuides } from '../data/guides';
 import { inline } from '../data/guides/types';
 import { photos } from '../data/photos';
 
@@ -27,22 +26,14 @@ const c = es ? {
   proof: 'Creada por un exmarine de EE. UU.',
   heroAlt: 'Militar entrenando al amanecer',
   ticker: 'Pruebas físicas de las seis ramas',
-  peopleKicker: 'Militar o no', peopleTitle: 'El plan es el mismo',
-  peopleSub: 'Gruntz tiene perfiles para las seis ramas y planes de entrenamiento general para quien nunca ha servido.',
+  peopleKicker: 'Militar o no', peopleTitle: 'Para quién es Gruntz',
   appKicker: 'Dentro de Gruntz', appTitle: 'Tu plan y tu registro',
   appSub: 'Elige una función para ver la pantalla real de la app.',
   testNote: 'Las estimaciones de preparación usan tus eventos registrados y objetivos personales. No son puntuaciones oficiales ni garantizan aprobar.',
-  fieldKicker: 'Manual de campo', fieldTitle: 'Conoce tu prueba',
-  fieldSub: 'Guías de las pruebas físicas de cada rama: eventos, puntuación y cómo entrenar, con enlaces a las tablas oficiales. En inglés.',
-  fieldAll: 'Todas las pruebas', trainTitle: 'Planes de entrenamiento', trainAll: 'Todas las guías',
-  founderKicker: 'Sobre Gruntz', founderTitle: 'Creada por un exmarine de EE. UU.',
-  aboutBody: 'Soy exmarine. Creé Gruntz para ayudarme a mí y a otros Marines a mantener la motivación y dejar de adivinar qué entrenar. Elige un programa o crea una sesión, y Gruntz guarda cada serie completada, resultado de prueba y punto de XP en tu historial.',
-  independent: 'App de fitness independiente',
+  founderKicker: 'Sobre Gruntz', founderTitle: 'Por qué creé Gruntz',
+  aboutBody: 'Soy exmarine. Creé Gruntz para ayudarme a mí y a otros Marines a mantener la motivación y dejar de adivinar qué entrenar.',
   faqTitle: 'Antes de empezar', faqIntro: 'Lo que necesitas saber para tu próxima sesión.',
   finalTitle: 'Elige tu plan en Gruntz',
-  finalSub: 'Sigue un programa o crea tu propia rutina. Tu próxima sesión empieza en la app.',
-  price: `${site.trialDays} días de acceso completo incluidos. Después se requiere una suscripción. Consulta los precios actuales en el App Store.`,
-  appLine: 'Fitness militar y registro de entrenamientos',
 } : {
   stamp: '0500 · Today’s mission',
   h1: ['Your daily mission', 'is ready'],
@@ -50,34 +41,26 @@ const c = es ? {
   proof: 'Built by a former U.S. Marine',
   heroAlt: 'Service member training at first light',
   ticker: 'Fitness tests for all six branches',
-  peopleKicker: 'Military or not', peopleTitle: 'The plan works the same',
-  peopleSub: 'Gruntz has profiles for all six branches, plus general training plans for people who never served.',
+  peopleKicker: 'Military or not', peopleTitle: 'Who Gruntz is for',
   appKicker: 'Inside Gruntz', appTitle: 'Your plan and workout log',
   appSub: 'Choose a feature to see the actual app screen.',
   testNote: 'Preparation estimates use your logged events and personal targets. They are not official scores or a guarantee of passing.',
-  fieldKicker: 'Field manual', fieldTitle: 'Know your test',
-  fieldSub: 'A guide to every branch fitness test: the events, how it is scored and how to train for it, with links to the official charts.',
-  fieldAll: 'All six branches compared', trainTitle: 'Training plans', trainAll: 'All training guides',
-  founderKicker: 'About Gruntz', founderTitle: 'Built by a former U.S. Marine',
-  aboutBody: 'I’m a former Marine. I built Gruntz to help me and other Marines stay motivated and stop guessing what to train. Pick a program or build a workout, and Gruntz keeps every completed set, test-event result, and XP point in your history.',
-  independent: 'Independent fitness app',
+  founderKicker: 'About Gruntz', founderTitle: 'Why I built Gruntz',
+  aboutBody: 'I’m a former Marine. I built Gruntz to help me and other Marines stay motivated and stop guessing what to train.',
   faqTitle: 'Before you get after it', faqIntro: 'A few things to know before your first session.',
   finalTitle: 'Choose your plan in Gruntz',
-  finalSub: 'Follow a program or build your own. Your next session starts in the app.',
-  price: `${site.trialDays} days of full access included. Subscription required afterward. See the App Store for current pricing.`,
-  appLine: 'Military fitness & workout log',
 };
 
 const people = es ? [
-  { chip: 'Reclutas y aspirantes', title: 'Construye tu base antes del entrenamiento básico', copy: 'Sesiones estructuradas para el entrenamiento básico, la escuela de oficiales o una selección, con un registro de tu progreso.' },
-  { chip: 'Militares en servicio', title: 'Ten presente tu próxima prueba física', copy: 'Guarda resultados de tus pruebas, compara controles de progreso e identifica la mayor diferencia respecto a tu objetivo.' },
-  { chip: 'Veteranos', title: 'Sigue entrenando después de salir', copy: 'Sigue un programa o crea tus propias sesiones. Tu historial, tus rachas y tu rango siguen contigo.' },
-  { chip: 'Civiles', title: 'Sin servicio previo', copy: 'Elige un plan para tu equipo y tu horario. Los planes de entrenamiento general no requieren experiencia militar.' },
+  { chip: 'Reclutas y aspirantes', title: 'Construye tu base antes del entrenamiento básico', copy: 'Sesiones estructuradas para el entrenamiento básico, la escuela de oficiales o una selección.' },
+  { chip: 'Militares en servicio', title: 'Ten presente tu próxima prueba física', copy: 'Elige tu rama y entrena con su prueba física en mente.' },
+  { chip: 'Veteranos', title: 'Sigue entrenando después de salir', copy: 'Sigue un plan aunque ya no entrenes con tu unidad.' },
+  { chip: 'Civiles', title: 'Sin servicio previo', copy: 'Los planes de entrenamiento general no requieren experiencia militar.' },
 ] : [
-  { chip: 'Recruits & candidates', title: 'Build your base before boot camp', copy: 'Structured sessions for basic training, OCS, or selection prep, with a record of every workout.' },
-  { chip: 'Service members', title: 'Keep your next PT test in view', copy: 'Save test-event results, compare progress checks, and see your biggest logged gap to a target.' },
-  { chip: 'Veterans', title: 'Keep training after you get out', copy: 'Follow a program or build your own workouts. Your history, streaks, and rank stay with you.' },
-  { chip: 'Civilians', title: 'No service required', copy: 'Pick a plan for your equipment and schedule. General training plans need no military background.' },
+  { chip: 'Recruits & candidates', title: 'Build your base before boot camp', copy: 'Structured sessions for basic training, OCS, or selection prep.' },
+  { chip: 'Service members', title: 'Keep your next PT test in view', copy: 'Set your branch and train with its fitness test in mind.' },
+  { chip: 'Veterans', title: 'Keep training after you get out', copy: 'Stay on a plan when unit PT is behind you.' },
+  { chip: 'Civilians', title: 'No service required', copy: 'General training plans need no military background.' },
 ];
 
 const featureProps = {
@@ -140,13 +123,10 @@ const jsonLd = [{ '@context': 'https://schema.org', '@type': 'SoftwareApplicatio
     <!-- Who it is for: four tall portraits. -->
     <section class="py-20 md:py-28" id="who" aria-labelledby="people-title">
       <div class="shell">
-        <div class="grid items-end gap-6 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:gap-16">
-          <h2 id="people-title" class="display text-[36px] md:text-[56px]">
-            <span class="display-kicker mb-2 text-[20px] text-bone-2 md:text-[26px]">{c.peopleKicker}</span>
-            {c.peopleTitle}
-          </h2>
-          <p class="max-w-[46ch] text-lg leading-relaxed text-bone-2 md:justify-self-end">{c.peopleSub}</p>
-        </div>
+        <h2 id="people-title" class="display text-[36px] md:text-[56px]">
+          <span class="display-kicker mb-2 text-[20px] text-bone-2 md:text-[26px]">{c.peopleKicker}</span>
+          {c.peopleTitle}
+        </h2>
       </div>
       <ul class="people-rail mt-12">
         {people.map((p, i) => (
@@ -181,52 +161,8 @@ const jsonLd = [{ '@context': 'https://schema.org', '@type': 'SoftwareApplicatio
       </div>
     </section>
 
-    <!-- Field manual: links into the fitness-test and training guides. -->
-    <section class="py-20 md:py-28" id="guides" aria-labelledby="field-title">
-      <div class="shell">
-        <div class="grid items-end gap-6 md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:gap-16">
-          <h2 id="field-title" class="display text-[36px] md:text-[56px]">
-            <span class="display-kicker mb-2 text-[20px] text-bone-2 md:text-[26px]">{c.fieldKicker}</span>
-            {c.fieldTitle}
-          </h2>
-          <p class="max-w-[46ch] text-lg leading-relaxed text-bone-2 md:justify-self-end">{c.fieldSub}</p>
-        </div>
-
-        <ul class="mt-12 grid gap-px overflow-hidden rounded-[20px] border border-bone/10 bg-bone/10 sm:grid-cols-2 lg:grid-cols-4" lang="en">
-          {testGuides.map((g) => (
-            <li class="reveal">
-              <a href={guidePath(g)} hreflang="en" class="group flex h-full min-h-[168px] flex-col justify-between gap-6 bg-ink p-6 transition-colors duration-150 ease-out hover:bg-ink-3">
-                <span class="stamp">{g.branch}</span>
-                <span>
-                  <span class="display block text-[22px] leading-[1.05]">{g.name}</span>
-                  <span class="mt-2 block text-sm leading-relaxed text-bone-2">{g.summary}</span>
-                </span>
-              </a>
-            </li>
-          ))}
-          <li class="reveal">
-            <a href="/fitness-tests/" hreflang="en" class="group flex h-full min-h-[168px] flex-col justify-between gap-6 bg-accent p-6 text-white transition-colors duration-150 ease-out hover:bg-accent-hi">
-              <span class="font-mono text-xs tracking-[0.04em] text-white/80">2026</span>
-              <span class="flex items-end justify-between gap-4">
-                <span class="display text-[22px] leading-[1.05]">{c.fieldAll}</span>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 transition-transform duration-150 ease-out group-hover:translate-x-1"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
-              </span>
-            </a>
-          </li>
-        </ul>
-
-        <div class="mt-16 flex flex-wrap items-end justify-between gap-4">
-          <h3 class="display text-[24px] md:text-[32px]">{c.trainTitle}</h3>
-          <a href="/training/" hreflang="en" class="inline-flex min-h-11 items-center text-[15px] font-semibold text-accent-text hover:text-bone">{c.trainAll}</a>
-        </div>
-        <ul class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" lang="en">
-          {trainingGuides.map((g) => <li class="reveal"><GuideCard guide={g} /></li>)}
-        </ul>
-      </div>
-    </section>
-
     <!-- Founder: photograph bleeds to the left edge. -->
-    <section class="border-t border-bone/10 bg-ink-2" id="about" aria-labelledby="about-title">
+    <section id="about" aria-labelledby="about-title">
       <div class="grid lg:grid-cols-2">
         <div class="relative min-h-[360px] lg:min-h-[640px]">
           <Image
@@ -240,13 +176,6 @@ const jsonLd = [{ '@context': 'https://schema.org', '@type': 'SoftwareApplicatio
             <p class="stamp">{c.founderKicker}</p>
             <h2 id="about-title" class="display mt-4 text-[32px] md:text-[44px]">{c.founderTitle}</h2>
             <p class="mt-6 text-lg leading-relaxed text-bone-2">{c.aboutBody}</p>
-            <div class="mt-8 flex items-start gap-4 border-t border-bone/10 pt-6">
-              <img src="/brand/gruntz-icon.png" width="44" height="44" alt="" class="size-11 rounded-xl" loading="lazy" />
-              <div>
-                <p class="font-semibold">{c.independent}</p>
-                <p class="mt-1 text-sm leading-relaxed text-bone-3">{t.founder.note}</p>
-              </div>
-            </div>
           </div>
         </div>
       </div>
@@ -279,14 +208,9 @@ const jsonLd = [{ '@context': 'https://schema.org', '@type': 'SoftwareApplicatio
       <div class="final-scrim absolute inset-0 -z-10" aria-hidden="true"></div>
       <div class="shell py-24 md:py-36">
         <h2 id="final-title" class="display max-w-[14ch] text-[40px] sm:text-[56px] lg:text-[72px]">{c.finalTitle}</h2>
-        <p class="mt-6 max-w-[46ch] text-lg leading-relaxed text-bone/85 md:text-xl">{c.finalSub}</p>
         <div class="mt-8 flex flex-wrap items-center gap-4">
           <a class={buttonVariants({ size: 'lg' })} href={site.appStoreUrl} target="_blank" rel="noopener" data-cta="footer">{c.store}</a>
-          <a class="inline-flex" href={site.appStoreUrl} target="_blank" rel="noopener" data-cta="footer-badge">
-            <img src="/brand/app-store-badge.svg" alt={t.hero.badgeAlt} width="144" height="48" loading="lazy" />
-          </a>
         </div>
-        <p class="mt-6 max-w-[52ch] text-sm leading-relaxed text-bone-2">{c.price}</p>
       </div>
     </section>
   </main>

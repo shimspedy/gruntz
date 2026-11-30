@@ -61,7 +61,7 @@ const short = (s: string) => (s.length <= 155 ? s : `${s.slice(0, 154).replace(/
   h1={m.name}
   lede={m.summary}
   eyebrow={cls.name}
-  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Medals', href: '/reference/medals/' }, { name: m.name, href: `/reference/medals/${m.slug}/` }]}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Medals', href: '/reference/medals/' }, { name: m.name, href: `/reference/medals/${m.slug}/` }]}
   provenance={provenance}
   faq={[
     { q: `What is ${the} for?`, a: m.summary },

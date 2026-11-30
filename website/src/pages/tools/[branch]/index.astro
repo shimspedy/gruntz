@@ -1,6 +1,7 @@
 ---
 import ToolPage from '../../../components/ToolPage.astro';
 import { catalog, GROUPS } from '../../../data/tools/catalog';
+import { branchExtras } from '../../../data/tools/explore';
 import { BRANCHES, type Branch } from '../../../data/tools/types';
 
 export function getStaticPaths() {
@@ -38,6 +39,12 @@ const groups = GROUPS.map((g) => ({ name: g, items: mine.filter((i) => i.group =
       </ul>
     </section>
   ))}
+  <section class="mb-12" aria-labelledby="more">
+    <h2 id="more" class="text-[26px] font-bold leading-tight [font-stretch:112%]">Guides, ranks, pay and more</h2>
+    <ul class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {branchExtras(id).map((i) => <li><a href={i.href} class="flex h-full flex-col gap-2 rounded-2xl border border-bone/10 bg-ink-2 p-5 transition-colors duration-150 ease-out hover:border-bone/25 hover:bg-ink-3"><span class="text-[18px] font-semibold leading-snug [font-stretch:112%]">{i.name}</span><span class="text-[15px] leading-relaxed text-bone-2">{i.blurb}</span></a></li>)}
+    </ul>
+  </section>
   {shared.length ? (
     <section aria-labelledby="shared">
       <h2 id="shared" class="text-[26px] font-bold leading-tight [font-stretch:112%]">For every branch</h2>

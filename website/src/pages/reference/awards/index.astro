@@ -1,0 +1,47 @@
+---
+import ToolPage from '../../../components/ToolPage.astro';
+import { catalog } from '../../../data/tools/catalog';
+import { BRANCHES, type Award } from '../../../data/tools/types';
+
+const modules = import.meta.glob<{ awards?: Award[] }>('../../../data/tools/reference/awards/*.ts', { eager: true });
+const live = new Map(catalog().map((i) => [i.href, i]));
+const rows = BRANCHES.map((b) => {
+  const list = [...(modules[`../../../data/tools/reference/awards/${b.id}.ts`]?.awards ?? [])].sort((a, z) => a.order - z.order);
+  const item = live.get(`/reference/awards/${b.id}/`);
+  return { b, list, href: item?.href ?? null, builder: !!item && /builder/.test(item.name) };
+});
+const listed = rows.filter((r) => r.href);
+const missing = rows.filter((r) => !r.href);
+---
+
+<ToolPage
+  metaTitle="Military Ribbons in Order by Branch"
+  description="Military ribbons in the order they are worn, listed by branch, with rack builders where the ribbon patterns are available."
+  h1="Military ribbons in order"
+  lede="These lists show ribbons from the highest award down. Pick your branch, and build your rack where a builder is available."
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Ribbons', href: '/reference/awards/' }]}
+  faq={[
+    { q: 'What is order of precedence?', a: 'It is the order awards are worn in. The highest award goes at the top of the rack, on the wearer’s right. Each service sets its own order.' },
+    { q: 'What is the difference between a medal and a ribbon?', a: 'A medal is the full award that hangs from a ribbon. The ribbon bar is the short version worn on many uniforms. Some awards only have a ribbon.' },
+  ]}
+  related={[{ name: 'Ribbon devices', href: '/reference/medals/devices/' }, { name: 'Medals by branch', href: '/reference/medals/branch/' }, { name: 'All medals', href: '/reference/medals/' }]}
+>
+  <div class="relative overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
+    <table class="chart w-full min-w-[640px] text-[15px]">
+      <caption class="sr-only">Ribbon lists by branch</caption>
+      <thead><tr><th scope="col">Branch</th><th scope="col">Awards listed</th><th scope="col">Covers</th><th scope="col">Rack builder</th></tr></thead>
+      <tbody>{listed.map(({ b, list, href, builder }) => (
+        <tr>
+          <th scope="row"><a class="text-accent-text hover:text-bone" href={href}>{b.short} ribbons</a></th>
+          <td class="tabular-nums">{list.length}</td>
+          <td class="whitespace-normal">{list.every((a) => a.type === 'decoration') ? 'Personal decorations only' : 'Decorations, service awards and more'}</td>
+          <td>{builder ? 'Yes' : 'No'}</td>
+        </tr>
+      ))}</tbody>
+    </table>
+  </div>
+  <p class="mt-5 max-w-[68ch] text-[16px] leading-relaxed text-bone-2">The Air Force list comes from a joint-service list. Its order has not been checked against the Air Force’s own chart yet.</p>
+  {missing.map(({ b }) => (
+    <p class="mt-5 max-w-[68ch] text-[16px] leading-relaxed text-bone-2">There is no {b.short} ribbon list here yet. See <a class="text-accent-text underline decoration-1 underline-offset-[3px] hover:text-bone" href={`/reference/medals/branch/${b.id}/`}>{b.short} medals</a> instead.</p>
+  ))}
+</ToolPage>

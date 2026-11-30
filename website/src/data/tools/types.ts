@@ -210,6 +210,9 @@ export interface Leader { name: string; from: number; to: number | null; note?: 
 export interface NotablePerson { name: string; years: string; knownFor: string }
 export interface Equipment { name: string; category: 'aircraft' | 'vehicle' | 'weapon' | 'vessel' | 'spacecraft'; role: string }
 
+/** Leader titles are stored as plurals: 'Chiefs of Naval Operations' is one 'Chief of Naval Operations'. */
+export const oneLeader = (title: string) => title.replace(/^(Chief|Commandant)s\b/, '$1');
+
 export interface Heritage {
   branch: Branch;
   founded: string;

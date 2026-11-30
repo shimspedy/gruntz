@@ -18,7 +18,7 @@ const branches = (m: (typeof medals)[number]) => (m.branches.length === BRANCHES
   description={`${cls.plural} of the U.S. military, with pictures, the year each was created and the branches that award it.`.slice(0, 155)}
   h1={cls.plural}
   lede={cls.blurb}
-  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Medals', href: '/reference/medals/' }, { name: cls.plural, href: `/reference/medals/class/${cls.id}/` }]}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Medals', href: '/reference/medals/' }, { name: 'By type', href: '/reference/medals/class/' }, { name: cls.plural, href: `/reference/medals/class/${cls.id}/` }]}
   provenance={medalsProvenance}
   related={[...MEDAL_CLASSES.filter((c) => c.id !== cls.id).map((c) => ({ name: c.plural, href: `/reference/medals/class/${c.id}/` })), { name: 'All medals', href: '/reference/medals/' }]}
 >

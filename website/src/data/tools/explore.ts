@@ -30,9 +30,11 @@ export function topics(lang: Lang): Topic[] {
     item({ name: 'Ranks', blurb: 'Insignia, pay grades and order' }, { name: 'Rangos', blurb: 'Insignias, grados de pago y orden' }, '/reference/ranks/', ranks.length),
     item({ name: 'Military pay', blurb: 'Monthly basic pay by rank and years of service' }, { name: 'Salario militar', blurb: 'Salario base mensual por rango y años de servicio' }, '/reference/military-pay-chart/'),
     item({ name: 'Medals', blurb: 'What each one is for and who can earn it' }, { name: 'Medallas', blurb: 'Para qué es cada una y quién puede recibirla' }, '/reference/medals/', medals.length),
+    item({ name: 'Ribbons', blurb: 'Branch lists and rack builders' }, { name: 'Cintas', blurb: 'Listas por rama y creadores de pasadores' }, '/reference/awards/'),
     item({ name: 'Ribbon devices', blurb: 'Oak leaf clusters, stars and the “V”' }, { name: 'Dispositivos de cintas', blurb: 'Hojas de roble, estrellas y la “V”' }, '/reference/medals/devices/', devices.length),
     item({ name: 'Military dictionary', blurb: 'Acronyms, slang and radio phrases' }, { name: 'Diccionario militar', blurb: 'Siglas, jerga y frases de radio' }, '/reference/military-dictionary/', terms.length),
     item({ name: 'Military bases', blurb: 'Major bases for each branch' }, { name: 'Bases militares', blurb: 'Las bases principales de cada rama' }, '/reference/military-bases/'),
+    item({ name: 'Branch history', blurb: 'Founding dates, leaders and equipment' }, { name: 'Historia de cada rama', blurb: 'Fundación, líderes y equipo' }, '/heritage/'),
     item({ name: 'Phonetic alphabet', blurb: 'Alpha to Zulu, numbers and radio words' }, { name: 'Alfabeto fonético', blurb: 'De Alpha a Zulu, números y palabras de radio' }, '/reference/phonetic-alphabet/'),
     item({ name: 'Rank to GS grade', blurb: 'Military grades next to civilian GS grades' }, { name: 'Rango y grado GS', blurb: 'Grados militares junto a los grados civiles GS' }, '/reference/military-rank-to-gs/'),
   ];
@@ -40,33 +42,17 @@ export function topics(lang: Lang): Topic[] {
 
 const testBranch = (b: Branch) => testGuides.filter((g) => g.branch === BRANCHES.find((x) => x.id === b)!.name);
 
-/** Each branch's own pages. Link names drop the branch, since it is the heading above them. */
-export function branchLinks(lang: Lang): { id: Branch; name: string; href: string; links: { name: string; href: string }[] }[] {
-  const es = lang === 'es';
+/** A branch's pages that catalog() does not list. /tools/<branch>/ shows both, so nothing is missing there. */
+export function branchExtras(id: Branch): { name: string; href: string; blurb: string }[] {
   const live = livePaths();
-  const items = catalog();
-  return BRANCHES.map((b) => {
-    const short = branchShort(b.id);
-    const trim = (name: string) => {
-      const rest = name.startsWith(`${short} `) ? name.slice(short.length + 1) : name;
-      return rest.charAt(0).toUpperCase() + rest.slice(1);
-    };
-    const own = items.filter((i) => i.branch === b.id);
-    const links = [
-      ...own.filter((i) => i.group === 'Fitness tests').map((i) => ({ name: trim(i.name), href: i.href })),
-      ...testBranch(b.id).map((g) => ({ name: `${trim(g.name)} ${es ? '(guía)' : 'guide'}`, href: guidePath(g) })),
-      ...own.filter((i) => i.group === 'Body composition').map((i) => ({ name: es ? 'Composición corporal' : 'Body composition', href: i.href })),
-      ...own.filter((i) => i.group === 'Career and promotion' && i.href.startsWith('/tools/')).map((i) => ({ name: trim(i.name), href: i.href })),
-      { name: es ? `Trabajos (${jobWord[b.id].short})` : trim(jobWord[b.id].plural), href: `/reference/jobs/${b.id}/` },
-      { name: es ? 'Rangos' : 'Ranks', href: `/reference/ranks/${b.id}/` },
-      { name: es ? 'Salario' : 'Pay', href: `/reference/military-pay-chart/${b.id}/` },
-      { name: es ? 'Medallas' : 'Medals', href: `/reference/medals/branch/${b.id}/` },
-      ...own.filter((i) => i.group === 'Reference').map((i) => ({ name: es ? 'Cintas' : trim(i.name), href: i.href })),
-      { name: es ? 'Bases' : 'Bases', href: `/reference/military-bases/${b.id}/` },
-      ...own.filter((i) => i.group === 'Heritage').map((i) => ({ name: es ? 'Historia' : 'History', href: i.href })),
-    ].filter((l) => l.href.startsWith('/fitness-tests/') || live.has(l.href));
-    return { id: b.id, name: short, href: `/tools/${b.id}/`, links };
-  });
+  const short = branchShort(id);
+  return [
+    ...testBranch(id).map((g) => ({ name: `${g.name} guide`, href: guidePath(g), blurb: g.summary })),
+    { name: `${short} ranks`, href: `/reference/ranks/${id}/`, blurb: 'Titles, insignia and pay grades.' },
+    { name: `${short} pay`, href: `/reference/military-pay-chart/${id}/`, blurb: 'Monthly basic pay by rank.' },
+    { name: `${short} medals`, href: `/reference/medals/branch/${id}/`, blurb: 'What each medal is for.' },
+    { name: `${short} bases`, href: `/reference/military-bases/${id}/`, blurb: 'Major bases.' },
+  ].filter((l) => l.href.startsWith('/fitness-tests/') || live.has(l.href));
 }
 
 /** [title, what it is, address, extra words to match]. Kept short: the browser downloads all of it. */
@@ -80,6 +66,10 @@ export function searchRows(): SearchRow[] {
   const topicHrefs = new Set(rows.map((r) => r[2]));
   for (const i of catalog()) if (!topicHrefs.has(i.href)) add(i.name, i.group, i.href, i.group === 'Body composition' ? `${i.blurb} body fat calculator height weight tape` : i.blurb);
   for (const g of guides) add(g.name, g.kind === 'test' ? 'Fitness test guide' : 'Training guide', guidePath(g), g.summary);
+  add('Military reference', 'All branches', '/reference/', 'jobs ranks pay medals');
+  add('Military rank lists', 'All branches', '/reference/rank-lists/', 'enlisted warrant officer');
+  add('Medals by branch', 'All branches', '/reference/medals/branch/', 'compare');
+  add('Medals by type', 'All branches', '/reference/medals/class/', 'decoration campaign service');
   add('Help and support', 'Gruntz app', '/support/', 'contact email subscription faq');
   for (const b of BRANCHES) {
     const branchPages: [string, string][] = [

@@ -1,6 +1,6 @@
 ---
 import ToolPage from '../../components/ToolPage.astro';
-import { BRANCHES, type Branch, type Heritage } from '../../data/tools/types';
+import { oneLeader, BRANCHES, type Branch, type Heritage } from '../../data/tools/types';
 
 const modules = import.meta.glob<{ heritage: Heritage }>('../../data/tools/heritage/*.ts', { eager: true });
 export function getStaticPaths() {
@@ -18,20 +18,20 @@ const years = (from: number, to: number | null) => `${from}–${to ?? 'present'}
 
 <ToolPage
   metaTitle={`${branch.short} History, Leaders and Equipment`}
-  description={`${branch.name} history from ${h.founded.split(/[,(]/)[0].trim()} to today: key moments, every ${h.leaders.title.toLowerCase()}, notable members and equipment in service.`.slice(0, 155)}
+  description={`${branch.name} history from ${h.founded.split(/[,(]/)[0].trim()} to today: key moments, every ${oneLeader(h.leaders.title)}, notable members and equipment in service.`.slice(0, 155)}
   h1={`${branch.name} history`}
   lede={h.overview}
-  crumbs={[{ name: 'Heritage', href: '/tools/' }, { name: branch.short, href: `/heritage/${id}/` }]}
+  crumbs={[{ name: 'Heritage', href: '/heritage/' }, { name: branch.short, href: `/heritage/${id}/` }]}
   provenance={h.provenance}
   faq={[
     { q: `When was the ${branch.name} founded?`, a: h.founded },
     { q: `What is the ${branch.short} motto?`, a: h.motto },
-    ...(current ? [{ q: `Who is the current ${h.leaders.title}?`, a: `${current.name}, since ${current.from}.` }] : []),
+    ...(current ? [{ q: `Who is the current ${oneLeader(h.leaders.title)}?`, a: `${current.name}, since ${current.from}.` }] : []),
   ]}
   related={BRANCHES.filter((b) => b.id !== id).map((b) => ({ name: `${b.short} history`, href: `/heritage/${b.id}/` }))}
 >
   <nav aria-label="On this page" class="flex flex-wrap gap-2">
-    {[['timeline', 'Timeline'], ['leaders', h.leaders.title + 's'], ['notable', 'Notable members'], ['equipment', 'Equipment']].map(([href, name]) => (
+    {[['timeline', 'Timeline'], ['leaders', h.leaders.title], ['notable', 'Notable members'], ['equipment', 'Equipment']].map(([href, name]) => (
       <a href={`#${href}`} class="rounded-full border border-bone/15 px-4 py-2 text-[14px] text-bone-2 transition-colors duration-150 hover:border-bone/40 hover:text-bone">{name}</a>
     ))}
   </nav>
@@ -54,7 +54,7 @@ const years = (from: number, to: number | null) => `${from}–${to ?? 'present'}
   </section>
 
   <section class="mt-14" aria-labelledby="leaders">
-    <h2 id="leaders" class="text-[28px] font-bold leading-tight [font-stretch:112%]">Every {h.leaders.title}</h2>
+    <h2 id="leaders" class="text-[28px] font-bold leading-tight [font-stretch:112%]">Every {oneLeader(h.leaders.title)}</h2>
     <div class="mt-5 max-w-[720px] overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
       <table class="chart w-full text-[15px]">
         <thead><tr><th scope="col">#</th><th scope="col">Name</th><th scope="col">Served</th></tr></thead>

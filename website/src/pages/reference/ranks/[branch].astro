@@ -35,7 +35,7 @@ const top = mine.filter((r) => r.category === 'enlisted').sort((a, b) => order(b
   description={`All ${branch.name} ranks in order, from ${mine[0]?.title ?? 'E-1'} to the top officer grade, with insignia, pay grade, abbreviation and equivalent ranks.`.slice(0, 155)}
   h1={`${branch.short} ranks`}
   lede={`Every ${branch.name} rank from the newest ${branch.member.toLowerCase()} to the highest officer, with its insignia, pay grade and the equal rank in each other service.`}
-  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Military ranks', href: '/reference/ranks/' }, { name: branch.short, href: `/reference/ranks/${id}/` }]}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Military ranks', href: '/reference/ranks/' }, { name: branch.short, href: `/reference/ranks/${id}/` }]}
   provenance={data.provenance}
   faq={[
     { q: `How many ranks are in the ${branch.short}?`, a: `${mine.length} titles are listed on this page, across ${groups.map((g) => label[g.c].toLowerCase()).join(', ')} ranks. Some pay grades have more than one title.` },

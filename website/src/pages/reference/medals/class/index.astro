@@ -1,0 +1,27 @@
+---
+import ToolPage from '../../../../components/ToolPage.astro';
+import { medals, medalsProvenance, MEDAL_CLASSES } from '../../../../data/tools/reference/medals';
+
+const groups = MEDAL_CLASSES.map((c) => ({ c, list: medals.filter((m) => m.class === c.id) }));
+---
+
+<ToolPage
+  metaTitle="Types of Military Medals: Decorations to Service"
+  description="The main types of U.S. military medal: personal decorations, campaign medals, and service and conduct medals, with the medals in each."
+  h1="Military medals by type"
+  lede={`The ${medals.length} medals on this site fall into three groups, depending on why they are awarded.`}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Medals', href: '/reference/medals/' }, { name: 'By type', href: '/reference/medals/class/' }]}
+  provenance={medalsProvenance}
+  faq={groups.map(({ c }) => ({ q: `What is a ${c.name.toLowerCase()}?`, a: c.blurb }))}
+  related={[{ name: 'Medals by branch', href: '/reference/medals/branch/' }, { name: 'Ribbon devices', href: '/reference/medals/devices/' }, { name: 'All medals', href: '/reference/medals/' }]}
+>
+  {groups.map(({ c, list }, i) => (
+    <section class={i ? 'mt-14' : ''} aria-labelledby={c.id}>
+      <h2 id={c.id} class="text-[28px] font-bold leading-tight [font-stretch:112%]"><a class="transition-colors duration-150 ease-out hover:text-accent-text" href={`/reference/medals/class/${c.id}/`}>{c.plural}</a></h2>
+      <p class="mt-2 max-w-[68ch] text-[16px] leading-relaxed text-bone-2">{c.blurb} {list.length} are listed here.</p>
+      <ul class="mt-4 grid border-t border-bone/10 sm:grid-cols-2 sm:gap-x-10 lg:grid-cols-3">
+        {list.map((m) => <li class="border-b border-bone/10"><a class="flex min-h-12 items-center py-2 text-[16px] leading-snug text-bone-2 transition-colors duration-150 ease-out hover:text-bone" href={`/reference/medals/${m.slug}/`}>{m.name}</a></li>)}
+      </ul>
+    </section>
+  ))}
+</ToolPage>

@@ -45,16 +45,6 @@ document.querySelectorAll<HTMLElement>('[data-island]').forEach(async (el) => {
   }
 });
 
-// Homepage branch lists: open on wide windows, closed on narrow ones. Without script they
-// stay open. Only a change in width across the breakpoint resets them.
-const branchLists = document.querySelectorAll<HTMLDetailsElement>('details[data-branch-links]');
-if (branchLists.length) {
-  const wide = window.matchMedia('(min-width: 768px)');
-  const sync = () => branchLists.forEach((el) => { el.open = wide.matches; });
-  sync();
-  wide.addEventListener('change', sync);
-}
-
 // Fade sections in as they scroll into view.
 const reveals = document.querySelectorAll('.reveal');
 if ('IntersectionObserver' in window) {

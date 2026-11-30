@@ -1,0 +1,37 @@
+---
+import ToolPage from '../../components/ToolPage.astro';
+import { BRANCHES, oneLeader, type Heritage } from '../../data/tools/types';
+
+const modules = import.meta.glob<{ heritage?: Heritage }>('../../data/tools/heritage/*.ts', { eager: true });
+const rows = BRANCHES.flatMap((b) => {
+  const h = modules[`../../data/tools/heritage/${b.id}.ts`]?.heritage;
+  return h ? [{ b, h }] : [];
+});
+---
+
+<ToolPage
+  metaTitle="U.S. Military History by Branch: Dates and Mottos"
+  description="When each U.S. military branch was founded, its motto and its top officer, with a full history page for each branch."
+  h1="Military history by branch"
+  lede="When each branch was founded, its motto and its top officer. Open a branch for its timeline, past leaders, notable members and equipment."
+  crumbs={[{ name: 'Heritage', href: '/heritage/' }]}
+  faq={rows.map(({ b, h }) => ({ q: `When was the ${b.name} founded?`, a: h.founded }))}
+  related={[{ name: 'Military reference', href: '/reference/', note: 'Jobs, ranks, pay and medals' }, { name: 'Military medals', href: '/reference/medals/' }]}
+>
+  <div class="grid gap-x-16 border-t border-bone/10 md:grid-cols-2">
+    {rows.map(({ b, h }) => {
+      const leader = h.leaders.list.find((l) => !l.to);
+      return (
+        <section class="border-b border-bone/10 py-8" aria-labelledby={`h-${b.id}`}>
+          <h2 id={`h-${b.id}`} class="text-[24px] font-bold leading-tight [font-stretch:112%]"><a class="transition-colors duration-150 ease-out hover:text-accent-text" href={`/heritage/${b.id}/`}>{b.short} history</a></h2>
+          <dl class="mt-4 grid gap-x-6 gap-y-3 text-[16px] leading-relaxed sm:grid-cols-[112px_minmax(0,1fr)]">
+            <dt class="text-bone-3">Founded</dt><dd class="text-bone-2">{h.founded}</dd>
+            <dt class="text-bone-3">Motto</dt><dd class="text-bone-2">{h.motto}</dd>
+            {leader ? <Fragment><dt class="text-bone-3">Top officer</dt><dd class="text-bone-2">{leader.name}, {oneLeader(h.leaders.title)}</dd></Fragment> : null}
+          </dl>
+        </section>
+      );
+    })}
+  </div>
+  <p class="mt-6 text-[15px] text-bone-3">Each branch page lists its sources and the date it was last checked.</p>
+</ToolPage>

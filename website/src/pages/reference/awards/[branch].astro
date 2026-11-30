@@ -32,7 +32,7 @@ const kinds = present.length === 1 ? words[present[0]] : `${present.slice(0, -1)
   description={`${branch.name} medals and ribbons in order of precedence, from the ${top?.name ?? 'highest award'} down.`.slice(0, 155)}
   h1={`${branch.short} ribbons and order of precedence`}
   lede={`${sorted.length} ${branch.name} ${kinds} in the order they are worn${drawable.length ? ', and a builder that lays out your rack' : ''}.`}
-  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: `${branch.short} ribbons`, href: `/reference/awards/${id}/` }]}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Ribbons', href: '/reference/awards/' }, { name: branch.short, href: `/reference/awards/${id}/` }]}
   provenance={provenance}
   faq={[
     { q: 'How are ribbons arranged on a rack?', a: 'Highest precedence goes at the top, on the wearer’s right. Rows are filled from the bottom up with the same number per row, and any short row sits at the top, centred.' },

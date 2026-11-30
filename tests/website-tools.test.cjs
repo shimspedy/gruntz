@@ -380,3 +380,23 @@ test('comics are gone from the website', () => {
     assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /\bc[oó]mics?\b|ComicGallery/i, file);
   }
 });
+
+test('every folder in a page address has its own page', () => {
+  // So /reference/jobs/army/ never sits under a broken /reference/. A folder is covered by
+  // index.astro, by a file with its name, or by a [param] page beside it.
+  const pages = path.join(__dirname, '..', 'website', 'src', 'pages');
+  const exists = (...p) => fs.existsSync(path.join(...p));
+  const check = (dir) => {
+    const entries = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      const dynamic = fs.readdirSync(dir).filter((n) => n.startsWith('['));
+      const covered = exists(full, 'index.astro') || exists(dir, `${e.name}.astro`)
+        || dynamic.some((n) => n.endsWith('.astro') || exists(dir, n, 'index.astro'));
+      assert.ok(covered, `${path.relative(pages, full)} has pages below it but no page of its own`);
+      check(full);
+    }
+  };
+  check(pages);
+  assert.ok(exists(pages, 'reference', 'index.astro') && exists(pages, 'heritage', 'index.astro'));
+});

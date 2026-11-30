@@ -1,0 +1,48 @@
+---
+import ToolPage from '../../../../components/ToolPage.astro';
+import { BRANCHES } from '../../../../data/tools/types';
+import { medals, medalsProvenance, MEDAL_CLASSES } from '../../../../data/tools/reference/medals';
+
+const counts = BRANCHES.map((b) => ({ b, n: medals.filter((m) => m.branches.includes(b.id)).length }));
+const shared = medals.filter((m) => m.branches.length === BRANCHES.length).length;
+---
+
+<ToolPage
+  metaTitle="Military Medals by Branch: Who Awards What"
+  description="Compare medals across the Army, Marine Corps, Navy, Air Force, Space Force and Coast Guard, and see which ones all six branches share."
+  h1="Military medals by branch"
+  lede={`This compares the ${medals.length} medals on this site. All six branches share ${shared} of them. The rest belong to one branch or a few.`}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Medals', href: '/reference/medals/' }, { name: 'By branch', href: '/reference/medals/branch/' }]}
+  provenance={medalsProvenance}
+  faq={[
+    { q: 'Do the Navy and Marine Corps have the same medals?', a: 'They share many, such as the Navy Cross and the Navy and Marine Corps Medal. Some, such as their Good Conduct Medals, are separate. The table shows which branches each medal belongs to.' },
+    { q: 'Does this table include ribbons with no medal?', a: 'No. It covers medals only. See [ribbons in order](/reference/awards/) for branch ribbon lists.' },
+  ]}
+  related={[{ name: 'Medals by type', href: '/reference/medals/class/' }, { name: 'Ribbons in order', href: '/reference/awards/' }, { name: 'All medals', href: '/reference/medals/' }]}
+>
+  <ul class="grid grid-cols-2 gap-3 md:grid-cols-3">
+    {counts.map(({ b, n }) => (
+      <li><a href={`/reference/medals/branch/${b.id}/`} class="flex h-full flex-col gap-1 rounded-2xl border border-bone/10 bg-ink-2 p-5 transition-colors duration-150 ease-out hover:border-bone/25 hover:bg-ink-3">
+        <span class="text-[18px] font-semibold leading-snug [font-stretch:112%]">{b.short}</span>
+        <span class="text-[15px] text-bone-2 tabular-nums">{n} medals</span>
+      </a></li>
+    ))}
+  </ul>
+  {MEDAL_CLASSES.map((c) => (
+    <section class="mt-14" aria-labelledby={c.id}>
+      <h2 id={c.id} class="text-[28px] font-bold leading-tight [font-stretch:112%]">{c.plural}</h2>
+      <div class="relative mt-5 overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
+        <table class="chart w-full min-w-[860px] text-[15px]">
+          <caption class="sr-only">{c.plural} and the branches they belong to</caption>
+          <thead><tr><th scope="col">Medal</th>{BRANCHES.map((b) => <th scope="col">{b.short}</th>)}</tr></thead>
+          <tbody>{medals.filter((m) => m.class === c.id).map((m) => (
+            <tr>
+              <th scope="row" class="!whitespace-normal"><a class="hover:text-accent-text" href={`/reference/medals/${m.slug}/`}>{m.name}</a></th>
+              {BRANCHES.map((b) => <td>{m.branches.includes(b.id) ? 'Yes' : <span class="text-bone-3"><span aria-hidden="true">–</span><span class="sr-only">No</span></span>}</td>)}
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </section>
+  ))}
+</ToolPage>

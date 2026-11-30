@@ -18,7 +18,7 @@ const own = list.filter((m) => m.branches.length < BRANCHES.length);
   description={`Medals ${branch.name} members can earn, with pictures, what each is for and who qualifies.`.slice(0, 155)}
   h1={`${branch.short} medals`}
   lede={`${list.length} medals on this site that ${branch.short} members can earn. ${own.length} of them are not shared by all six branches.`}
-  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Medals', href: '/reference/medals/' }, { name: branch.short, href: `/reference/medals/branch/${id}/` }]}
+  crumbs={[{ name: 'Reference', href: '/reference/' }, { name: 'Medals', href: '/reference/medals/' }, { name: 'By branch', href: '/reference/medals/branch/' }, { name: branch.short, href: `/reference/medals/branch/${id}/` }]}
   provenance={medalsProvenance}
   related={[{ name: `${branch.short} ribbons in order`, href: `/reference/awards/${id}/` }, { name: `${branch.short} ranks`, href: `/reference/ranks/${id}/` }, { name: 'Ribbon devices', href: '/reference/medals/devices/' }, { name: 'All medals', href: '/reference/medals/' }]}
 >

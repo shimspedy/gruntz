@@ -1,23 +1,24 @@
 ---
 import SiteSearch from './react/SiteSearch';
-import { branchLinks, topics } from '../data/tools/explore';
+import { topics } from '../data/tools/explore';
 import { jobPages } from '../data/tools/job-pages';
+import { BRANCHES } from '../data/tools/types';
 import type { Lang } from '../i18n/content';
 
-/** Homepage directory: search, then every topic, then every branch. */
+/** Homepage directory: search, then every topic, then one link per branch. Each branch page lists all of its own pages. */
 interface Props { lang: Lang }
 const { lang } = Astro.props as Props;
 const es = lang === 'es';
 const jobs = jobPages.length.toLocaleString('en-US');
 
 const c = es ? {
-  kicker: 'Gratis, sin cuenta', title: 'Calculadoras, trabajos, rangos y medallas',
-  sub: `Busca entre ${jobs} páginas de trabajos militares, además de pruebas físicas, salarios y medallas. Estas páginas están en inglés.`,
-  topics: 'Explorar por tema', branches: 'Explorar por rama', all: 'Todas las herramientas de',
+  kicker: 'Gratis, sin cuenta', title: 'Herramientas y referencia militar',
+  sub: `Busca entre ${jobs} trabajos militares y todo lo demás, o explora por tema o rama. Estas páginas están en inglés.`,
+  topics: 'Explorar por tema', branches: 'Explorar por rama',
 } : {
-  kicker: 'Free, no account needed', title: 'Calculators, jobs, ranks and medals',
-  sub: `Search ${jobs} military job pages, plus fitness tests, pay, ranks and medals.`,
-  topics: 'Browse by topic', branches: 'Browse by branch', all: 'All tools for the',
+  kicker: 'Free, no account needed', title: 'Military tools and reference',
+  sub: `Search ${jobs} military jobs and everything else here, or browse by topic or branch.`,
+  topics: 'Browse by topic', branches: 'Browse by branch',
 };
 
 const searchProps = {
@@ -66,21 +67,13 @@ const searchProps = {
     </ul>
 
     <h3 id="by-branch" class="display mt-14 text-[24px] md:text-[32px]">{c.branches}</h3>
-    <div class="mt-5 grid gap-x-16 border-t border-bone/10 md:grid-cols-2 md:gap-y-2 lg:grid-cols-3" role="group" aria-labelledby="by-branch">
-      {branchLinks(lang).map((b) => (
-        <details class="group border-b border-bone/10 md:border-b-0 md:pb-4" open data-branch-links>
-          <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-bone transition-colors duration-150 ease-out hover:text-accent-text">
-            <span class="text-[21px] font-bold [font-stretch:112%]">{b.name}</span>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0 text-bone-3 transition-transform duration-150 ease-out group-open:rotate-180"><path d="m6 9 6 6 6-6" /></svg>
-          </summary>
-          <ul class="pb-5">
-            {b.links.map((l) => (
-              <li><a href={l.href} hreflang="en" class="flex min-h-11 items-center text-[16px] leading-snug text-bone-2 transition-colors duration-150 ease-out hover:text-bone md:min-h-9">{l.name}</a></li>
-            ))}
-            <li><a href={b.href} hreflang="en" class="flex min-h-11 items-center text-[16px] font-semibold leading-snug text-accent-text transition-colors duration-150 ease-out hover:text-bone md:min-h-9">{c.all} {b.name}</a></li>
-          </ul>
-        </details>
+    <ul class="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-[20px] border border-bone/10 bg-bone/10 lg:grid-cols-3" aria-labelledby="by-branch">
+      {BRANCHES.map((b) => (
+        <li><a href={`/tools/${b.id}/`} hreflang="en" class="group flex min-h-[72px] items-center justify-between gap-3 bg-ink-2 px-4 py-4 transition-colors duration-150 ease-out hover:bg-ink-3 sm:px-6">
+          <span class="text-[18px] font-bold leading-tight [font-stretch:112%] md:text-[21px]">{b.short}</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="hidden shrink-0 text-bone-3 transition-transform duration-150 ease-out group-hover:translate-x-1 sm:block"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+        </a></li>
       ))}
-    </div>
+    </ul>
   </div>
 </section>

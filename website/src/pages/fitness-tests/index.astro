@@ -50,7 +50,13 @@ const jsonLd = [
   <main id="main">
     <section class="border-b border-bone/10">
       <div class="shell py-16 md:py-24">
-        <p class="stamp">Fitness tests · Last verified November 17, 2026</p>
+        <nav aria-label="Breadcrumb" class="stamp">
+          <ol class="flex flex-wrap gap-x-2">
+            <li><a class="hover:text-bone" href="/">Home</a> <span aria-hidden="true">/</span></li>
+            <li aria-current="page" class="text-bone-2">Fitness tests</li>
+          </ol>
+        </nav>
+        <p class="stamp mt-5">Last verified November 17, 2026</p>
         <h1 class="display mt-5 max-w-[18ch] text-[36px] sm:text-[48px] lg:text-[72px]">Military fitness tests in 2026, branch by branch</h1>
         <p class="mt-6 max-w-[60ch] text-lg leading-relaxed text-bone-2">
           Every branch changed its fitness test in 2025 or 2026, and a lot of what ranks in search is out of date. These guides cover the events, how each test is scored and how to train for it, with links to the official charts.
