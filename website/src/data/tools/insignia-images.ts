@@ -5,7 +5,8 @@
  *
  * Space Force officers use the Air Force images (same devices) and Coast Guard warrant
  * officers use the Navy images (same devices). Ranks with no entry fall back to the
- * drawings in insignia.ts.
+ * drawings in insignia.ts. SMMC is left out on purpose because its picture includes the
+ * Eagle, Globe and Anchor. Its drawing doesn't.
  */
 export const insigniaImages: Record<string, string> = {
   "air-force|1st Lt": "/insignia/air-force/O-2-first-lieutenant.webp",
@@ -101,7 +102,6 @@ export const insigniaImages: Record<string, string> = {
   "marine-corps|Maj": "/insignia/marine-corps/O4-major.webp",
   "marine-corps|MajGen": "/insignia/marine-corps/O8-Major-General.webp",
   "marine-corps|PFC": "/insignia/marine-corps/E2-private-first-class.webp",
-  "marine-corps|SMMC": "/insignia/marine-corps/E9c-sergeant-major-of-the-marine-corps.webp",
   "marine-corps|SSgt": "/insignia/marine-corps/E6-staff-sergeant.webp",
   "marine-corps|Sgt": "/insignia/marine-corps/E5-sergeant.webp",
   "marine-corps|SgtMaj": "/insignia/marine-corps/E9b-sergeant-major.webp",
