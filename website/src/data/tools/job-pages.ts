@@ -47,8 +47,10 @@ export interface MosFacts {
   mcs?: boolean;
   /** Standards this MOS's own entry requires although the manual's list of MOSs leaves it out. */
   entry?: ('ist' | 'mcs')[];
-  /** The message that changed this MOS after the manual was published. */
+  /** A later message changed this MOS and its text is not in our data yet. Hide the old rules. */
   changed?: string;
+  /** The message whose changes these facts already include. */
+  updated?: string;
 }
 /** Extra page content. See reference/job-more.ts for where each part comes from. */
 export interface JobMore {
@@ -65,6 +67,8 @@ export interface JobMore {
   mos?: MosFacts;
   need?: string[];
   train?: string[];
+  /** Background on the unit or role, in short paragraphs. */
+  about?: string[];
 }
 export type JobSource = 'army-10c' | 'army-3' | 'dafecd' | 'dafocd' | 'navmc' | 'earlier';
 

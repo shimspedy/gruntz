@@ -46,3 +46,6 @@ export const MARADMINS: Record<string, { label: string; url: string }> = {
   '518/26': { label: 'MARADMIN 518/26', url: 'https://www.marines.mil/News/Messages/Messages-Display/Article/4631484/out-of-cycle-inclusion-of-new-mos-requirements-for-necessary-mos-6053-in-the-fi/' },
   '296/26': { label: 'MARADMIN 296/26', url: 'https://www.marines.mil/News/Messages/Messages-Display/Article/4528480/out-of-cycle-inclusion-and-notification-of-implementation-guidance-for-new-prim/' },
 };
+
+/** Where the 0315 page's unit background comes from. */
+export const SCOUT_RELEASE = { label: 'U.S. Marine Corps, “USMC Announces 0315 Scout MOS”', url: 'https://www.marines.mil/News/Press-Releases/Press-Release-Display/Article/4530431/usmc-announces-0315-scout-mos/' };
