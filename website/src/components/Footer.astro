@@ -18,8 +18,8 @@ const columns = [
     title: 'Gruntz',
     links: [
       { label: t.appStore, href: site.appStoreUrl, external: true },
+      { label: es ? 'Explorar todo' : 'Explore everything', href: localePath(lang, '/#explore') },
       { label: nav.features, href: localePath(lang, '/#features') },
-      { label: es ? 'Cómics' : 'Comics', href: localePath(lang, '/#comics') },
       { label: nav.faq, href: localePath(lang, '/#faq') },
     ],
   },

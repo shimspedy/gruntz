@@ -17,11 +17,11 @@ const path = Astro.url.pathname.replace(/(.)\/$/, '$1');
 
 // Guides and legal pages are English-only, so they stay unprefixed in both languages.
 const links = [
+  { label: es ? 'Explorar' : 'Explore', href: localePath(lang, '/#explore') },
   { label: t.features, href: localePath(lang, '/#features') },
   { label: es ? 'Pruebas físicas' : 'Fitness tests', href: '/fitness-tests/' },
   { label: es ? 'Entrenamiento' : 'Training', href: '/training/' },
   { label: es ? 'Herramientas' : 'Tools', href: '/tools/' },
-  { label: es ? 'Cómics' : 'Comics', href: localePath(lang, '/#comics') },
   { label: t.support, href: '/support' },
 ];
 const isCurrent = (href: string) => {
@@ -53,7 +53,7 @@ const navProps = {
       <span class="display text-lg">Gruntz</span>
     </a>
 
-    <nav class="hidden items-center gap-7 lg:flex" aria-label="Primary">
+    <nav class="hidden items-center gap-5 lg:flex xl:gap-7" aria-label="Primary">
       {links.map((link) => (
         <a
           href={link.href}

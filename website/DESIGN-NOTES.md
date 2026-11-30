@@ -6,7 +6,7 @@ Dark, photographic redesign in the spirit of joinladder.com, plus a first set of
 
 - **Product:** today's military-style workout, a set-by-set log and PT-test tracking for all six branches.
 - **Character:** disciplined, gritty, dry-humoured.
-- **World:** 0500 PT. Olive-tinted near-black surfaces, one accent (Gruntz blue, matching the app screens), paper for the comic and FAQ sections.
+- **World:** 0500 PT. Olive-tinted near-black surfaces, one accent (Gruntz blue, matching the app screens), paper for the FAQ section.
 - **Moments:** one full-bleed photograph behind the hero, and the real app screens at large size.
 - **Signature:** mono mission stamps (`0500 · Today's mission`) and the ticker of the seven tests under the hero.
 - **Type:** Archivo, expanded and heavy in uppercase for headlines, normal width for body. JetBrains Mono for stamps.
@@ -66,6 +66,15 @@ The founder supplied the PDF (FY2027 MOS Manual, in effect from October 1, 2026)
 - **Later changes:** the founder supplied the full text of MARADMIN 296/26 (new MOS 0315, and 0315 added to 0369 and 0913) and 518/26 (6053). Those four pages include the changes by hand, use `mos.updated` and link to the message. Regenerating from the PDF would undo them. Use `mos.changed` when a message is known but its text isn't: it hides the old rules. 0557 became a primary MOS in an October 2026 message we don't have (listed as both 469/26 and 470/26), so it is list-only and its old page redirects. The 0315 background (`about`) is from the Marine Corps announcement. **Search for newer MARADMINs before each update.**
 - **Left out:** 36 obsolete MOSs (labelled in the list, `mos-status.ts`), 179 entries in near-identical groups of 8 or more (linguists, musicians, school instructors, regional specialists), and any section whose source was garbled, contradictory or only pointed to another publication. The manual's "SF-86" in the driving rules for 0313 and 1834 looks like a typo, so the form number is left out.
 - **Redirects:** 24 removed pages go to the Marine list (`public/_redirects`). Do not match old and new pages by code or similar title: 8056 is both an officer and an enlisted MOS.
+
+## Homepage directory, and no more comics (November 30, 2026)
+
+The founder asked to remove comics completely and to make everything on the site easy to find from the homepage.
+
+- **Comics:** the reader, its menu links and `public/comics/` are gone, and a test keeps them out. The ad source files in `marketing/` were kept. The October 30 notes below describe the old homepage.
+- **Directory** (`components/Explore.astro`, right after the hero): search, then 12 topics, then every branch's pages. It is also linked from the hero, header and footer. It uses plain ruled lists, so the photographs stay the bright moments. The branch lists are native `<details>`: open from 768 px, closed below that, and reset when the window crosses that width (fold, unfold or resize). Without JavaScript they stay open and the search box is hidden.
+- **Links and search** come from `data/tools/explore.ts`, so new catalog, job, rank, medal, device, term and guide data appears on its own. A new kind of page must be added there. Search covers every page except the homepages, admin, team invites, privacy and terms. Jobs without a page lead to their branch's list.
+- **Search** (`SiteSearch.tsx`) uses cmdk with our own ranking (`search.ts`). It loads `/search-index.json` (about 45 KB compressed) on first use, so the first page load doesn't include it, and works with the current CSP. Results are real links, and only addresses on this site are accepted. Nothing typed is sent anywhere.
 
 ## Earlier notes (October 30, 2026)
 
