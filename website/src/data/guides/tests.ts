@@ -112,7 +112,7 @@ export const testGuides: Guide[] = [
         id: 'combat-field-test',
         title: 'The Army Combat Field Test',
         blocks: [
-          { type: 'p', text: 'In 2026 the Army added a separate Combat Field Test for 24 combat specialties: the 21 above plus 12D, 89D and 89E. It is phased in from April 17, 2026 and counts for record from April 17, 2027.' },
+          { type: 'p', text: 'In 2026 the Army added a separate Combat Field Test for the 24 combat specialties listed above. It is phased in from April 17, 2026 and counts for record from April 17, 2027.' },
           { type: 'p', text: 'It is done in uniform and boots, as one continuous effort to be finished in 30 minutes or less:' },
           {
             type: 'list',
