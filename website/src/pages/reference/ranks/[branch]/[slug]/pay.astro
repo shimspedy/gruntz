@@ -1,8 +1,11 @@
 ---
 import ToolPage from '../../../../../components/ToolPage.astro';
+import Ticket from '../../../../../components/Ticket.astro';
+import { insigniaSvg } from '../../../../../data/tools/insignia';
+import { insigniaImage } from '../../../../../data/tools/insignia-images';
 import PayCalculator from '../../../../../components/react/PayCalculator';
 import { BRANCHES, type Rank } from '../../../../../data/tools/types';
-import { detailOf, drill, money, paidRanks, payHref, payRows, paySteps, payTable, rankHref } from '../../../../../data/tools/pay-helpers';
+import { detailOf, drill, money, paidRanks, payHref, payRows, paySteps, payTable, rankHref, rankOrder, yearsLabel } from '../../../../../data/tools/pay-helpers';
 import { payNotes2026 } from '../../../../../data/tools/reference/pay';
 
 export function getStaticPaths() {
@@ -18,6 +21,13 @@ const same = paidRanks.filter((x) => x.grade === r.grade && x.branch !== r.branc
 const props = { grade: r.grade, year: payTable.year, steps: payRows(r.grade) };
 const prior = paySteps(`${r.grade}E`);
 const path = payHref(r)!;
+const img = insigniaImage(r.branch, r.abbr);
+const svg = img ? null : insigniaSvg(r);
+const kind = { enlisted: 'Enlisted', warrant: 'Warrant officer', officer: 'Officer' }[r.category];
+const ladder = paidRanks.filter((x) => x.branch === r.branch).sort((a, b) => rankOrder(a) - rankOrder(b));
+const spot = ladder.indexOf(r);
+const lower = ladder[spot - 1];
+const higher = ladder[spot + 1];
 const title = [`${branch.short} ${r.title} Pay ${payTable.year} (${r.grade})`, `${r.title} Pay ${payTable.year} (${r.grade})`, `${branch.short} ${r.abbr} Pay ${payTable.year} (${r.grade})`].find((t) => t.length <= 60)!;
 ---
 
@@ -37,6 +47,30 @@ const title = [`${branch.short} ${r.title} Pay ${payTable.year} (${r.grade})`, `
   ]}
   related={[{ name: `${r.title}: role and promotion`, href: rankHref(r) }, { name: `All ${branch.short} pay`, href: `/reference/military-pay-chart/${r.branch}/` }, { name: 'Full military pay chart', href: '/reference/military-pay-chart/' }, { name: 'Rank to GS grade', href: '/reference/military-rank-to-gs/' }]}
 >
+  <Ticket
+    slot="hero"
+    kicker={branch.name}
+    title={`${r.title} pay`}
+    meta={`${r.grade} · ${r.abbr} · ${kind}`}
+    summary={`In ${payTable.year}, ${r.grade} basic pay runs from ${money(first[1])} to ${money(top)} a month, depending on years of service. Every branch uses the same table.`}
+    figures={[
+      { label: 'Pay grade', value: r.grade, note: 'Same pay in every branch' },
+      { label: 'Lowest monthly', value: money(first[1], 0), note: `${yearsLabel(first[0])} years` },
+      { label: 'Highest monthly', value: money(top, 0), note: `${payTable.year} chart` },
+    ]}
+    facts={[
+      { label: 'Abbreviation', value: r.abbr, strong: true },
+      { label: 'One drill, lowest', value: money(drill(first[1])), strong: true },
+      { label: 'Pay for the rank below', value: lower?.title ?? 'First rank', href: lower ? payHref(lower) : null },
+      { label: 'Pay for the rank above', value: higher?.title ?? 'Highest rank', href: higher ? payHref(higher) : null },
+    ]}
+    serial={`${r.grade} · ${payTable.year}`}
+  >
+    <Fragment slot="mark">
+      {img ? <img src={img} alt={`${r.title} insignia`} width="76" height="76" class="h-[76px] w-[76px] object-contain" /> : svg ? <div class="h-[70px] w-[70px] [&_svg]:h-full [&_svg]:w-full" set:html={svg} /> : <span class="text-center text-[12px] text-bone-3">No insignia</span>}
+    </Fragment>
+  </Ticket>
+
   <section aria-label="Pay calculator" data-island="pay" data-props={JSON.stringify(props)}>
     <PayCalculator {...props} />
   </section>

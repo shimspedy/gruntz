@@ -1,0 +1,12 @@
+---
+import { Anchor, Bomb, BookOpen, Briefcase, Camera, CloudSun, Cpu, Crosshair, GraduationCap, HardHat, HeartPulse, Landmark, Languages, Music, Package, Plane, Radar, Radiation, RadioTower, Satellite, Scale, ShieldCheck, Target, Truck, Users, Utensils, Wrench } from 'lucide-react';
+import { jobIconName } from '../data/tools/job-icons';
+
+/** Decorative: the title beside it already says what the job is. */
+interface Props { field: string; title: string; size?: number }
+const { field, title, size = 44 } = Astro.props as Props;
+const icons: Record<string, typeof Anchor> = { Anchor, Bomb, BookOpen, Briefcase, Camera, CloudSun, Cpu, Crosshair, GraduationCap, HardHat, HeartPulse, Landmark, Languages, Music, Package, Plane, Radar, Radiation, RadioTower, Satellite, Scale, ShieldCheck, Target, Truck, Users, Utensils, Wrench };
+const Icon = icons[jobIconName(field, title)] ?? Briefcase;
+---
+
+<Icon size={size} strokeWidth={1.5} aria-hidden="true" className="text-bone-2" />

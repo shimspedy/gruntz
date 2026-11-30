@@ -1,5 +1,7 @@
 ---
 import ToolPage from '../../../../components/ToolPage.astro';
+import Ticket from '../../../../components/Ticket.astro';
+import { Award, Hash, Hourglass, Leaf, Plane, Star } from 'lucide-react';
 import MedalCard from '../../../../components/MedalCard.astro';
 import { devices, devicesProvenance, type RibbonDevice } from '../../../../data/tools/reference/devices';
 import { medals } from '../../../../data/tools/reference/medals';
@@ -10,6 +12,12 @@ export function getStaticPaths() {
 interface Props { device: RibbonDevice }
 const { device: d } = Astro.props as Props;
 const worn = medals.filter((m) => d.medals.includes(m.slug));
+const icons = { 'oak-leaf-cluster': Leaf, 'service-star': Star, 'award-numerals': Hash, 'hourglass-device': Hourglass, 'berlin-airlift-device': Plane } as Record<string, typeof Star>;
+const letter = { 'v-device': 'V', 'm-device': 'M' }[d.slug];
+const Icon = icons[d.slug] ?? Award;
+const at = devices.findIndex((x) => x.slug === d.slug);
+const prev = devices[at - 1] ?? devices[devices.length - 1];
+const next = devices[at + 1] ?? devices[0];
 const provenance = { ...devicesProvenance, unverified: d.slug === 'v-device' ? devicesProvenance.unverified : [] };
 ---
 
@@ -22,6 +30,23 @@ const provenance = { ...devicesProvenance, unverified: d.slug === 'v-device' ? d
   provenance={provenance}
   related={devices.filter((x) => x.slug !== d.slug).slice(0, 4).map((x) => ({ name: x.name, href: `/reference/medals/devices/${x.slug}/` }))}
 >
+  <Ticket
+    slot="hero"
+    kicker="Ribbon device"
+    title={d.name}
+    meta={worn.length === 1 ? 'Worn on 1 medal listed here' : `Worn on ${worn.length} medals listed here`}
+    summary={d.summary}
+    facts={[
+      { label: 'Type', value: 'Ribbon device', strong: true },
+      { label: 'Rules shown', value: 'Army', strong: true },
+      { label: 'Previous device', value: prev.name, href: `/reference/medals/devices/${prev.slug}/` },
+      { label: 'Next device', value: next.name, href: `/reference/medals/devices/${next.slug}/` },
+    ]}
+    serial={`${at + 1} · DEVICE`}
+  >
+    <Fragment slot="mark">{letter ? <span aria-hidden="true" class="font-serif text-[52px] font-bold leading-none text-[var(--color-figure)]">{letter}</span> : <Icon size={44} strokeWidth={1.5} aria-hidden="true" className="text-bone-2" />}</Fragment>
+  </Ticket>
+
   <article class="prose-g max-w-[72ch]">
     <h2 class="!mt-0">What it looks like</h2><p>{d.looks}</p>
     <h2>Army rules</h2><ul>{d.rules.map((r) => <li>{r}</li>)}</ul>
