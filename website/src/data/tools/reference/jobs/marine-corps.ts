@@ -95,7 +95,7 @@ export const jobs: Job[] = [
   { branch: 'marine-corps', code: '0522', title: "Psychological Operations (PSYOP) Non-Commissioned Officer", field: "OccFld 05 Marine Air Ground Task Force (MAGTF) Plans", category: 'enlisted' }, // EMOS
   { branch: 'marine-corps', code: '0538', title: "Female Engagement Specialist", field: "OccFld 05 Marine Air Ground Task Force (MAGTF) Plans", category: 'enlisted' }, // FMOS
   { branch: 'marine-corps', code: '0551', title: "Information Specialist", field: "OccFld 05 Marine Air Ground Task Force (MAGTF) Plans", category: 'enlisted' }, // FMOS
-  { branch: 'marine-corps', code: '0557', title: "Total Force Integrator Staff Non-Commissioned Officer", field: "OccFld 05 Marine Air Ground Task Force (MAGTF) Plans", category: 'enlisted' }, // FMOS
+  { branch: 'marine-corps', code: '0557', title: "Total Force Integrator Staff Non-Commissioned Officer", field: "OccFld 05 Marine Air Ground Task Force (MAGTF) Plans", category: 'enlisted' }, // FMOS in the manual; a PMOS since an October 2026 message
   { branch: 'marine-corps', code: '0560', title: "Security Cooperation (SC) Planner", field: "OccFld 05 Marine Air Ground Task Force (MAGTF) Plans", category: 'enlisted' }, // FMOS
   { branch: 'marine-corps', code: '0570', title: "Advisor", field: "OccFld 05 Marine Air Ground Task Force (MAGTF) Plans", category: 'enlisted' }, // FMOS
   { branch: 'marine-corps', code: '0571', title: "Operational Advisor", field: "OccFld 05 Marine Air Ground Task Force (MAGTF) Plans", category: 'enlisted' }, // FMOS
@@ -1012,9 +1012,9 @@ export const provenance: Provenance = {
     },
   ],
   notes:
-    'FY2027 MOS Manual (NAVMC 1200.1M), in effect from 1 Oct 2026. 868 MOS entries: 378 in the officer chapter, 490 in the enlisted chapter. MOS 0315 Scout was added later by MARADMIN 296/26. The manual marks 36 entries as obsolete, and they are labelled in the list. Enlisted MOS 2146 was deleted in this edition and is not listed. Two OccFld names are printed with typos in the manual and are corrected here: OccFld 26 "CYCBERSPACE" (Cyberspace) and OccFld 61 "ROTORY-WING" (Rotary-Wing). The manual still carries some MOSs for retired aircraft (for example EA-6B, CH-46, CH-53D); they are kept because they are in the current edition. Rows were extracted from the PDF text by script, so a title that ran over a line break could be cut short.',
+    'FY2027 MOS Manual (NAVMC 1200.1M), in effect from 1 Oct 2026. 868 MOS entries: 378 in the officer chapter, 490 in the enlisted chapter. MOS 0315 Scout was added later by MARADMIN 296/26, which also changed 0369 and 0913. MARADMIN 518/26 changed 6053. Those changes are included. The manual marks 36 entries as obsolete, and they are labelled in the list. Enlisted MOS 2146 was deleted in this edition and is not listed. Two OccFld names are printed with typos in the manual and are corrected here: OccFld 26 "CYCBERSPACE" (Cyberspace) and OccFld 61 "ROTORY-WING" (Rotary-Wing). The manual still carries some MOSs for retired aircraft (for example EA-6B, CH-46, CH-53D); they are kept because they are in the current edition. Rows were extracted from the PDF text by script, so a title that ran over a line break could be cut short.',
   unverified: [
-    'Later Marine Corps messages can change the manual. Check the full text of MARADMIN 296/26 (0315, 0369, 0913), 518/26 (6053) and the October 1, 2026 message on 0557, which were only seen as search summaries.',
+    'MOS 0557 became a primary MOS in an October 2026 message. Its number is listed as both 469/26 and 470/26. Get its text before publishing a 0557 page. Check for newer messages too.',
     'Product decision: officer-chapter MOSs open to both commissioned and warrant officers (105 codes, e.g. 0277, 2305, the 27xx linguist MOSs) are listed twice, once as officer and once as warrant. Decide whether to keep both rows or show one.',
     'Product decision: non-primary MOSs (NMOS, FMOS, EMOS, about 600 rows) are included alongside PMOS. The Job type has no MOS-type field, so the type is only in a code comment. Decide whether the page should show only PMOS.',
   ],

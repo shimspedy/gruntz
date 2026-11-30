@@ -5,7 +5,7 @@ import JobIcon from '../../../../components/JobIcon.astro';
 import { BRANCHES, type Branch, type Job, type Provenance } from '../../../../data/tools/types';
 import { jobWord, livePaths } from '../../../../data/tools/catalog';
 import { armyQuote, branchJobs, codeWord, fieldName, jobDetail, jobExtra, jobHref, jobPages, JOB_SOURCES } from '../../../../data/tools/job-pages';
-import { MARADMINS } from '../../../../data/tools/reference/mos-status';
+import { MARADMINS, SCOUT_RELEASE } from '../../../../data/tools/reference/mos-status';
 import { tools, toolPath } from '../../../../data/tools/registry';
 import { testGuides, guidePath } from '../../../../data/guides';
 import { money, paySteps, payTable } from '../../../../data/tools/pay-helpers';
@@ -81,7 +81,9 @@ const needJobs = (mos?.needs ?? []).map((c) => { const x = all.find((y) => y.cod
 const scores = mos?.score ?? [];
 const sameScore = scores.length > 0 && scores.every((x) => x[1] === scores[0][1]);
 const scoreText = scores.map(([a, n]) => `${a} ${n}`).join(' or ');
-const message = mos?.changed ? MARADMINS[mos.changed] ?? null : null;
+const messageId = mos?.updated ?? mos?.changed;
+const message = messageId && Object.hasOwn(MARADMINS, messageId) ? MARADMINS[messageId] : null;
+const manual = `FY2027 MOS Manual${mos?.updated ? `, as updated by MARADMIN ${mos.updated}` : ''}`;
 const standards = [
   ...(mos?.ist ? [{ id: 'ist', name: 'Initial Strength Test', when: 'Applicants for an enlistment program tied to this MOS need to meet all of these. They are the same for men and women.', rows: [['Pull-ups', '3'], ['Plank', '40 seconds'], ['1.5-mile run', '13:30'], ['Ammo can lifts', '45']] }] : []),
   ...(mos?.mcs ? [{ id: 'mcs', name: 'MOS Classification Standards', when: j.category === 'enlisted' ? 'These are checked against a recruit’s final PFT and CFT. They are the same for men and women.' : 'These are checked against an officer’s PFT and CFT during the Basic Officer Course. They are the same for men and women.', rows: [['Pull-ups', '6'], ['3-mile run', '24:51'], ['Movement to Contact', '3:26'], ['Ammo can lifts', '60'], ['Maneuver Under Fire', '3:12']] }] : []),
@@ -128,11 +130,11 @@ const figures = [
 const current = detail && detail.src !== 'earlier' ? JOB_SOURCES[detail.src as keyof typeof JOB_SOURCES] : null;
 const provenance: Provenance = {
   verified: listProvenance.verified,
-  sources: [...(current ? [current] : []), ...(message ? [message] : []), ...(quote ? [{ label: `${j.title}, GoArmy.com`, url: quote.url }] : []), ...listProvenance.sources.filter((s) => s.url !== current?.url && !/MARADMIN (?:296|518)/.test(s.label)).slice(0, 3)],
+  sources: [...(current ? [current] : []), ...(message ? [message] : []), ...(extra.about ? [SCOUT_RELEASE] : []), ...(quote ? [{ label: `${j.title}, GoArmy.com`, url: quote.url }] : []), ...listProvenance.sources.filter((s) => s.url !== current?.url && !/MARADMIN (?:296|518)/.test(s.label)).slice(0, 3)],
   notes: !detail
     ? 'The code and title come from our current job list. The description is quoted from GoArmy.com.'
     : current
-      ? 'The description is our own summary of the manual listed first. Job requirements change, so check with a recruiter or career counselor.'
+      ? `The description is our own summary of the ${mos?.updated ? `manual, as changed by MARADMIN ${mos.updated}` : 'manual listed first'}. Job requirements change, so check with a recruiter or career counselor.`
       : 'The code and title come from our current job list. The description is our own summary of earlier reference material, so some details may have changed. Check them with a recruiter or career counselor.',
   unverified: mos?.changed ? ['Check the message that changed this MOS for its current requirements.'] : detail && !current ? ['Compare the description with the current manual for this job.'] : [],
 };
@@ -218,6 +220,12 @@ const lede = detail?.summary ?? `${j.code} is the ${branch.short} code for ${j.t
         </Fragment>
       ) : null}
 
+      {mos?.updated && message ? (
+        <p class="not-prose mt-10 rounded-2xl border border-bone/15 bg-ink-2 p-5 text-[16px] leading-relaxed text-bone">
+          This page includes the changes in <a class="text-accent-text underline decoration-1 underline-offset-[3px] hover:text-bone" href={message.url} target="_blank" rel="noopener">{message.label}</a>, published after the manual.
+        </p>
+      ) : null}
+
       {mos?.changed ? (
         <p class="not-prose mt-10 rounded-2xl border border-bone/15 bg-ink-2 p-5 text-[16px] leading-relaxed text-bone">
           The Marine Corps changed this MOS after the manual was published. Read {message ? <a class="text-accent-text underline decoration-1 underline-offset-[3px] hover:text-bone" href={message.url} target="_blank" rel="noopener">{message.label}</a> : mos.changed} for the current rules.
@@ -227,7 +235,7 @@ const lede = detail?.summary ?? `${j.code} is the ${branch.short} code for ${j.t
       {requirements.length ? (
         <Fragment>
           <h2 id="requirements">Requirements</h2>
-          <p>{mos ? (mos.changed ? 'These come from the FY2027 MOS Manual (NAVMC 1200.1M). Its other requirements are not shown, because a later message changed this MOS.' : 'These come from the FY2027 MOS Manual (NAVMC 1200.1M). Requirements can change, so confirm them with a recruiter or career planner.') : 'These come from DA Pam 611-21. This is not the full list, and requirements can change.'}</p>
+          <p>{mos ? (mos.changed ? 'These come from the FY2027 MOS Manual (NAVMC 1200.1M). Its other requirements are not shown, because a later message changed this MOS.' : `These come from the ${manual}. Requirements can change, so confirm them with a recruiter or career planner.`) : 'These come from DA Pam 611-21. This is not the full list, and requirements can change.'}</p>
           <dl class="not-prose !mt-5 divide-y divide-bone/10 rounded-2xl border border-bone/10 bg-ink-2 px-5 text-[16px]">
             {requirements.map((r) => <div class="grid gap-1 py-3.5 sm:grid-cols-[220px_minmax(0,1fr)]"><dt class="text-bone-3">{r.name}</dt><dd class="text-bone tabular-nums">{r.value}</dd></div>)}
           </dl>
@@ -256,7 +264,7 @@ const lede = detail?.summary ?? `${j.code} is the ${branch.short} code for ${j.t
       {standards.length ? (
         <Fragment>
           <h2 id="standards">Fitness standards for {j.code}</h2>
-          <p>Some MOSs have their own fitness standards. These come from the FY2027 MOS Manual.</p>
+          <p>Some MOSs have their own fitness standards. {mos?.updated && standards.length ? `MARADMIN ${mos.updated} says these apply to ${j.code}, and the numbers come from the FY2027 MOS Manual.` : 'These come from the FY2027 MOS Manual.'}</p>
           {standards.map((x) => (
             <Fragment>
               <h3 id={x.id}>{x.name}</h3>
@@ -287,6 +295,8 @@ const lede = detail?.summary ?? `${j.code} is the ${branch.short} code for ${j.t
           </table></div>
         </Fragment>
       ) : null}
+
+      {extra.about ? <Fragment><h2 id="about">Where {j.title}s serve</h2>{extra.about.map((x) => <p>{x}</p>)}</Fragment> : null}
 
       {extra.levels?.length ? (
         <Fragment>

@@ -318,8 +318,12 @@ test('Marine facts follow NAVMC 1200.1M and the messages that changed it', () =>
   // The two lists as printed in the manual's glossary (page xii).
   const ist = '0311 0313 0321 0331 0341 0352 0811 0842 0844 0847 0861 1371 1834 2131 2143 2147 7212'.split(' ');
   const mcs = '0302 0303 0307 0311 0313 0321 0331 0341 0352 0802 0811 0842 0844 0847 0861 1302 1371 1803 1834 2131 2143 2147 7204 7212'.split(' ');
+  // Added to both by MARADMIN 296/26.
+  ist.push('0315');
+  mcs.push('0315');
   for (const [key, more] of marines) {
     const [, category, code] = key.split('|');
+    if (more.mos.updated) assert.ok(MARADMINS[more.mos.updated] && !more.mos.changed, `${key} links to its message`);
     assert.equal(details[`${category}|${code}`]?.src, 'navmc', `${key} comes from the manual`);
     assert.equal(!!more.mos.ist, category === 'enlisted' && ist.includes(code), `${key} Initial Strength Test`);
     assert.equal(!!more.mos.mcs, mcs.includes(code), `${key} Classification Standards`);
@@ -330,11 +334,18 @@ test('Marine facts follow NAVMC 1200.1M and the messages that changed it', () =>
     }
   }
   assert.deepEqual(jobMore['marine-corps|enlisted|0311'].mos.score, [['CL', 90], ['GT', 90]]);
-  assert.ok(MARADMINS[jobMore['marine-corps|enlisted|6053'].mos.changed], '6053 links to its message');
-  assert.doesNotMatch(JSON.stringify(details['enlisted|6053']), /on-the-job|on the job/i);
+  const row = (code) => jobMore[`marine-corps|enlisted|${code}`];
+  for (const [code, id] of [['0315', '296/26'], ['0369', '296/26'], ['0913', '296/26'], ['6053', '518/26']]) assert.equal(row(code).mos.updated, id, `${code} follows MARADMIN ${id}`);
+  assert.deepEqual(row('0315').mos.score, [['GT', 95], ['EL', 100], ['CL', 100]]);
+  assert.match(row('0369').need.join(' '), /0311, 0315, 0331, 0341 or 0352/);
+  assert.ok(row('0913').mos.needs.includes('0315'));
+  assert.deepEqual(row('6053').mos.needs, ['6113', '6153', '6173', '6323']);
+  assert.match(row('6053').train[0], /On-the-job training is no longer/);
   assert.equal(obsoleteMos.size, 36);
   for (const key of obsoleteMos) assert.ok(!details[key], `${key} is obsolete, so it has no page`);
   const scout = branchJobs('marine-corps').find((j) => j.code === '0315');
   assert.equal(scout.title, 'Scout');
-  assert.equal(jobHref(scout), null, 'no page until its requirements are confirmed');
+  assert.equal(jobHref(scout), '/reference/jobs/marine-corps/0315-scout/');
+  const integrator = branchJobs('marine-corps').find((j) => j.code === '0557' && j.category === 'enlisted');
+  assert.equal(jobHref(integrator), null, 'no page until the 0557 message text is available');
 });
