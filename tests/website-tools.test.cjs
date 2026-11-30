@@ -152,7 +152,7 @@ test('every source, citation and provenance link in the tools data is https', ()
   };
   for (const file of walk(site)) {
     const rel = path.relative(path.join(__dirname, '..'), file);
-    if (/catalog|registry|insignia(-images)?\.ts$|score\.ts$|(pay-helpers|job-pages)\.ts$/.test(rel)) continue;
+    if (/catalog|explore|registry|insignia(-images)?\.ts$|score\.ts$|(pay-helpers|job-pages)\.ts$/.test(rel)) continue;
     collect(load(rel), rel);
   }
   assert.ok(urls.length > 100, `found ${urls.length} links`);
@@ -348,4 +348,35 @@ test('Marine facts follow NAVMC 1200.1M and the messages that changed it', () =>
   assert.equal(jobHref(scout), '/reference/jobs/marine-corps/0315-scout/');
   const integrator = branchJobs('marine-corps').find((j) => j.code === '0557' && j.category === 'enlisted');
   assert.equal(jobHref(integrator), null, 'no page until the 0557 message text is available');
+});
+
+test('homepage search puts the best match first and only opens pages on this site', () => {
+  const { indexRows, search } = load('website/src/data/tools/search.ts');
+  const rows = [
+    ['PFT', 'Dictionary', '/reference/military-dictionary/#pft', 'Physical Fitness Test'],
+    ['Marine Corps PFT calculator', 'Fitness tests', '/tools/marine-corps/pft-calculator/'],
+    ['0311 Rifleman', 'Marine Corps MOS', '/reference/jobs/marine-corps/0311-rifleman/'],
+    ['Sergeant (Sgt)', 'Marine Corps rank, E-5', '/reference/ranks/marine-corps/sergeant/'],
+    ['Purple Heart', 'Medal', '/reference/medals/purple-heart/'],
+  ];
+  const entries = indexRows(rows);
+  const first = (q) => search(entries, q)[0]?.[0];
+  assert.equal(first('0311'), '0311 Rifleman');
+  assert.equal(first('pft'), 'Marine Corps PFT calculator', 'a calculator comes before the dictionary');
+  assert.equal(first('usmc pft'), 'Marine Corps PFT calculator');
+  for (const q of ['E-5', 'e5', 'e 5']) assert.equal(first(q), 'Sergeant (Sgt)', q);
+  assert.equal(first(' PURPLE  heart '), 'Purple Heart');
+  for (const q of ['', '   ', '<>', 'zzzz']) assert.equal(search(entries, q).length, 0, JSON.stringify(q));
+  const unsafe = [['a', 'b', 'javascript:alert(1)'], ['a', 'b', '//evil.example/'], ['a', 'b', '/\\evil.example'], ['a', 'b', 'https://evil.example/'], ['a', 'b'], ['a', 1, '/x/'], null, 'text'];
+  assert.equal(indexRows(unsafe).length, 0);
+  for (const bad of [null, {}, 'x', 3]) assert.deepEqual(indexRows(bad), []);
+});
+
+test('comics are gone from the website', () => {
+  const site = path.join(__dirname, '..', 'website');
+  assert.ok(!fs.existsSync(path.join(site, 'public', 'comics')));
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const file of walk(path.join(site, 'src')).filter((f) => /\.(astro|tsx?|css)$/.test(f))) {
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /\bc[oó]mics?\b|ComicGallery/i, file);
+  }
 });

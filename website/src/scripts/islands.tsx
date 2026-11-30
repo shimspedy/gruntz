@@ -23,6 +23,7 @@ const registry: Record<string, () => Promise<{ default: ComponentType<any> }>> =
   filter: () => import('../components/react/ListFilter'),
   pay: () => import('../components/react/PayCalculator'),
   phonetic: () => import('../components/react/PhoneticSpeller'),
+  search: () => import('../components/react/SiteSearch'),
   ribbons: () => import('../components/react/RibbonRack'),
   'army-promotion': () => import('../components/react/ArmyPromotionCalculator'),
   'marine-rifle': () => import('../components/react/MarineRifleCalculator'),
@@ -43,6 +44,16 @@ document.querySelectorAll<HTMLElement>('[data-island]').forEach(async (el) => {
     console.error('Island failed to mount', el.dataset.island, error);
   }
 });
+
+// Homepage branch lists: open on wide windows, closed on narrow ones. Without script they
+// stay open. Only a change in width across the breakpoint resets them.
+const branchLists = document.querySelectorAll<HTMLDetailsElement>('details[data-branch-links]');
+if (branchLists.length) {
+  const wide = window.matchMedia('(min-width: 768px)');
+  const sync = () => branchLists.forEach((el) => { el.open = wide.matches; });
+  sync();
+  wide.addEventListener('change', sync);
+}
 
 // Fade sections in as they scroll into view.
 const reveals = document.querySelectorAll('.reveal');
