@@ -51,6 +51,7 @@ export const jobs: Job[] = [
   { branch: 'marine-corps', code: '0300', title: "Basic Infantry Marine", field: "OccFld 03 Infantry", category: 'enlisted' }, // BMOS
   { branch: 'marine-corps', code: '0311', title: "Rifleman", field: "OccFld 03 Infantry", category: 'enlisted' }, // PMOS
   { branch: 'marine-corps', code: '0313', title: "Light Armored Reconnaissance Marine", field: "OccFld 03 Infantry", category: 'enlisted' }, // PMOS
+  { branch: 'marine-corps', code: '0315', title: "Scout", field: "OccFld 03 Infantry", category: 'enlisted' }, // PMOS, added by MARADMIN 296/26
   { branch: 'marine-corps', code: '0317', title: "Scout Sniper", field: "OccFld 03 Infantry", category: 'enlisted' }, // NMOS
   { branch: 'marine-corps', code: '0321', title: "Reconnaissance Marine", field: "OccFld 03 Infantry", category: 'enlisted' }, // PMOS
   { branch: 'marine-corps', code: '0322', title: "Reconnaissance Marine, Sniper Qualified", field: "OccFld 03 Infantry", category: 'enlisted' }, // NMOS
@@ -987,7 +988,7 @@ export const jobs: Job[] = [
 ];
 
 export const provenance: Provenance = {
-  verified: '2026-11-18',
+  verified: '2026-11-30',
   sources: [
     {
       label: 'NAVMC 1200.1M, Military Occupational Specialties Manual (FY2027), 2 Mar 2026',
@@ -1001,11 +1002,19 @@ export const provenance: Provenance = {
       label: 'MARADMIN 122/26, FY2027 MOS Manual changes implementation',
       url: 'https://www.marines.mil/News/Messages/Messages-Display/Article/4441349/fiscal-year-2027-military-occupational-specialties-manual-changes-implementation/',
     },
+    {
+      label: 'MARADMIN 296/26, new primary MOS 0315 Scout',
+      url: 'https://www.marines.mil/News/Messages/Messages-Display/Article/4528480/out-of-cycle-inclusion-and-notification-of-implementation-guidance-for-new-prim/',
+    },
+    {
+      label: 'MARADMIN 518/26, new requirements for MOS 6053',
+      url: 'https://www.marines.mil/News/Messages/Messages-Display/Article/4631484/out-of-cycle-inclusion-of-new-mos-requirements-for-necessary-mos-6053-in-the-fi/',
+    },
   ],
   notes:
-    'FY2027 MOS Manual (NAVMC 1200.1M), in effect from 1 Oct 2026. 868 MOS entries: 378 in the officer chapter, 490 in the enlisted chapter. Enlisted MOS 2146 was deleted in this edition and is not listed. Two OccFld names are printed with typos in the manual and are corrected here: OccFld 26 "CYCBERSPACE" (Cyberspace) and OccFld 61 "ROTORY-WING" (Rotary-Wing). The manual still carries some MOSs for retired aircraft (for example EA-6B, CH-46, CH-53D); they are kept because they are in the current edition. Rows were extracted from the PDF text by script, so a title that ran over a line break could be cut short.',
+    'FY2027 MOS Manual (NAVMC 1200.1M), in effect from 1 Oct 2026. 868 MOS entries: 378 in the officer chapter, 490 in the enlisted chapter. MOS 0315 Scout was added later by MARADMIN 296/26. The manual marks 36 entries as obsolete, and they are labelled in the list. Enlisted MOS 2146 was deleted in this edition and is not listed. Two OccFld names are printed with typos in the manual and are corrected here: OccFld 26 "CYCBERSPACE" (Cyberspace) and OccFld 61 "ROTORY-WING" (Rotary-Wing). The manual still carries some MOSs for retired aircraft (for example EA-6B, CH-46, CH-53D); they are kept because they are in the current edition. Rows were extracted from the PDF text by script, so a title that ran over a line break could be cut short.',
   unverified: [
-    'Spot-check a sample of titles against NAVMC 1200.1M, Chapters 1 and 3. Rows were extracted from the PDF text by script.',
+    'Later Marine Corps messages can change the manual. Check the full text of MARADMIN 296/26 (0315, 0369, 0913), 518/26 (6053) and the October 1, 2026 message on 0557, which were only seen as search summaries.',
     'Product decision: officer-chapter MOSs open to both commissioned and warrant officers (105 codes, e.g. 0277, 2305, the 27xx linguist MOSs) are listed twice, once as officer and once as warrant. Decide whether to keep both rows or show one.',
     'Product decision: non-primary MOSs (NMOS, FMOS, EMOS, about 600 rows) are included alongside PMOS. The Job type has no MOS-type field, so the type is only in a code comment. Decide whether the page should show only PMOS.',
   ],

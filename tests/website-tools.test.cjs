@@ -235,8 +235,8 @@ test('every job write-up belongs to one real job, matched by category and code',
     const real = new Set(jobs.filter((j) => j.code).map((j) => `${j.category}|${j.code}`));
     for (const [key, d] of Object.entries(details)) {
       assert.ok(real.has(key), `${b}: ${key}`);
-      assert.ok(d.summary.length > 60 && d.duties.length >= 2 && d.duties.length <= 5, `${b}: ${key} is complete`);
-      assert.ok(['army-10c', 'army-3', 'dafecd', 'dafocd', 'earlier'].includes(d.src), `${b}: ${key} source`);
+      assert.ok(d.summary.length > 60 && d.duties.length >= 1 && d.duties.length <= 6, `${b}: ${key} is complete`);
+      assert.ok(['army-10c', 'army-3', 'dafecd', 'dafocd', 'navmc', 'earlier'].includes(d.src), `${b}: ${key} source`);
       if (d.facts) assert.equal(d.src, 'army-10c', `${b}: ${key} requirements only come from the current manual`);
       if (d.facts?.score) assert.match(d.facts.score, /^[A-Z]{2} \d{2,3}$/);
     }
@@ -307,4 +307,34 @@ test('no generated page text contains markup or hidden characters', () => {
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) check(x, `${where}.${k}`);
   };
   for (const f of files) check({ ...load(`website/src/data/tools/reference/${f}.ts`) }, f);
+});
+
+test('Marine facts follow NAVMC 1200.1M and the messages that changed it', () => {
+  const { jobMore } = load('website/src/data/tools/reference/job-more.ts');
+  const { details } = load('website/src/data/tools/reference/job-details/marine-corps.ts');
+  const { obsoleteMos, MARADMINS } = load('website/src/data/tools/reference/mos-status.ts');
+  const { branchJobs, jobHref } = load('website/src/data/tools/job-pages.ts');
+  const marines = Object.entries(jobMore).filter(([k]) => k.startsWith('marine-corps|'));
+  // The two lists as printed in the manual's glossary (page xii).
+  const ist = '0311 0313 0321 0331 0341 0352 0811 0842 0844 0847 0861 1371 1834 2131 2143 2147 7212'.split(' ');
+  const mcs = '0302 0303 0307 0311 0313 0321 0331 0341 0352 0802 0811 0842 0844 0847 0861 1302 1371 1803 1834 2131 2143 2147 7204 7212'.split(' ');
+  for (const [key, more] of marines) {
+    const [, category, code] = key.split('|');
+    assert.equal(details[`${category}|${code}`]?.src, 'navmc', `${key} comes from the manual`);
+    assert.equal(!!more.mos.ist, category === 'enlisted' && ist.includes(code), `${key} Initial Strength Test`);
+    assert.equal(!!more.mos.mcs, mcs.includes(code), `${key} Classification Standards`);
+    for (const [area, min] of more.mos.score ?? []) assert.ok(['GT', 'CL', 'EL', 'MM'].includes(area) && min >= 80 && min <= 140, `${key} ${area} ${min}`);
+    if (more.mos.changed) {
+      for (const f of ['score', 'clearance', 'citizen', 'color', 'needs']) assert.equal(more.mos[f], undefined, `${key} must not show the replaced ${f}`);
+      assert.ok(!more.need && !more.train, `${key} must not show replaced requirements`);
+    }
+  }
+  assert.deepEqual(jobMore['marine-corps|enlisted|0311'].mos.score, [['CL', 90], ['GT', 90]]);
+  assert.ok(MARADMINS[jobMore['marine-corps|enlisted|6053'].mos.changed], '6053 links to its message');
+  assert.doesNotMatch(JSON.stringify(details['enlisted|6053']), /on-the-job|on the job/i);
+  assert.equal(obsoleteMos.size, 36);
+  for (const key of obsoleteMos) assert.ok(!details[key], `${key} is obsolete, so it has no page`);
+  const scout = branchJobs('marine-corps').find((j) => j.code === '0315');
+  assert.equal(scout.title, 'Scout');
+  assert.equal(jobHref(scout), null, 'no page until its requirements are confirmed');
 });

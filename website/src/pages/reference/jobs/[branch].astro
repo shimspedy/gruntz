@@ -4,6 +4,7 @@ import { BRANCHES, type Branch, type Job, type Provenance } from '../../../data/
 import { jobWord } from '../../../data/tools/catalog';
 import ListFilter from '../../../components/react/ListFilter';
 import { fieldName, jobHref } from '../../../data/tools/job-pages';
+import { obsoleteMos } from '../../../data/tools/reference/mos-status';
 
 const modules = import.meta.glob<{ jobs: Job[]; provenance: Provenance }>('../../../data/tools/reference/jobs/*.ts', { eager: true });
 
@@ -76,7 +77,7 @@ const enlistedCount = jobs.filter((j) => j.category === 'enlisted').length;
           <div class="mt-3 overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
             <table class="chart w-full text-[15px]">
               <thead><tr><th scope="col" class="w-32">{word.short}</th><th scope="col">Title</th></tr></thead>
-              <tbody>{f.jobs.map((j) => <tr data-term={`${j.code} ${j.title} ${f.field}`.toLowerCase()} data-kind={g.c}><th scope="row" class="font-mono tabular-nums">{j.code || '–'}</th><td class="whitespace-normal text-bone [overflow-wrap:anywhere]">{jobHref(j) ? <a class="hover:text-accent-text" href={jobHref(j)}>{j.title}</a> : j.title}</td></tr>)}</tbody>
+              <tbody>{f.jobs.map((j) => <tr data-term={`${j.code} ${j.title} ${f.field}`.toLowerCase()} data-kind={g.c}><th scope="row" class="font-mono tabular-nums">{j.code || '–'}</th><td class="whitespace-normal text-bone [overflow-wrap:anywhere]">{jobHref(j) ? <a class="hover:text-accent-text" href={jobHref(j)}>{j.title}</a> : j.title}{id === 'marine-corps' && obsoleteMos.has(`${j.category === 'warrant' && obsoleteMos.has(`officer|${j.code}`) ? 'officer' : j.category}|${j.code}`) ? <span class="text-bone-3"> (obsolete)</span> : null}</td></tr>)}</tbody>
             </table>
           </div>
         </div>

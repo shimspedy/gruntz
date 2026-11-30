@@ -7,3 +7,54 @@
 
 # Astro writes sitemap-index.xml; many tools and people try /sitemap.xml first.
 /sitemap.xml  /sitemap-index.xml  301
+
+# Marine job pages removed with the FY2027 MOS Manual (obsolete MOSs and near-identical groups).
+# Both forms, because Netlify can match with or without the trailing slash.
+/reference/jobs/marine-corps/0431-logistics-embarkation-specialist  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/0431-logistics-embarkation-specialist/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/0481-landing-support-specialist  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/0481-landing-support-specialist/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/0509-marine-corps-strategist  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/0509-marine-corps-strategist/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/0522-psychological-operations-psyop-non-commissioned-officer  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/0522-psychological-operations-psyop-non-commissioned-officer/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/0588-aviation-electromagnetic-spectrum-operations-emso-planner  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/0588-aviation-electromagnetic-spectrum-operations-emso-planner/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/1316-metal-worker  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/1316-metal-worker/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/2161-machinist  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/2161-machinist/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/5567-musician-vocalist  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/5567-musician-vocalist/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/6862-metoc-senior-forecaster  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/6862-metoc-senior-forecaster/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7208-air-support-control-officer  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7208-air-support-control-officer/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7210-air-defense-control-officer  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7210-air-defense-control-officer/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7236-tactical-air-defense-controller  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7236-tactical-air-defense-controller/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7242-air-support-operations-operator  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7242-air-support-operations-operator/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7507-pilot-vma-frd-basic-av-8b-pilot  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7507-pilot-vma-frd-basic-av-8b-pilot/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7535-flight-leader-fl-qualification  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7535-flight-leader-fl-qualification/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7537-marine-division-tactics-instructor-mdti  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7537-marine-division-tactics-instructor-mdti/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7539-av-8b-air-combat-tactics-instructor-acti-qualification  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7539-av-8b-air-combat-tactics-instructor-acti-qualification/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7544-forward-air-controller-airborne-instructor-fac-a-i-qualification  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7544-forward-air-controller-airborne-instructor-fac-a-i-qualification/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7589-v-stol-training-landing-signal-officer  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7589-v-stol-training-landing-signal-officer/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7591-short-takeoff-and-vertical-landing-stovl-training-landing-signal  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/7591-short-takeoff-and-vertical-landing-stovl-training-landing-signal/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/8056-hazardous-material-hazardous-waste-hm-hw-officer  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/8056-hazardous-material-hazardous-waste-hm-hw-officer/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/8832-nuclear-engineer  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/8832-nuclear-engineer/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/8848-information-systems-manager  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/8848-information-systems-manager/  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/8858-command-control-communications-computers-and-intelligence-c4i-off  /reference/jobs/marine-corps/  301
+/reference/jobs/marine-corps/8858-command-control-communications-computers-and-intelligence-c4i-off/  /reference/jobs/marine-corps/  301
