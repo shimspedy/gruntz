@@ -1,13 +1,40 @@
 # Meta install measurement
 
-Version **1.16.1 (59)** adds optional iOS install and app-open measurement. Its privacy policy and
-App Store privacy disclosures are published. The last authenticated Apple status was Waiting for
-Review, with automatic release after approval selected. The current public app remains **1.16.0 (55)**.
-Registering the Meta app alone does not add tracking to existing builds. New App Store installs
-currently receive the functional build 55; measurement in ordinary public installs requires build
-59 to be released.
+Version **1.16.1 (59)** added optional iOS install and app-open measurement. Its privacy policy and
+App Store privacy disclosures were published. The last authenticated status for that submission
+was Waiting for Review, with automatic release after approval selected. On **November 18, 2026 at
+05:31:53 UTC**, the US public Apple lookup instead reports **1.20.0**, released November 15 at
+20:45:29 UTC. This confirms a newer public version, but does not establish whether build 59 itself
+was publicly released or verify the measurement implementation in 1.20.0.
 
-## Latest ad recovery status — November 2, 2026 (Detroit)
+## Follow-up closure — November 18, 2026
+
+The original rollout monitor has become obsolete: its authorized November 6 end date has passed,
+the public app has advanced to 1.20.0, and the campaign hierarchy has changed since the November 3
+verification below. No ads, schedules, budgets or placements were changed during this final check.
+
+Fresh Meta UI for replacement campaign **`120254786100820640`**, reporting **October 19–November 17**,
+shows the campaign enabled / **Preparing**, **$20/day total**, **5 reported mobile app installs**,
+**$361.08 spent**, **55,908 impressions** and **reach 23,846**. Its end is now **Ongoing**. The ad set
+table contains two rows:
+
+- **Military bases - All branches - App Installs** is **Off**, with 3 reported installs, $199.26
+  spent, 42,901 impressions and reach 18,512. Its displayed schedule is November 2–Ongoing.
+- **Test - Military bases - All branches - App Installs** is enabled / **Preparing**, with 2 reported
+  installs, $161.82 spent, 13,007 impressions and reach 5,378. Its schedule is November 10–Ongoing.
+
+The newer test and ongoing schedules were not created or authorized by this monitoring check;
+their origin has not been established. Earlier cleanup approval is not treated as permission to
+delete this newer test. The original six-branch ad set was not re-enabled. Whether the newer test
+should remain enabled needs the owner's current direction. The old rollout follow-up was deleted
+on November 18 rather than reused to manage this changed setup. The private closing record is
+`~/.codex/rollouts/gruntz-install-rollout-status.json`, with a temporary mirror at
+`/tmp/gruntz-meta-build/rollout-status.json`.
+
+Proof: `gruntz-nov18-campaign-ongoing.jpg` and `gruntz-nov18-adsets-current.jpg`. The dated November 3
+readings below remain historical evidence, not a description of the current campaign state.
+
+## Historical ad recovery status — November 2, 2026 (Detroit)
 
 The owner accidentally deleted the entire install campaign `120254780382490640`. Its replacement
 was published as campaign **`120254786100820640`** ("Gruntz - App Installs - All Branches - IG + Threads")
