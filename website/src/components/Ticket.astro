@@ -1,0 +1,101 @@
+---
+/**
+ * The Gruntz signature: a ticket. Every page about one thing (a rank, medal, job, pay
+ * table or device) opens with it. The main panel holds a picture, the title, a summary and
+ * up to three large figures; a perforated stub on the right holds the small facts.
+ * It is the page's one standout element, so everything below it stays quiet.
+ *
+ * Slots: "mark" (inside the tile), "tiles" (<li>s, usually linked, at the top right).
+ * Any text can be long: titles shrink to fit their longest word on small screens.
+ */
+interface Figure { label: string; value: string; unit?: string; note?: string; href?: string }
+interface Fact { label: string; value: string; href?: string | null; strong?: boolean }
+interface Props {
+  kicker: string;
+  title: string;
+  /** Shown muted before the title, inside the h1. */
+  code?: string;
+  meta: string;
+  summary: string;
+  /** At most three. The first is set in the bronze figure colour. */
+  figures?: Figure[];
+  facts: Fact[];
+  /** Bottom of the stub, e.g. "E-4 · CPL". */
+  serial: string;
+  /** 'plain' for insignia and icons; 'photo' is taller and always white, for medal pictures. */
+  mark?: 'plain' | 'photo';
+  tilesLabel?: string;
+}
+const { kicker, title, code, meta, summary, figures = [], facts, serial, mark = 'plain', tilesLabel } = Astro.props as Props;
+
+// Wide bold letters run to about 0.62em each. On phones, size the title so its longest word
+// fits, and put the picture above the title when the word would not fit beside it.
+const longest = Math.max(...title.split(/[\s/-]+/).map((w) => w.length));
+const stacked = longest > 9 || title.length > 34 || mark === 'photo';
+const parts = title.split(/(?<=\/)/);
+const size = title.length > 70 ? 'sm:text-[28px]' : title.length > 40 ? 'sm:text-[34px]' : 'sm:text-[44px]';
+const fit = `--title: min(34px, calc((100vw - 98px) / ${(longest * 0.62).toFixed(1)}))`;
+// The bronze figure also has to fit its column: about 0.74em a character.
+const lead = (v: string) => (v.length > 5 ? 'text-[44px] sm:text-[32px] xl:text-[52px]' : v.length > 4 ? 'text-[60px] sm:text-[36px] xl:text-[58px]' : v.length > 3 ? 'text-[60px] sm:text-[46px] xl:text-[66px]' : 'text-[64px] sm:text-[52px] xl:text-[76px]');
+const cols = ['', '', 'sm:grid-cols-2', 'sm:grid-cols-3'][Math.min(figures.length, 3)];
+---
+
+<section class="ticket relative overflow-hidden rounded-[28px] border border-bone/10 bg-[linear-gradient(180deg,var(--color-ink-3)_0%,var(--color-ink-2)_100%)]" aria-label={`${title} at a glance`}>
+  <div class="grid lg:grid-cols-[minmax(0,1fr)_300px]">
+    <!-- Main panel -->
+    <div class="min-w-0 p-6 sm:p-9">
+      <div class="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+        <div class:list={['flex min-w-0 gap-5', stacked ? 'flex-col sm:flex-row sm:items-start' : 'items-start']}>
+          {mark === 'photo' ? (
+            <div class="grid h-[212px] w-[152px] shrink-0 place-items-center rounded-[22px] bg-white p-3 shadow-[inset_0_0_0_1px_rgb(17_20_15_/_0.08)]"><slot name="mark" /></div>
+          ) : (
+            <div class="grid h-[92px] w-[92px] shrink-0 place-items-center rounded-[22px] bg-ink-3 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-bone)_8%,transparent)]"><slot name="mark" /></div>
+          )}
+          <div class="min-w-0">
+            <p class="stamp text-bone-2">{kicker}</p>
+            <h1 class:list={['mt-2 font-bold leading-[1.05] tracking-[-0.01em] text-balance [font-stretch:108%] [overflow-wrap:break-word] text-[length:var(--title)]', size]} style={fit}>
+              {code ? <span class="text-bone-3">{code} </span> : null}{parts.map((part, i) => <Fragment>{i ? <wbr /> : null}{part}</Fragment>)}
+            </h1>
+            <p class="mt-2 text-[16px] text-bone-2">{meta}</p>
+          </div>
+        </div>
+        {Astro.slots.has('tiles') ? <ul class="flex shrink-0 flex-wrap gap-2 xl:max-w-[432px] xl:justify-end" aria-label={tilesLabel}><slot name="tiles" /></ul> : null}
+      </div>
+
+      <p class="mt-6 max-w-[64ch] text-[17px] leading-relaxed text-bone-2">{summary}</p>
+
+      {figures.length ? (
+        <dl class:list={['mt-8 grid gap-y-7 border-t border-bone/10 pt-7 sm:divide-x sm:divide-bone/10', cols]}>
+          {figures.slice(0, 3).map((f, i) => (
+            <div class:list={['min-w-0', i ? 'sm:pl-6' : '', i < figures.length - 1 ? 'sm:pr-6' : '']}>
+              <dt class="stamp text-bone-3">{f.label}</dt>
+              <dd class="mt-2">
+                <span class:list={['block leading-none tabular-nums whitespace-nowrap', i === 0
+                  ? `font-extrabold tracking-[-0.03em] text-[var(--color-figure)] [font-stretch:112%] ${lead(f.value)}`
+                  : 'font-bold tracking-[-0.02em] [font-stretch:108%] text-[44px] sm:text-[32px] xl:text-[48px]']}>{f.value}{f.unit ? <span class="text-[20px] font-bold tracking-normal text-bone-3"> {f.unit}</span> : null}</span>
+                {f.note ? <span class="mt-3 block text-[14px] leading-5 text-bone-3">{f.href ? <a class="underline decoration-bone/25 decoration-1 underline-offset-[3px] hover:text-bone" href={f.href}>{f.note}</a> : f.note}</span> : null}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
+
+    <!-- Perforated stub -->
+    <div class="relative border-t border-dashed border-bone/20 p-6 sm:p-8 lg:border-l lg:border-t-0">
+      <span aria-hidden="true" class="absolute -left-[13px] -top-[13px] h-[26px] w-[26px] rounded-full border border-bone/10 bg-ink"></span>
+      <span aria-hidden="true" class="absolute -right-[13px] -top-[13px] h-[26px] w-[26px] rounded-full border border-bone/10 bg-ink lg:hidden"></span>
+      <span aria-hidden="true" class="absolute -bottom-[13px] -left-[13px] hidden h-[26px] w-[26px] rounded-full border border-bone/10 bg-ink lg:block"></span>
+      <dl class="grid divide-y divide-bone/10 sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0 lg:grid-cols-1 lg:divide-y">
+        {facts.map((f, i) => (
+          <div class:list={['min-w-0', i ? 'py-4 sm:py-3 lg:py-4' : 'pb-4 sm:py-3 lg:pb-4 lg:pt-0']}>
+            <dt class="stamp text-bone-3">{f.label}</dt>
+            <dd class:list={['mt-1.5 leading-6 [overflow-wrap:break-word]', f.strong ? 'text-[17px] font-semibold' : 'text-[16px]']}>{f.href ? <a class="hover:text-accent-text" href={f.href}>{f.value}</a> : f.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p class="stamp mt-6 pr-8 text-bone-3">No. {serial}</p>
+      <span aria-hidden="true" class="pointer-events-none absolute bottom-7 right-5 hidden select-none font-mono text-[13px] tracking-[0.3em] text-bone/15 [writing-mode:vertical-rl] lg:block">GRUNTZ</span>
+    </div>
+  </div>
+</section>

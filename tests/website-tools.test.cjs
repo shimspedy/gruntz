@@ -266,3 +266,45 @@ test('pay steps start at the lowest years of service, not at JavaScript key orde
     assert.equal(pays[0], Math.min(...pays), `${row.grade} starts at its lowest pay`);
   }
 });
+
+test('extra job content belongs to a job with a write-up, and OPAT scores match its physical demands', () => {
+  const { jobMore } = load('website/src/data/tools/reference/job-more.ts');
+  const standard = { Heavy: [160, 450, 160, 43], Significant: [140, 400, 140, 40], Moderate: [120, 350, 120, 36] };
+  const details = {};
+  for (const [key, more] of Object.entries(jobMore)) {
+    const [branch, category, code] = key.split('|');
+    details[branch] ??= load(`website/src/data/tools/reference/job-details/${branch}.ts`).details;
+    const d = details[branch][`${category}|${code}`];
+    assert.ok(d, `${key} has a write-up`);
+    if (more.opat) assert.deepEqual([more.opat.jump, more.opat.throw, more.opat.deadlift, more.opat.run], standard[d.facts.demands], `${key} OPAT`);
+    if (more.opat || more.asi || more.school || more.clearance || more.levels) assert.equal(d.src, 'army-10c', `${key} Army facts come from the manual`);
+    if (more.ladder || more.know || more.path) assert.equal(branch, 'air-force', key);
+  }
+});
+
+test('medal rules are dated, and order of wear only links real medal pages', () => {
+  const { medals } = load('website/src/data/tools/reference/medals.ts');
+  const { medalMore } = load('website/src/data/tools/reference/medal-more.ts');
+  const { medalPlaces, awardHref } = load('website/src/data/tools/medal-order.ts');
+  const bySlug = new Map(medals.map((m) => [m.slug, m]));
+  for (const [slug, more] of Object.entries(medalMore)) {
+    assert.ok(bySlug.get(slug)?.cfr, `${slug} is a medal in the regulation`);
+    assert.doesNotMatch(JSON.stringify(more), /\bolder (Army )?(regulation|rule)|\bcurrent(ly)? (rule|regulation)/i, slug);
+  }
+  const dsc = medalPlaces(bySlug.get('distinguished-service-cross'));
+  assert.equal(dsc.length, 1);
+  assert.equal(dsc[0].place, 2);
+  assert.equal(dsc[0].above.href, '/reference/medals/medal-of-honor/');
+  assert.equal(awardHref('navy', 'Distinguished Service Medal'), null, 'the Navy medal is not the Army one');
+  for (const m of medals) for (const p of medalPlaces(m)) for (const x of [p.above, p.below]) if (x?.href) assert.ok(bySlug.has(x.href.split('/')[3]), x.href);
+});
+
+test('no generated page text contains markup or hidden characters', () => {
+  // This text came from outside sources and was rewritten, so treat it as untrusted.
+  const files = ['job-more', 'medal-more', 'army-job-summaries', ...['army', 'marine-corps', 'navy', 'air-force', 'space-force', 'coast-guard'].map((b) => `job-details/${b}`)];
+  const check = (v, where) => {
+    if (typeof v === 'string') assert.doesNotMatch(v, /[<>]|[\u0000-\u001f\u007f​-‏‪-‮⁠-⁩﻿-]|javascript:/i, `${where}: ${v.slice(0, 60)}`);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) check(x, `${where}.${k}`);
+  };
+  for (const f of files) check({ ...load(`website/src/data/tools/reference/${f}.ts`) }, f);
+});

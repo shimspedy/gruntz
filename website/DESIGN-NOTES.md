@@ -47,6 +47,13 @@ Covers the page types found on military-ranks.org through search results. That s
 - **Rank to GS:** from an archived 2004 Marine Corps page, which says the table is for Geneva Convention purposes only. The page says so too.
 - **Dictionary:** original plain-language definitions on one page, readable without JavaScript. Search only hides entries. The job lists use the same filter, `ListFilter.tsx`.
 
+## Signature card and deeper pages (November 30, 2026)
+
+- **The ticket is the brand signature** (founder's decision). `components/Ticket.astro` opens every page about one thing: ranks, pay by rank, medals, ribbon devices and jobs. Use the shared component, never a copy. Lists, hubs and calculators keep the plain header. It allows up to three figures (the first in `--color-figure`) and four stub facts, and nothing below it competes. Job pages use plain line icons (`job-icons.ts`) because the official branch emblems are protected.
+- **Stress test:** 54 of the hardest real pages (longest titles and words, missing pictures) at 320, 390, 768, 1024 and 1440 px. The tightest width is 1024, where the stub appears, so the large figure sizes start at `xl`. Still open: with browser text size at 200% on a phone, the site header (not the ticket) overflows by about 78 px on every page.
+- **Extra job content** (`reference/job-more.ts`): Army skill levels, OPAT minimums, skill identifiers, school and security eligibility; Air Force knowledge, training and level codes; related civilian jobs for Marines and the Coast Guard; and related Marine jobs. Numbers, codes and names are copied by script, and only the explanations are written. OPAT scores are left out for 22 jobs where they do not match a physical demands level, or the manual gives none. Text the writers flagged as wrong, garbled, cut off or generic is dropped. Skill levels have no ranks beside them, because the manual text did not give a clear match.
+- **Extra medal content:** `reference/medal-more.ts` (2008 rules, always dated), ribbon stripes (shown only when every color and width can be named exactly) and order of wear (`medal-order.ts`). The plain name "Distinguished Service Medal" means a different medal in each service, so only the Army's is linked.
+
 ## Earlier notes (October 30, 2026)
 
 The homepage connects the six-branch comic campaign to Gruntz's daily training plans, workout log, test-event progress, and XP/ranks. The visual direction uses cream editorial paper, dark training panels, the existing Gruntz blue, original comics, and genuine app captures.

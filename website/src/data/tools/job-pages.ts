@@ -11,6 +11,7 @@ import { details as navyDetails } from './reference/job-details/navy';
 import { details as airForceDetails } from './reference/job-details/air-force';
 import { details as spaceForceDetails } from './reference/job-details/space-force';
 import { details as coastGuardDetails } from './reference/job-details/coast-guard';
+import { jobMore } from './reference/job-more';
 import { armyJobSummaries } from './reference/army-job-summaries';
 
 /**
@@ -28,6 +29,19 @@ export interface JobDetail {
   src: JobSource;
   /** Requirements copied by script from DA Pam 611-21. Never written by hand. */
   facts?: JobFacts;
+}
+/** Extra page content. See reference/job-more.ts for where each part comes from. */
+export interface JobMore {
+  levels?: { level: number; text: string }[];
+  know?: string;
+  path?: string;
+  opat?: { jump: number; throw: number; deadlift: number; run: number };
+  asi?: [code: string, name: string][];
+  school?: string;
+  clearance?: string;
+  ladder?: [code: string, name: string][];
+  civilian?: [soc: string, name: string][];
+  related?: string[];
 }
 export type JobSource = 'army-10c' | 'army-3' | 'dafecd' | 'dafocd' | 'earlier';
 
@@ -48,6 +62,7 @@ const keyOf = (j: Job) => `${j.category}|${j.code}`;
 const id = (j: Job) => `${j.branch}|${keyOf(j)}`;
 
 export const jobDetail = (j: Job): JobDetail | null => (j.code ? own(DETAILS[j.branch], keyOf(j)) : null);
+export const jobExtra = (j: Job): JobMore => (j.code ? own(jobMore, id(j)) ?? {} : {});
 /** The Army's own one-sentence summary, quoted on the page only when we have no write-up. */
 export const armyQuote = (j: Job) => (j.branch === 'army' && j.code ? own(armyJobSummaries, keyOf(j)) : null);
 
