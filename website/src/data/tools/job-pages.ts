@@ -25,10 +25,30 @@ export interface JobFacts { score?: string; demands?: string; profile?: string; 
 export interface JobDetail {
   summary: string;
   duties: string[];
-  /** 'army-10c' | 'army-3' | 'dafecd' | 'dafocd': the current manual. 'earlier': older reference material. */
+  /** 'army-10c' | 'army-3' | 'dafecd' | 'dafocd' | 'navmc': the current manual. 'earlier': older reference material. */
   src: JobSource;
   /** Requirements copied by script from DA Pam 611-21. Never written by hand. */
   facts?: JobFacts;
+}
+/** Marine facts copied from NAVMC 1200.1M. */
+export interface MosFacts {
+  type: string;
+  /** Highest to lowest, as printed: 'Sgt to Pvt'. */
+  grades?: string;
+  /** Primary MOSs a Marine needs first (necessary MOSs only). */
+  needs?: string[];
+  /** Any one of these scores qualifies. */
+  score?: [area: string, min: number][];
+  clearance?: string;
+  citizen?: boolean;
+  color?: boolean;
+  /** Initial Strength Test for combat arms programs, and MOS Classification Standards. */
+  ist?: boolean;
+  mcs?: boolean;
+  /** Standards this MOS's own entry requires although the manual's list of MOSs leaves it out. */
+  entry?: ('ist' | 'mcs')[];
+  /** The message that changed this MOS after the manual was published. */
+  changed?: string;
 }
 /** Extra page content. See reference/job-more.ts for where each part comes from. */
 export interface JobMore {
@@ -42,8 +62,11 @@ export interface JobMore {
   ladder?: [code: string, name: string][];
   civilian?: [soc: string, name: string][];
   related?: string[];
+  mos?: MosFacts;
+  need?: string[];
+  train?: string[];
 }
-export type JobSource = 'army-10c' | 'army-3' | 'dafecd' | 'dafocd' | 'earlier';
+export type JobSource = 'army-10c' | 'army-3' | 'dafecd' | 'dafocd' | 'navmc' | 'earlier';
 
 const JOBS = { army, 'marine-corps': marines, navy, 'air-force': airForce, 'space-force': spaceForce, 'coast-guard': coastGuard } as Record<Branch, Job[]>;
 const DETAILS: Record<Branch, Record<string, JobDetail>> = { army: armyDetails, 'marine-corps': marineDetails, navy: navyDetails, 'air-force': airForceDetails, 'space-force': spaceForceDetails, 'coast-guard': coastGuardDetails };
@@ -52,6 +75,7 @@ const DETAILS: Record<Branch, Record<string, JobDetail>> = { army: armyDetails, 
 export const JOB_SOURCES: Record<Exclude<JobSource, 'earlier'>, Source> = {
   'army-10c': { label: 'DA Pam 611-21, Chapter 10C, Enlisted MOS Specifications', url: 'https://api.army.mil/e2/c/downloads/2025/12/04/20612de5/chapter-10c-enlisted-mos-specifications.pdf' },
   'army-3': { label: 'DA Pam 611-21, Chapter 3, Officer Branches and Functional Areas', url: 'https://api.army.mil/e2/c/downloads/2025/12/04/e1190672/chapter-3-officer-branches-and-fas.pdf' },
+  navmc: { label: 'NAVMC 1200.1M, Military Occupational Specialties Manual (FY2027)', url: 'https://www.marines.mil/Portals/1/Publications/NAVMC%201200.1M%20(SECURED).pdf' },
   dafecd: { label: 'Air Force Enlisted Classification Directory, October 31, 2025', url: 'https://tmd.texas.gov/Data/Sites/1/media/tmd-jobs/ang-dsg-vacancy/fy26/quarter-1/5763-dafecd--31-october-25-v2.5-final.pdf' },
   dafocd: { label: 'Air Force Officer Classification Directory, April 30, 2025', url: 'https://tmd.texas.gov/Data/Sites/1/media/tmd-jobs/ang-dsg-vacancy/fy25/quarter-3/air-force-officer-classification-directory-afocd-30-april-2025.pdf' },
 };
