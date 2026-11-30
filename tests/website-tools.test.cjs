@@ -400,3 +400,16 @@ test('every folder in a page address has its own page', () => {
   check(pages);
   assert.ok(exists(pages, 'reference', 'index.astro') && exists(pages, 'heritage', 'index.astro'));
 });
+
+test('page links end with a slash, and the 404 page stays out of search results', () => {
+  // Pages are served at /support/, so a link to /support costs every visitor a redirect.
+  const site = path.join(__dirname, '..', 'website');
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const file of walk(path.join(site, 'src')).filter((f) => /\.(astro|tsx?)$/.test(f))) {
+    const bad = fs.readFileSync(file, 'utf8').match(/href(?:=|: )["']\/[a-z0-9/-]*[a-z0-9-]["']/g);
+    assert.equal(bad, null, `${path.relative(site, file)}: ${bad}`);
+  }
+  const redirects = fs.readFileSync(path.join(site, 'public', '_redirects'), 'utf8').split('\n').filter((l) => l.startsWith('/'));
+  for (const line of redirects) assert.match(line.split(/\s+/)[1], /(\/|\.xml)$/, line);
+  assert.match(fs.readFileSync(path.join(site, 'src', 'pages', '404.astro'), 'utf8'), /<BaseLayout[^>]* noindex>/);
+});

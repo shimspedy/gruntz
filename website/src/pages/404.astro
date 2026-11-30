@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import SiteSearch from '../components/react/SiteSearch';
+import { siteSearchProps } from '../i18n/search';
+
+// Netlify shows this page for any address that does not exist, so every link starts at the root.
+const searchProps = siteSearchProps('en');
+const links = [
+  { name: 'Calculators', blurb: 'Fitness tests, body composition and promotion', href: '/tools/' },
+  { name: 'Military reference', blurb: 'Jobs, ranks, pay, medals and bases', href: '/reference/' },
+  { name: 'Fitness tests', blurb: 'Guides for all six branches', href: '/fitness-tests/' },
+  { name: 'Training', blurb: 'Running, rucking, pull-ups and more', href: '/training/' },
+  { name: 'Branch history', blurb: 'Founding dates, leaders and equipment', href: '/heritage/' },
+  { name: 'Support', blurb: 'Help with the Gruntz app', href: '/support/' },
+];
+---
+
+<BaseLayout title="Page Not Found | Gruntz" description="This page doesn’t exist. Search Gruntz or pick a section." noindex>
+  <Header />
+  <main id="main">
+    <div class="shell py-14 md:py-20">
+      <p class="stamp">Error 404</p>
+      <h1 class="display mt-5 text-[32px] sm:text-[48px] lg:text-[64px]">Page not found</h1>
+      <p class="mt-5 max-w-[56ch] text-lg leading-relaxed text-bone-2">This address doesn’t exist, or the page has moved. Pick a section below, or go to the <a class="text-accent-text underline decoration-1 underline-offset-[3px] hover:text-bone" href="/">homepage</a>. <a class="text-accent-text underline decoration-1 underline-offset-[3px] hover:text-bone" href="/es/" lang="es" hreflang="es">Inicio en español</a>.</p>
+
+      <div class="needs-js mt-10" data-island="search" data-props={JSON.stringify(searchProps)}>
+        <SiteSearch {...searchProps} />
+      </div>
+
+      <h2 class="display mt-14 text-[24px] md:text-[32px]">Main sections</h2>
+      <ul class="mt-5 grid border-t border-bone/10 md:grid-cols-2 md:gap-x-16">
+        {links.map((l) => (
+          <li class="border-b border-bone/10">
+            <a href={l.href} class="group block min-h-[72px] py-4">
+              <span class="block text-[19px] font-semibold leading-snug text-bone transition-colors duration-150 ease-out [font-stretch:112%] group-hover:text-accent-text">{l.name}</span>
+              <span class="mt-0.5 block text-[15px] leading-relaxed text-bone-2">{l.blurb}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </main>
+  <Footer />
+</BaseLayout>

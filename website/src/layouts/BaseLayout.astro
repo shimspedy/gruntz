@@ -11,6 +11,8 @@ interface Props {
   lang?: Lang;
   ogLocale?: string;
   ogType?: 'website' | 'article';
+  /** Keeps the page out of search results. It also gets no canonical address, since it can appear at any address. */
+  noindex?: boolean;
   /** Structured data objects, each emitted as its own JSON-LD block. */
   jsonLd?: Record<string, unknown>[];
 }
@@ -22,6 +24,7 @@ const {
   image = '/og/gruntz-home.png',
   ogLocale = content[lang].meta.ogLocale,
   ogType = 'website',
+  noindex = false,
   jsonLd = [],
 } = Astro.props as Props;
 
@@ -48,7 +51,7 @@ const alternates = isHome
     {/* A file, not inline: the Content-Security-Policy blocks inline scripts. */}
     <script is:inline src="/js-flag.js"></script>
     <script is:inline src="/theme.js"></script>
-    <link rel="canonical" href={canonical} />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.href} />)}
     {isHome ? <link rel="alternate" hreflang="x-default" href={new URL('/', site.url).toString()} /> : null}
     <link rel="icon" type="image/png" href="/brand/gruntz-favicon.png" />
@@ -57,7 +60,7 @@ const alternates = isHome
     <meta property="og:type" content={ogType} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {noindex ? null : <meta property="og:url" content={canonical} />}
     <meta property="og:image" content={ogImage} />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:locale" content={ogLocale} />

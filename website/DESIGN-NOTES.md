@@ -83,6 +83,11 @@ The founder asked to remove comics completely and to make everything on the site
 - **Breadcrumbs follow the address**, one step per folder, and every step opens a page. `ToolPage.astro` uses one list for the visible trail and the Google data, and stops the build if it doesn't match the address. Don't send a step to a "better" page, and link related pages elsewhere.
 - **Leader titles** in the heritage data are plurals. Use `oneLeader()` for one person.
 
+## Page not found, and links with a final slash (November 30, 2026)
+
+- **`pages/404.astro`** has the homepage search box (shared words in `i18n/search.ts`) and the main sections. Netlify shows it at any missing address, in English with a link to the Spanish homepage. Every link must start with `/`. `noindex` on `BaseLayout` adds the robots tag and leaves out the canonical and `og:url` tags.
+- **Internal page links end with `/`**, and so do redirect targets. Without it, Netlify adds a redirect. A test checks links written directly in the code, and redirect targets.
+
 ## Earlier notes (October 30, 2026)
 
 The homepage connects the six-branch comic campaign to Gruntz's daily training plans, workout log, test-event progress, and XP/ranks. The visual direction uses cream editorial paper, dark training panels, the existing Gruntz blue, original comics, and genuine app captures.

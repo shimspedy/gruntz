@@ -1,5 +1,6 @@
 ---
 import SiteSearch from './react/SiteSearch';
+import { siteSearchProps } from '../i18n/search';
 import { topics } from '../data/tools/explore';
 import { jobPages } from '../data/tools/job-pages';
 import { BRANCHES } from '../data/tools/types';
@@ -21,20 +22,7 @@ const c = es ? {
   topics: 'Browse by topic', branches: 'Browse by branch',
 };
 
-const searchProps = {
-  examples: ['0311', 'E-5', 'Purple Heart', 'PFT'],
-  labels: es ? {
-    label: 'Buscar en Gruntz', placeholder: 'MOS, rango, medalla o prueba…', tryOne: 'Prueba:',
-    loading: 'Cargando la búsqueda…', failed: 'La búsqueda no se pudo cargar. Escribe de nuevo para reintentar o usa los enlaces de abajo.',
-    none: 'No hay resultados. Prueba con un código o una palabra más corta, en inglés.',
-    one: '1 resultado', many: '{n} resultados', more: 'Los {shown} primeros de {n} resultados. Añade otra palabra para acotar.',
-  } : {
-    label: 'Search Gruntz', placeholder: 'MOS, rank, medal or test…', tryOne: 'Try:',
-    loading: 'Loading search…', failed: 'Search didn’t load. Type again to retry, or use the links below.',
-    none: 'Nothing matches. Try a code or a shorter word.',
-    one: '1 result', many: '{n} results', more: 'Top {shown} of {n} results. Add a word to narrow it down.',
-  },
-};
+const searchProps = siteSearchProps(lang);
 ---
 
 <section class="border-b border-bone/10 bg-ink-2 py-20 md:py-28" id="explore" aria-labelledby="explore-title">
