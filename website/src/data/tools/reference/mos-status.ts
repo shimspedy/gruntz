@@ -43,6 +43,8 @@ export const obsoleteMos = new Set<string>([
 
 /** Marine Corps messages that changed an MOS after the manual was published. */
 export const MARADMINS: Record<string, { label: string; url: string }> = {
+  // No direct link found yet, so this opens the official list.
+  '470/26': { label: 'MARADMIN 470/26 (in the MARADMINs list)', url: 'https://www.marines.mil/News/Messages/MARADMINS/' },
   '518/26': { label: 'MARADMIN 518/26', url: 'https://www.marines.mil/News/Messages/Messages-Display/Article/4631484/out-of-cycle-inclusion-of-new-mos-requirements-for-necessary-mos-6053-in-the-fi/' },
   '296/26': { label: 'MARADMIN 296/26', url: 'https://www.marines.mil/News/Messages/Messages-Display/Article/4528480/out-of-cycle-inclusion-and-notification-of-implementation-guidance-for-new-prim/' },
 };

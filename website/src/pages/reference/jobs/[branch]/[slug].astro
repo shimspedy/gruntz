@@ -130,7 +130,7 @@ const figures = [
 const current = detail && detail.src !== 'earlier' ? JOB_SOURCES[detail.src as keyof typeof JOB_SOURCES] : null;
 const provenance: Provenance = {
   verified: listProvenance.verified,
-  sources: [...(current ? [current] : []), ...(message ? [message] : []), ...(extra.about ? [SCOUT_RELEASE] : []), ...(quote ? [{ label: `${j.title}, GoArmy.com`, url: quote.url }] : []), ...listProvenance.sources.filter((s) => s.url !== current?.url && !/MARADMIN (?:296|518)/.test(s.label)).slice(0, 3)],
+  sources: [...(current ? [current] : []), ...(message ? [message] : []), ...(extra.about ? [SCOUT_RELEASE] : []), ...(quote ? [{ label: `${j.title}, GoArmy.com`, url: quote.url }] : []), ...listProvenance.sources.filter((s) => s.url !== current?.url && !/MARADMIN (?:296|470|518)/.test(s.label)).slice(0, 3)],
   notes: !detail
     ? 'The code and title come from our current job list. The description is quoted from GoArmy.com.'
     : current

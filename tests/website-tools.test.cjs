@@ -335,7 +335,7 @@ test('Marine facts follow NAVMC 1200.1M and the messages that changed it', () =>
   }
   assert.deepEqual(jobMore['marine-corps|enlisted|0311'].mos.score, [['CL', 90], ['GT', 90]]);
   const row = (code) => jobMore[`marine-corps|enlisted|${code}`];
-  for (const [code, id] of [['0315', '296/26'], ['0369', '296/26'], ['0913', '296/26'], ['6053', '518/26']]) assert.equal(row(code).mos.updated, id, `${code} follows MARADMIN ${id}`);
+  for (const [code, id] of [['0315', '296/26'], ['0369', '296/26'], ['0913', '296/26'], ['0557', '470/26'], ['6053', '518/26']]) assert.equal(row(code).mos.updated, id, `${code} follows MARADMIN ${id}`);
   assert.deepEqual(row('0315').mos.score, [['GT', 95], ['EL', 100], ['CL', 100]]);
   assert.match(row('0369').need.join(' '), /0311, 0315, 0331, 0341 or 0352/);
   assert.ok(row('0913').mos.needs.includes('0315'));
@@ -347,7 +347,13 @@ test('Marine facts follow NAVMC 1200.1M and the messages that changed it', () =>
   assert.equal(scout.title, 'Scout');
   assert.equal(jobHref(scout), '/reference/jobs/marine-corps/0315-scout/');
   const integrator = branchJobs('marine-corps').find((j) => j.code === '0557' && j.category === 'enlisted');
-  assert.equal(jobHref(integrator), null, 'no page until the 0557 message text is available');
+  assert.equal(jobHref(integrator), '/reference/jobs/marine-corps/0557-total-force-integrator-staff-non-commissioned-officer/');
+  assert.equal(row('0557').mos.type, 'PMOS');
+  assert.equal(row('0557').mos.clearance, undefined, 'the clearance rule is only listed for Marines selected after October 1, 2026');
+  assert.match(row('0557').need.join(' '), /selected after October 1, 2026 must have a fully adjudicated Top Secret\/SCI/);
+  assert.match(row('0557').train.join(' '), /GF1101.*GF1102.*JD1102.*JD2101.*A14L232/);
+  const redirects = fs.readFileSync(path.join(__dirname, '..', 'website', 'public', '_redirects'), 'utf8');
+  assert.doesNotMatch(redirects, /0557/, 'a redirect would hide the 0557 page');
 });
 
 test('homepage search puts the best match first and only opens pages on this site', () => {
