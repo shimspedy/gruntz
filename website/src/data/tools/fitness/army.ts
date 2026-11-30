@@ -249,9 +249,9 @@ export const aftCombat: FitnessTest = {
   },
 };
 
-/** Areas of concentration and MOSs on the combat standard, as listed in ATP 7-22.01 para 2-30 (March 2026). */
+/** Areas of concentration and MOSs on the combat standard, from ATP 7-22.01 para 2-30 (March 2026) plus 12D, 89D and 89E, added by Army Directive 2026-07 (April 2026, confirmed from search excerpts). */
 export const AFT_COMBAT_MOS: string[] = [
-  '11A', '11B', '11C', '11Z', '12A', '12B', '13A', '13F', '18A', '180A', '18B', '18C', '18D', '18E', '18F', '18Z', '19A', '19C', '19D', '19K', '19Z',
+  '11A', '11B', '11C', '11Z', '12A', '12B', '12D', '13A', '13F', '18A', '180A', '18B', '18C', '18D', '18E', '18F', '18Z', '19A', '19C', '19D', '19K', '19Z', '89D', '89E',
 ];
 
 // ─── Alternate aerobic events (permanent profiles only) ──────────────────────────

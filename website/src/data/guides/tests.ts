@@ -88,8 +88,8 @@ export const testGuides: Guide[] = [
         id: 'combat-mos',
         title: 'Which specialties fall under the combat standard',
         blocks: [
-          { type: 'p', text: 'The Army lists 21 combat specialties that are held to the 350-point standard:' },
-          { type: 'p', text: '11A, 11B, 11C, 11Z, 12A, 12B, 13A, 13F, 18A, 180A, 18B, 18C, 18D, 18E, 18F, 18Z, 19A, 19C, 19D, 19K and 19Z.' },
+          { type: 'p', text: 'The Army holds 24 combat specialties to the 350-point standard. Army Directive 2026-07 added 12D, 89D and 89E in April 2026:' },
+          { type: 'p', text: '11A, 11B, 11C, 11Z, 12A, 12B, 12D, 13A, 13F, 18A, 180A, 18B, 18C, 18D, 18E, 18F, 18Z, 19A, 19C, 19D, 19K, 19Z, 89D and 89E.' },
           { type: 'p', text: 'If your MOS is not on that list you are scored on the general standard. The list can change, so confirm it on [army.mil/aft](https://www.army.mil/aft/).' },
         ],
       },
@@ -101,7 +101,7 @@ export const testGuides: Guide[] = [
             type: 'list',
             items: [
               'The ACFT had six events. The AFT has five: the standing power throw was removed.',
-              'The AFT adds the higher, sex-neutral combat standard for the 21 combat specialties.',
+              'The AFT adds the higher, sex-neutral combat standard for combat specialties: 21 at first, and 24 since April 2026.',
               'The remaining events, their order and the 0 to 100 scale per event carried over.',
             ],
           },
