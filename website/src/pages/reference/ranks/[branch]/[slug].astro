@@ -7,6 +7,7 @@ import { BRANCHES, type Branch, type Honoree, type PayTable, type Rank, type Ran
 import { insigniaSvg } from '../../../../data/tools/insignia';
 import { insigniaCredit, insigniaImage } from '../../../../data/tools/insignia-images';
 import * as rankData from '../../../../data/tools/reference/ranks';
+import { payHref } from '../../../../data/tools/pay-helpers';
 import * as payData from '../../../../data/tools/reference/pay';
 
 /**
@@ -54,11 +55,15 @@ const isBillet = (x: Rank) => x.grade === 'O-11' || /advisor billet|historical|f
 const equivalents = isBillet(r) ? [] : BRANCHES.filter((b) => b.id !== id).flatMap((b) => rankData.ranks.filter((x) => x.branch === b.id && x.grade === r.grade && !isBillet(x)).map((x) => ({ b, x })));
 
 const category = { enlisted: 'Enlisted', warrant: 'Warrant officer', officer: 'Officer' }[r.category];
-const startPay = payRow ? (Object.values(payRow.pay).find((n): n is number => typeof n === 'number') ?? null) : null;
+const startPay = payData.paySteps(r.grade)[0]?.[1] ?? null;
 const ticketEquivalents = equivalents.map(({ b, x }) => {
   const img = insigniaImage(x.branch, x.abbr);
   return { branch: b.short, abbr: x.abbr, title: x.title, href: pageOf(x), img, svg: img ? null : insigniaSvg(x) };
 });
+// Branch and rank first, so no two pages share a description; then the summary's first sentence if it fits whole.
+const lead = `${branch.short} ${r.title} (${r.abbr}, ${r.grade}): duties, promotion, pay and insignia.`;
+const opening = d.summary.split('. ')[0].replace(/\.$/, '');
+const description = `${lead} ${opening}.`.length <= 155 ? `${lead} ${opening}.` : lead;
 const provenance = { verified: rankData.provenance.verified, sources: d.sources, unverified: d.unverified };
 const metaTitle = `${r.title} (${r.abbr}): ${branch.short} Rank Explained`.length <= 60
   ? `${r.title} (${r.abbr}): ${branch.short} Rank Explained`
@@ -67,7 +72,7 @@ const metaTitle = `${r.title} (${r.abbr}): ${branch.short} Rank Explained`.lengt
 
 <ToolPage
   metaTitle={metaTitle}
-  description={`${d.summary.split('. ')[0]}.`.slice(0, 155)}
+  description={description}
   h1={`${branch.short} ${r.title}`}
   lede={d.summary}
   eyebrow={`${branch.name} · ${r.grade} · ${r.abbr}`}
@@ -111,7 +116,7 @@ const metaTitle = `${r.title} (${r.abbr}): ${branch.short} Rank Explained`.lengt
       {payRange ? (
         <Fragment>
           <h2 id="pay">{r.title} pay</h2>
-          <p>In {table?.year}, basic pay for {r.grade} runs from {payRange} a month, rising with years of service. Basic pay is the same in every branch; housing (BAH) and food (BAS) allowances are paid on top. See the full <a href="/reference/military-pay-chart/">{table?.year} military pay chart</a>.</p>
+          <p>In {table?.year}, basic pay for {r.grade} runs from {payRange} a month, rising with years of service. Basic pay is the same in every branch; housing (BAH) and food (BAS) allowances are paid on top. {payHref(r) ? <Fragment>See <a href={payHref(r)}>{r.title} pay by years of service</a> or the</Fragment> : 'See the'} full <a href="/reference/military-pay-chart/">{table?.year} military pay chart</a>.</p>
         </Fragment>
       ) : null}
 
@@ -121,7 +126,7 @@ const metaTitle = `${r.title} (${r.abbr}): ${branch.short} Rank Explained`.lengt
       {honorees.length ? (
         <Fragment>
           <h2 id="medal-of-honor">Medal of Honor recipients who held this rank</h2>
-          <p>{branch.member}s who earned the nation’s highest award for valor while serving as a {r.title.toLowerCase()}.</p>
+          <p>{branch.member}s who earned the <a href="/reference/medals/medal-of-honor/">Medal of Honor</a>, the nation’s highest award for valor, while serving as a {r.title.toLowerCase()}.</p>
           <div class="not-prose !mt-6 grid gap-4">
             {honorees.map((h) => (
               <HonoreeTicket

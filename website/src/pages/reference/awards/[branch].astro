@@ -1,6 +1,7 @@
 ---
 import ToolPage from '../../../components/ToolPage.astro';
 import RibbonRack, { RibbonSvg } from '../../../components/react/RibbonRack';
+import { medals } from '../../../data/tools/reference/medals';
 import { BRANCHES, type Award, type Branch, type Provenance } from '../../../data/tools/types';
 
 const modules = import.meta.glob<{ awards: Award[]; provenance: Provenance }>('../../../data/tools/reference/awards/*.ts', { eager: true });
@@ -15,6 +16,13 @@ const { awards: listed, provenance } = modules[`../../../data/tools/reference/aw
 const patternFiles = import.meta.glob<{ ribbonPatterns?: Record<string, { stripes: [string, number][] }> }>('../../../data/tools/reference/ribbons.ts', { eager: true });
 const patterns = Object.values(patternFiles)[0]?.ribbonPatterns ?? {};
 const awards = listed.map((a) => (a.stripes?.length ? a : patterns[a.name] ? { ...a, stripes: patterns[a.name].stripes } : a));
+// Link an award to its medal page. The plain name "Distinguished Service Medal" means a different
+// medal in each branch list, so only the Army's is linked.
+const medalHref = (name: string) => {
+  if (name === 'Distinguished Service Medal') return id === 'army' ? '/reference/medals/army-distinguished-service-medal/' : null;
+  const m = medals.find((x) => x.awardNames.includes(name));
+  return m ? `/reference/medals/${m.slug}/` : null;
+};
 const sorted = [...awards].sort((a, b) => a.order - b.order);
 const drawable = sorted.filter((a) => a.stripes?.length).map(({ name, order, type, stripes }) => ({ name, order, type, stripes }));
 const typeLabel: Record<Award['type'], string> = { decoration: 'Personal decoration', unit: 'Unit award', campaign: 'Campaign', service: 'Service', training: 'Training', foreign: 'Foreign', marksmanship: 'Marksmanship' };
@@ -36,7 +44,7 @@ const kinds = present.length === 1 ? words[present[0]] : `${present.slice(0, -1)
     { q: 'How are ribbons arranged on a rack?', a: 'Highest precedence goes at the top, on the wearer’s right. Rows are filled from the bottom up with the same number per row, and any short row sits at the top, centred.' },
     ...(top ? [{ q: `What is the highest ${branch.short} award?`, a: `The ${top.name}.` }] : []),
   ]}
-  related={BRANCHES.filter((b) => b.id !== id).map((b) => ({ name: `${b.short} ribbons`, href: `/reference/awards/${b.id}/` }))}
+  related={[{ name: `${branch.short} medals`, href: `/reference/medals/branch/${id}/` }, { name: 'Ribbon devices', href: '/reference/medals/devices/' }, ...BRANCHES.filter((b) => b.id !== id).map((b) => ({ name: `${b.short} ribbons`, href: `/reference/awards/${b.id}/` }))]}
 >
   {drawable.length ? (
     <section aria-label="Ribbon rack builder" data-island="ribbons" data-props={JSON.stringify({ awards: drawable, branch: id, total: sorted.length })}>
@@ -53,7 +61,7 @@ const kinds = present.length === 1 ? words[present[0]] : `${present.slice(0, -1)
           <tr>
             <th scope="row" class="tabular-nums">{a.order}</th>
             <td>{a.stripes?.length ? <RibbonSvg stripes={a.stripes} title={a.name} width={56} /> : <span class="text-bone-3">–</span>}</td>
-            <td class="whitespace-normal text-bone">{a.name}</td>
+            <td class="whitespace-normal text-bone">{medalHref(a.name) ? <a class="hover:text-accent-text" href={medalHref(a.name)}>{a.name}</a> : a.name}</td>
             <td>{typeLabel[a.type]}</td>
           </tr>
         ))}</tbody>

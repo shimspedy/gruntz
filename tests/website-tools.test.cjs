@@ -152,7 +152,7 @@ test('every source, citation and provenance link in the tools data is https', ()
   };
   for (const file of walk(site)) {
     const rel = path.relative(path.join(__dirname, '..'), file);
-    if (/catalog|registry|insignia(-images)?\.ts$|score\.ts$/.test(rel)) continue;
+    if (/catalog|registry|insignia(-images)?\.ts$|score\.ts$|(pay-helpers|job-pages)\.ts$/.test(rel)) continue;
     collect(load(rel), rel);
   }
   assert.ok(urls.length > 100, `found ${urls.length} links`);
@@ -189,5 +189,80 @@ test('Medal of Honor entries join to a real rank, at most five per rank, short s
       assert.ok(h.year >= 1861 && h.year <= 2026, `${h.name}: year ${h.year}`);
     }
     for (const [abbr, n] of Object.entries(perRank)) assert.ok(n <= 5, `${file}: ${abbr} has ${n}`);
+  }
+});
+
+test('every medal has a unique page, real awards and real device links', () => {
+  const { medals } = load('website/src/data/tools/reference/medals.ts');
+  const { devices } = load('website/src/data/tools/reference/devices.ts');
+  const awardNames = new Set(['army', 'marine-corps', 'navy', 'air-force', 'space-force', 'coast-guard']
+    .flatMap((b) => load(`website/src/data/tools/reference/awards/${b}.ts`).awards.map((a) => a.name)));
+  const slugs = new Set(medals.map((m) => m.slug));
+  assert.equal(slugs.size, medals.length, 'unique slugs');
+  for (const m of medals) {
+    assert.match(m.slug, /^[a-z0-9-]+$/);
+    assert.ok(m.criteria.length && m.branches.length, `${m.slug} has criteria and branches`);
+    assert.ok(m.cfr || (m.unverified ?? []).length, `${m.slug} has a source or says what to confirm`);
+    for (const n of m.awardNames) assert.ok(awardNames.has(n), `${m.slug}: ${n} is in an awards list`);
+  }
+  for (const d of devices) for (const s of d.medals) assert.ok(slugs.has(s), `${d.slug}: ${s}`);
+});
+
+test('every medal picture exists, is keyed to a medal and links to its Commons record', () => {
+  const { medals } = load('website/src/data/tools/reference/medals.ts');
+  const { medalImages } = load('website/src/data/tools/medal-images.ts');
+  const known = new Set([...medals.map((m) => m.slug), 'medal-of-honor-navy', 'medal-of-honor-air-force']);
+  for (const [key, img] of Object.entries(medalImages)) {
+    assert.ok(known.has(key), `${key} is a medal`);
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'website', 'public', img.src)), img.src);
+    assert.match(img.page, /^https:\/\/commons\.wikimedia\.org\/wiki\/File:/, key);
+  }
+});
+
+test('dictionary entries have unique anchors and short meanings', () => {
+  const { terms, termId } = load('website/src/data/tools/reference/dictionary.ts');
+  assert.ok(terms.length > 200, `${terms.length} terms`);
+  const ids = terms.map(termId);
+  assert.deepEqual(ids.filter((x, i) => ids.indexOf(x) !== i), [], 'no repeated anchors');
+  for (const t of terms) assert.ok(t.meaning.length > 2 && t.meaning.length < 260, t.term);
+});
+
+test('every job write-up belongs to one real job, matched by category and code', () => {
+  const branches = ['army', 'marine-corps', 'navy', 'air-force', 'space-force', 'coast-guard'];
+  for (const b of branches) {
+    const { jobs } = load(`website/src/data/tools/reference/jobs/${b}.ts`);
+    const { details } = load(`website/src/data/tools/reference/job-details/${b}.ts`);
+    const real = new Set(jobs.filter((j) => j.code).map((j) => `${j.category}|${j.code}`));
+    for (const [key, d] of Object.entries(details)) {
+      assert.ok(real.has(key), `${b}: ${key}`);
+      assert.ok(d.summary.length > 60 && d.duties.length >= 2 && d.duties.length <= 5, `${b}: ${key} is complete`);
+      assert.ok(['army-10c', 'army-3', 'dafecd', 'dafocd', 'earlier'].includes(d.src), `${b}: ${key} source`);
+      if (d.facts) assert.equal(d.src, 'army-10c', `${b}: ${key} requirements only come from the current manual`);
+      if (d.facts?.score) assert.match(d.facts.score, /^[A-Z]{2} \d{2,3}$/);
+    }
+  }
+});
+
+test('job pages have unique addresses, and reused codes keep their own job', () => {
+  const { jobPages, jobHref, jobDetail, branchJobs } = load('website/src/data/tools/job-pages.ts');
+  const hrefs = jobPages.map((p) => jobHref(p.job));
+  assert.equal(new Set(hrefs).size, hrefs.length, 'unique addresses');
+  assert.ok(hrefs.length > 1000, `${hrefs.length} job pages`);
+  const army = branchJobs('army');
+  const find = (category, code) => army.find((j) => j.category === category && j.code === code);
+  assert.match(jobHref(find('enlisted', '15B')), /powerplant/);
+  assert.notEqual(jobHref(find('officer', '15B')), jobHref(find('enlisted', '15B')));
+  assert.equal(jobDetail(find('enlisted', '12B')).facts.score, 'CO 82');
+  for (const j of branchJobs('coast-guard').filter((x) => !x.code)) assert.equal(jobHref(j), null, `${j.title} has no code, so no page`);
+  const { armyJobSummaries } = load('website/src/data/tools/reference/army-job-summaries.ts');
+  for (const v of Object.values(armyJobSummaries)) assert.match(v.url, /^https:\/\/www\.goarmy\.com\//);
+});
+
+test('pay steps start at the lowest years of service, not at JavaScript key order', () => {
+  const { pay2026, paySteps } = load('website/src/data/tools/reference/pay.ts');
+  assert.deepEqual(paySteps('E-5')[0], ['under2', 3342.90]);
+  for (const row of pay2026.rows) {
+    const pays = paySteps(row.grade).map((s) => s[1]);
+    assert.equal(pays[0], Math.min(...pays), `${row.grade} starts at its lowest pay`);
   }
 });

@@ -1,0 +1,39 @@
+---
+import ToolPage from '../../../../components/ToolPage.astro';
+import MedalCard from '../../../../components/MedalCard.astro';
+import { BRANCHES } from '../../../../data/tools/types';
+import { medals, medalsProvenance, MEDAL_CLASSES } from '../../../../data/tools/reference/medals';
+
+export function getStaticPaths() {
+  return MEDAL_CLASSES.map((c) => ({ params: { type: c.id } }));
+}
+const cls = MEDAL_CLASSES.find((c) => c.id === Astro.params.type)!;
+const list = medals.filter((m) => m.class === cls.id);
+const byYear = [...list].filter((m) => m.year).sort((a, b) => a.year! - b.year!);
+const branches = (m: (typeof medals)[number]) => (m.branches.length === BRANCHES.length ? 'All branches' : m.branches.map((b) => BRANCHES.find((x) => x.id === b)!.short).join(', '));
+---
+
+<ToolPage
+  metaTitle={`${cls.plural}: U.S. Military List`.slice(0, 60)}
+  description={`${cls.plural} of the U.S. military, with pictures, the year each was created and the branches that award it.`.slice(0, 155)}
+  h1={cls.plural}
+  lede={cls.blurb}
+  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Medals', href: '/reference/medals/' }, { name: cls.plural, href: `/reference/medals/class/${cls.id}/` }]}
+  provenance={medalsProvenance}
+  related={[...MEDAL_CLASSES.filter((c) => c.id !== cls.id).map((c) => ({ name: c.plural, href: `/reference/medals/class/${c.id}/` })), { name: 'All medals', href: '/reference/medals/' }]}
+>
+  <ul class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+    {list.map((m) => <li><MedalCard medal={m} /></li>)}
+  </ul>
+  <section class="mt-14" aria-labelledby="by-year">
+    <h2 id="by-year" class="text-[28px] font-bold leading-tight [font-stretch:112%]">By year created</h2>
+    <div class="mt-5 overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
+      <table class="chart w-full text-[15px]">
+        <thead><tr><th scope="col">Year</th><th scope="col">Medal</th><th scope="col">Branches</th></tr></thead>
+        <tbody>{byYear.map((m) => (
+          <tr><th scope="row" class="tabular-nums">{m.year}</th><td class="whitespace-normal"><a class="text-bone hover:text-accent-text" href={`/reference/medals/${m.slug}/`}>{m.name}</a></td><td class="whitespace-normal">{branches(m)}</td></tr>
+        ))}</tbody>
+      </table>
+    </div>
+  </section>
+</ToolPage>

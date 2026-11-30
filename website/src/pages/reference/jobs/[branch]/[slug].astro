@@ -1,0 +1,164 @@
+---
+import ToolPage from '../../../../components/ToolPage.astro';
+import { BRANCHES, type Branch, type Job, type Provenance } from '../../../../data/tools/types';
+import { jobWord, livePaths } from '../../../../data/tools/catalog';
+import { armyQuote, branchJobs, codeWord, fieldName, jobDetail, jobHref, jobPages, JOB_SOURCES } from '../../../../data/tools/job-pages';
+import { tools, toolPath } from '../../../../data/tools/registry';
+import { testGuides, guidePath } from '../../../../data/guides';
+import { money, paySteps, payTable } from '../../../../data/tools/pay-helpers';
+
+export function getStaticPaths() {
+  return jobPages.map((p) => ({ params: { branch: p.job.branch, slug: p.slug }, props: p }));
+}
+interface Props { job: Job; slug: string; categories: Job['category'][] }
+const { job: j, slug, categories } = Astro.props as Props;
+const branch = BRANCHES.find((b) => b.id === j.branch)!;
+const lists = import.meta.glob<{ provenance: Provenance }>('../../../../data/tools/reference/jobs/*.ts', { eager: true });
+const listProvenance = lists[`../../../../data/tools/reference/jobs/${j.branch}.ts`].provenance;
+
+const detail = jobDetail(j);
+const quote = armyQuote(j);
+const facts = detail?.facts ?? {};
+const word = codeWord(j);
+const field = fieldName(j.field);
+const LABEL = { enlisted: 'Enlisted', officer: 'Officer', warrant: 'Warrant officer' } as const;
+const PLAIN = { enlisted: 'enlisted', officer: 'officer', warrant: 'warrant officer' } as const;
+const kinds = [...new Set(categories)];
+const open = kinds.map((c) => LABEL[c]).join(', ');
+const openText = kinds.length > 1 ? `${kinds.slice(0, -1).map((c) => PLAIN[c]).join(', ')} and ${PLAIN[kinds[kinds.length - 1]]}` : PLAIN[kinds[0]];
+const url = `/reference/jobs/${j.branch}/${slug}/`;
+const listHref = `/reference/jobs/${j.branch}/`;
+
+// Nearest codes in the same field first, so every page links to different neighbours.
+const all = branchJobs(j.branch as Branch);
+const peers = all.filter((x) => x.field === j.field && x.category === j.category && jobHref(x) && jobHref(x) !== url);
+const at = all.indexOf(j);
+const similar = [...peers].sort((a, b) => Math.abs(all.indexOf(a) - at) - Math.abs(all.indexOf(b) - at)).slice(0, 9)
+  .sort((a, b) => a.code.localeCompare(b.code, 'en', { numeric: true }));
+const sharedCode = all.filter((x) => x.code === j.code && x.title !== j.title);
+
+// The entry grade's first step. Navy and Coast Guard warrant officers start at CWO2.
+const entry = { enlisted: 'E-1', officer: 'O-1', warrant: ['navy', 'coast-guard'].includes(j.branch) ? 'W-2' : 'W-1' }[j.category];
+const start = paySteps(entry)[0][1];
+
+// Only calculators that are live: some have no chart yet.
+const live = livePaths();
+const tests = tools.filter((t) => t.branch === j.branch && t.kind === 'fitness' && live.has(toolPath(t)));
+const guide = testGuides.find((g) => g.slug.startsWith(j.branch));
+
+const AREA: Record<string, string> = { CL: 'Clerical', CO: 'Combat', EL: 'Electronics', FA: 'Field Artillery', GM: 'General Maintenance', GT: 'General Technical', MM: 'Mechanical Maintenance', OF: 'Operators and Food', SC: 'Surveillance and Communications', ST: 'Skilled Technical' };
+const [area, min] = facts.score?.split(' ') ?? [];
+const requirements = [
+  ...(facts.score ? [{ name: 'ASVAB line score', value: `${AREA[area] ?? area} (${area}) ${min} or higher` }] : []),
+  ...(facts.demands ? [{ name: 'Physical demands', value: facts.demands }] : []),
+  ...(facts.profile ? [{ name: 'Physical profile (PULHES)', value: facts.profile }] : []),
+  ...(facts.color ? [{ name: 'Color vision', value: facts.color }] : []),
+];
+
+const current = detail && detail.src !== 'earlier' ? JOB_SOURCES[detail.src as keyof typeof JOB_SOURCES] : null;
+const provenance: Provenance = {
+  verified: listProvenance.verified,
+  sources: [...(current ? [current] : []), ...(quote ? [{ label: `${j.title}, GoArmy.com`, url: quote.url }] : []), ...listProvenance.sources.filter((s) => s.url !== current?.url).slice(0, 3)],
+  notes: !detail
+    ? 'The code and title come from our current job list. The description is quoted from GoArmy.com.'
+    : current
+      ? 'The description is our own summary of the manual listed first. Job requirements change, so check with a recruiter or career counselor.'
+      : 'The code and title come from our current job list. The description is our own summary of earlier reference material, so some details may have changed. Check them with a recruiter or career counselor.',
+  unverified: detail && !current ? ['Compare the description with the current manual for this job.'] : [],
+};
+
+const place = `${branch.short} ${word}`;
+const titles = [`${j.code} ${j.title}: ${place}`, `${place} ${j.code}: ${j.title}`, `${j.code} ${j.title}`, sharedCode.length ? `${place} ${j.code} (${LABEL[j.category]})` : `${place} ${j.code}`];
+const fits = (list: string[], max: number) => list.find((t) => t.length <= max) ?? list[list.length - 1].slice(0, max);
+const named = `${branch.short} ${j.code} (${j.title})`;
+const wants = requirements.length ? 'duties, requirements, pay and similar jobs' : 'duties, pay and similar jobs';
+const description = fits([`${named}: what the job involves, plus ${wants}.`, `${named}: ${wants}.`, `${branch.short} ${word} ${j.code}: ${wants}.`], 155);
+const lede = detail?.summary ?? `${j.code} is the ${branch.short} code for ${j.title}, part of the ${field} field.`;
+---
+
+<ToolPage
+  metaTitle={fits(titles, 60)}
+  description={description}
+  h1={`${j.code}: ${j.title}`}
+  lede={lede}
+  eyebrow={`${branch.name} · ${word} · ${open}`}
+  crumbs={[{ name: 'Jobs', href: '/reference/jobs/' }, { name: jobWord[j.branch].plural, href: listHref }, { name: j.code, href: url }]}
+  provenance={provenance}
+  faq={[
+    { q: `What is ${place} ${j.code}?`, a: `${j.code} is the ${word} code for ${j.title}. It is in the ${field} field and is listed for ${openText} service.` },
+    ...(facts.score ? [{ q: `What ASVAB score do you need for ${j.code}?`, a: `DA Pam 611-21 lists a minimum ${AREA[area] ?? area} (${area}) line score of ${min}. Other requirements also apply, so confirm them with a recruiter.` }] : []),
+    { q: `How much does ${j.code} pay?`, a: `Basic pay depends on grade and years of service, not the job. In ${payTable.year}, ${entry} basic pay starts at ${money(start)} a month. Your starting grade may be higher, and allowances, bonuses and special pay are extra.` },
+  ]}
+  related={[
+    { name: jobWord[j.branch].plural, href: listHref },
+    { name: `${branch.short} pay by rank`, href: `/reference/military-pay-chart/${j.branch}/` },
+    { name: `${branch.short} ranks`, href: `/reference/ranks/${j.branch}/` },
+    { name: 'Jobs in every branch', href: '/reference/jobs/' },
+  ]}
+>
+  <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-14">
+    <article class="prose-g min-w-0 max-w-[72ch]">
+      {detail ? (
+        <Fragment>
+          <h2 id="duties" class="!mt-0">Main duties</h2>
+          <ul>{detail.duties.map((d) => <li>{d}</li>)}</ul>
+        </Fragment>
+      ) : quote ? (
+        <Fragment>
+          <h2 id="what" class="!mt-0">What the job does</h2>
+          <p>The Army describes it this way:</p>
+          <blockquote cite={quote.url} class="!my-6 border-l-2 border-bone/25 pl-5 text-[19px] leading-relaxed text-bone">“{quote.summary}”</blockquote>
+        </Fragment>
+      ) : null}
+
+      {requirements.length ? (
+        <Fragment>
+          <h2 id="requirements">Requirements</h2>
+          <p>These come from DA Pam 611-21. This is not the full list, and requirements can change.</p>
+          <dl class="not-prose !mt-5 divide-y divide-bone/10 rounded-2xl border border-bone/10 bg-ink-2 px-5 text-[16px]">
+            {requirements.map((r) => <div class="grid gap-1 py-3.5 sm:grid-cols-[220px_minmax(0,1fr)]"><dt class="text-bone-3">{r.name}</dt><dd class="text-bone tabular-nums">{r.value}</dd></div>)}
+          </dl>
+        </Fragment>
+      ) : null}
+
+      <h2 id="fitness">Fitness test</h2>
+      <p>
+        {tests.length ? <Fragment>Estimate your score with the {tests.map((t, i) => <Fragment>{i ? (i === tests.length - 1 ? ' or the ' : ', the ') : ''}<a href={toolPath(t)}>{t.name}</a></Fragment>)}.</Fragment> : null}
+        {guide ? <Fragment> The <a href={guidePath(guide)}>{guide.name} guide</a> covers the events and how to train for them.</Fragment> : null}
+        {' '}Some jobs have their own physical standards as well.
+      </p>
+
+      {sharedCode.length ? (
+        <Fragment>
+          <h2 id="shared">Same code, different job</h2>
+          <p>The {branch.short} also uses {j.code} for:</p>
+          <ul>{sharedCode.map((x) => <li>{jobHref(x) ? <a href={jobHref(x)}>{x.title}</a> : x.title} ({PLAIN[x.category]})</li>)}</ul>
+        </Fragment>
+      ) : null}
+    </article>
+
+    <aside class="lg:sticky lg:top-24 lg:self-start">
+      <dl class="divide-y divide-bone/10 rounded-2xl border border-bone/10 bg-ink-2 px-6 text-[15px]">
+        <div class="py-4"><dt class="text-bone-3">{word}</dt><dd class="mt-1 font-mono text-[22px]">{j.code}</dd></div>
+        <div class="py-4"><dt class="text-bone-3">Branch</dt><dd class="mt-1">{branch.name}</dd></div>
+        <div class="py-4"><dt class="text-bone-3">Field</dt><dd class="mt-1">{field}</dd></div>
+        <div class="py-4"><dt class="text-bone-3">{kinds.length > 1 ? 'Listed for' : 'Type'}</dt><dd class="mt-1">{open}</dd></div>
+        <div class="py-4"><dt class="text-bone-3">{entry} basic pay starts at</dt><dd class="mt-1 tabular-nums">{money(start)} a month</dd></div>
+        {quote ? <div class="py-4"><a class="text-accent-text underline decoration-1 underline-offset-[3px] hover:text-bone" href={quote.url} target="_blank" rel="noopener">Official page on GoArmy.com</a></div> : null}
+      </dl>
+    </aside>
+  </div>
+
+  {similar.length ? (
+    <section class="mt-16" aria-labelledby="similar">
+      <h2 id="similar" class="text-[28px] font-bold leading-tight [font-stretch:112%]">Similar jobs</h2>
+      <ul class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {similar.map((x) => (
+          <li><a href={jobHref(x)} class="flex h-full gap-4 rounded-2xl border border-bone/10 bg-ink-2 p-5 transition-colors duration-150 ease-out hover:border-bone/25 hover:bg-ink-3">
+            <span class="min-w-[52px] shrink-0 font-mono text-[15px] leading-6 text-accent-text">{x.code}</span><span class="min-w-0 text-[16px] font-semibold leading-6 [overflow-wrap:anywhere]">{x.title}</span>
+          </a></li>
+        ))}
+      </ul>
+    </section>
+  ) : null}
+</ToolPage>

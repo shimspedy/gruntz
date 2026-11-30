@@ -1,5 +1,11 @@
 import { tools, toolPath } from './registry';
 import { BRANCHES, type Branch, type BodyCompStandard, type FitnessTest } from './types';
+import { medals, MEDAL_CLASSES } from './reference/medals';
+import { devices } from './reference/devices';
+import { terms } from './reference/dictionary';
+import { jobHref, jobPages } from './job-pages';
+import { paidRanks, payHref, rankHref } from './pay-helpers';
+import { ranks as allRanks } from './reference/ranks';
 
 /**
  * Every live page under /tools/, /reference/ and /heritage/, worked out at build time
@@ -65,6 +71,11 @@ export function catalog(): CatalogItem[] {
   }
   if (has(reference, './reference/ranks.ts', 'ranks')) items.push({ group: 'Career and promotion', branch: 'all', name: 'Military ranks', href: '/reference/ranks/', blurb: 'Every rank and pay grade in all six branches, with insignia.' });
   if (has(reference, './reference/pay.ts')) items.push({ group: 'Career and promotion', branch: 'all', name: 'Military pay chart', href: '/reference/military-pay-chart/', blurb: 'Monthly basic pay by grade and years of service.' });
+  items.push({ group: 'Career and promotion', branch: 'all', name: 'Military jobs in every branch', href: '/reference/jobs/', blurb: 'MOS, AFSC, rating and designator codes, with what each job does.' });
+  items.push({ group: 'Career and promotion', branch: 'all', name: 'Military rank to GS grade', href: '/reference/military-rank-to-gs/', blurb: 'Military grades next to civilian GS grades, and what the comparison does not mean.' });
+  items.push({ group: 'Reference', branch: 'all', name: 'U.S. military medals', href: '/reference/medals/', blurb: `${medals.length} medals with what each is for and who can earn it.` });
+  items.push({ group: 'Reference', branch: 'all', name: 'Ribbon devices', href: '/reference/medals/devices/', blurb: 'Oak leaf clusters, service stars, the V and other ribbon devices.' });
+  items.push({ group: 'Reference', branch: 'all', name: 'Military dictionary', href: '/reference/military-dictionary/', blurb: `${terms.length} acronyms, terms, slang words and radio phrases in plain language.` });
   if (has(reference, './reference/phonetic.ts', 'phonetic')) items.push({ group: 'Reference', branch: 'all', name: 'Military phonetic alphabet', href: '/reference/phonetic-alphabet/', blurb: 'Alpha to Zulu, numbers and common radio prowords.' });
   if (has(reference, './reference/installations.ts', 'installations')) items.push({ group: 'Reference', branch: 'all', name: 'Military bases', href: '/reference/military-bases/', blurb: 'Major installations for every branch, by state and country.' });
   return items;
@@ -86,6 +97,17 @@ export function livePaths(): Set<string> {
     if (items.some((i) => i.branch === b.id)) paths.add(`/tools/${b.id}/`);
     if (ranks.some((r) => r.branch === b.id)) paths.add(`/reference/ranks/${b.id}/`);
     if (bases.some((r) => r.branch === b.id)) paths.add(`/reference/military-bases/${b.id}/`);
+    paths.add(`/reference/military-pay-chart/${b.id}/`);
+    paths.add(`/reference/medals/branch/${b.id}/`);
+    for (const [category, name] of [['enlisted', 'enlisted'], ['warrant', 'warrant-officer'], ['officer', 'officer']]) {
+      if (allRanks.some((r) => r.branch === b.id && r.category === category)) paths.add(`/reference/rank-lists/${b.id}-${name}-ranks/`);
+    }
   }
+  for (const r of allRanks) paths.add(rankHref(r));
+  for (const r of paidRanks) paths.add(payHref(r)!);
+  for (const m of medals) paths.add(`/reference/medals/${m.slug}/`);
+  for (const c of MEDAL_CLASSES) paths.add(`/reference/medals/class/${c.id}/`);
+  for (const d of devices) paths.add(`/reference/medals/devices/${d.slug}/`);
+  for (const p of jobPages) paths.add(jobHref(p.job)!);
   return paths;
 }

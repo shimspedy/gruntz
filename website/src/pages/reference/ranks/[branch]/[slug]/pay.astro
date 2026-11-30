@@ -1,0 +1,65 @@
+---
+import ToolPage from '../../../../../components/ToolPage.astro';
+import PayCalculator from '../../../../../components/react/PayCalculator';
+import { BRANCHES, type Rank } from '../../../../../data/tools/types';
+import { detailOf, drill, money, paidRanks, payHref, payRows, paySteps, payTable, rankHref } from '../../../../../data/tools/pay-helpers';
+import { payNotes2026 } from '../../../../../data/tools/reference/pay';
+
+export function getStaticPaths() {
+  return paidRanks.map((rank) => ({ params: { branch: rank.branch, slug: detailOf(rank)!.slug }, props: { rank } }));
+}
+interface Props { rank: Rank }
+const { rank: r } = Astro.props as Props;
+const branch = BRANCHES.find((b) => b.id === r.branch)!;
+const steps = paySteps(r.grade);
+const first = steps[0];
+const top = Math.max(...steps.map((s) => s[1]));
+const same = paidRanks.filter((x) => x.grade === r.grade && x.branch !== r.branch);
+const props = { grade: r.grade, year: payTable.year, steps: payRows(r.grade) };
+const prior = paySteps(`${r.grade}E`);
+const path = payHref(r)!;
+const title = [`${branch.short} ${r.title} Pay ${payTable.year} (${r.grade})`, `${r.title} Pay ${payTable.year} (${r.grade})`, `${branch.short} ${r.abbr} Pay ${payTable.year} (${r.grade})`].find((t) => t.length <= 60)!;
+---
+
+<ToolPage
+  metaTitle={title}
+  description={`${payTable.year} basic pay for ${r.grade} (${branch.short} ${r.title}): ${money(first[1], 0)} to ${money(top, 0)} a month by years of service, with drill pay.`.slice(0, 155)}
+  h1={`${branch.short} ${r.title} pay`}
+  lede={`In ${payTable.year}, the ${r.grade} basic pay table runs from ${money(first[1])} to ${money(top)} a month, depending on years of service.`}
+  eyebrow={`${branch.name} · ${r.grade} · ${r.abbr}`}
+  crumbs={[{ name: 'Military pay chart', href: '/reference/military-pay-chart/' }, { name: branch.short, href: `/reference/military-pay-chart/${r.branch}/` }, { name: r.title, href: rankHref(r) }, { name: 'Pay', href: path }]}
+  provenance={{ ...payTable.provenance, notes: `${payTable.provenance.notes} Drill pay here is calculated as one-thirtieth of monthly basic pay for each drill period.` }}
+  app={{ name: `${branch.short} ${r.title} pay calculator` }}
+  faq={[
+    { q: `How much does a ${branch.short} ${r.title.toLowerCase()} make a month?`, a: `The ${r.grade} basic pay table runs from ${money(first[1])} to ${money(top)} a month in ${payTable.year}, before taxes and allowances.` },
+    { q: 'Does this include housing and food allowances?', a: 'The table shows basic pay only. In the calculator, you can add your own monthly housing (BAH) and food (BAS) amounts.' },
+    { q: 'How is drill pay worked out?', a: `Each drill period pays one-thirtieth of monthly basic pay. A usual drill weekend has four, which comes to ${money(drill(first[1]) * 4)} at the first step shown.` },
+  ]}
+  related={[{ name: `${r.title}: role and promotion`, href: rankHref(r) }, { name: `All ${branch.short} pay`, href: `/reference/military-pay-chart/${r.branch}/` }, { name: 'Full military pay chart', href: '/reference/military-pay-chart/' }, { name: 'Rank to GS grade', href: '/reference/military-rank-to-gs/' }]}
+>
+  <section aria-label="Pay calculator" data-island="pay" data-props={JSON.stringify(props)}>
+    <PayCalculator {...props} />
+  </section>
+
+  <section class="mt-14" aria-labelledby="table">
+    <h2 id="table" class="text-[28px] font-bold leading-tight [font-stretch:112%]">{r.grade} pay by years of service</h2>
+    <div class="mt-5 overflow-x-auto rounded-2xl border border-bone/10 bg-ink-2">
+      <table class="chart w-full text-[15px] tabular-nums">
+        <thead><tr><th scope="col">Years of service</th><th scope="col">Monthly</th><th scope="col">12 months</th><th scope="col">One drill</th></tr></thead>
+        <tbody>{props.steps.map(({ label, monthly: n }) => <tr><th scope="row">{label}</th><td class="text-bone">{money(n)}</td><td>{money(n * 12)}</td><td>{money(drill(n))}</td></tr>)}</tbody>
+      </table>
+    </div>
+    {r.grade === 'E-1' ? <p class="mt-3 max-w-[72ch] text-[15px] text-bone-2">An E-1 with less than four months of active duty is paid {money(payNotes2026.e1Under4Months)} a month.</p> : null}
+    {prior.length ? <p class="mt-3 max-w-[72ch] text-[15px] text-bone-2">Officers with more than four years of enlisted or warrant officer service use the {r.grade}E table, which runs from {money(prior[0][1])} to {money(Math.max(...prior.map((s) => s[1])))} a month. See the <a class="text-accent-text underline underline-offset-[3px]" href="/reference/military-pay-chart/">full pay chart</a>.</p> : null}
+  </section>
+
+  {same.length ? (
+    <section class="mt-14" aria-labelledby="same">
+      <h2 id="same" class="text-[28px] font-bold leading-tight [font-stretch:112%]">Same pay in other branches</h2>
+      <p class="mt-2 max-w-[62ch] text-[16px] text-bone-2">Basic pay depends on grade and years of service, not branch. These ranks use the same table.</p>
+      <ul class="mt-5 flex flex-wrap gap-2">
+        {same.map((x) => <li><a href={payHref(x)} class="inline-block rounded-full border border-bone/15 px-4 py-2 text-[14px] text-bone-2 transition-colors duration-150 hover:border-bone/40 hover:text-bone">{BRANCHES.find((b) => b.id === x.branch)!.short} {x.title}</a></li>)}
+      </ul>
+    </section>
+  ) : null}
+</ToolPage>

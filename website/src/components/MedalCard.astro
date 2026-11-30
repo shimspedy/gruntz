@@ -1,0 +1,23 @@
+---
+/** One medal in a grid: its picture (or ribbon when there is no public-domain picture), name and class. */
+import { RibbonSvg } from './react/RibbonRack';
+import { medalImage } from '../data/tools/medal-images';
+import { medalRibbon } from '../data/tools/medal-ribbons';
+import { MEDAL_CLASSES, type Medal } from '../data/tools/reference/medals';
+
+interface Props { medal: Medal }
+const { medal } = Astro.props as Props;
+const img = medalImage(medal.slug);
+const ribbon = medalRibbon(medal);
+const kind = MEDAL_CLASSES.find((c) => c.id === medal.class)!.name;
+---
+
+<a href={`/reference/medals/${medal.slug}/`} class="flex h-full flex-col rounded-2xl border border-bone/10 bg-ink-2 p-4 transition-colors duration-150 ease-out hover:border-bone/25 hover:bg-ink-3">
+  <!-- Always white: many of the pictures have a white background, so they blend in on both themes. -->
+  <span class="grid h-48 place-items-center rounded-xl bg-white p-3">
+    {img ? <img src={img.src} alt="" width={img.width} height={img.height} loading="lazy" decoding="async" class="max-h-40 w-auto max-w-full object-contain" />
+      : ribbon ? <RibbonSvg stripes={ribbon} title="" width={112} /> : null}
+  </span>
+  <span class="mt-4 text-[16px] font-semibold leading-snug">{medal.name}</span>
+  <span class="mt-1 text-[14px] text-bone-3">{kind}{medal.year ? `, ${medal.year}` : ''}</span>
+</a>

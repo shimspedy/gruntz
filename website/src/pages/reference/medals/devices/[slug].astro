@@ -1,0 +1,35 @@
+---
+import ToolPage from '../../../../components/ToolPage.astro';
+import MedalCard from '../../../../components/MedalCard.astro';
+import { devices, devicesProvenance, type RibbonDevice } from '../../../../data/tools/reference/devices';
+import { medals } from '../../../../data/tools/reference/medals';
+
+export function getStaticPaths() {
+  return devices.map((device) => ({ params: { slug: device.slug }, props: { device } }));
+}
+interface Props { device: RibbonDevice }
+const { device: d } = Astro.props as Props;
+const worn = medals.filter((m) => d.medals.includes(m.slug));
+const provenance = { ...devicesProvenance, unverified: d.slug === 'v-device' ? devicesProvenance.unverified : [] };
+---
+
+<ToolPage
+  metaTitle={`${d.name}: Meaning and Army Wear Rules`.slice(0, 60)}
+  description={`${d.summary} See what it looks like, the Army rules and the medals it is worn on.`.slice(0, 155)}
+  h1={d.name}
+  lede={d.summary}
+  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Medals', href: '/reference/medals/' }, { name: 'Devices', href: '/reference/medals/devices/' }, { name: d.name, href: `/reference/medals/devices/${d.slug}/` }]}
+  provenance={provenance}
+  related={devices.filter((x) => x.slug !== d.slug).slice(0, 4).map((x) => ({ name: x.name, href: `/reference/medals/devices/${x.slug}/` }))}
+>
+  <article class="prose-g max-w-[72ch]">
+    <h2 class="!mt-0">What it looks like</h2><p>{d.looks}</p>
+    <h2>Army rules</h2><ul>{d.rules.map((r) => <li>{r}</li>)}</ul>
+  </article>
+  {worn.length ? (
+    <section class="mt-14" aria-labelledby="worn">
+      <h2 id="worn" class="text-[28px] font-bold leading-tight [font-stretch:112%]">Medals it is worn on</h2>
+      <ul class="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">{worn.map((m) => <li><MedalCard medal={m} /></li>)}</ul>
+    </section>
+  ) : null}
+</ToolPage>

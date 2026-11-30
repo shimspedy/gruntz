@@ -1,0 +1,23 @@
+---
+import ToolPage from '../../../../components/ToolPage.astro';
+import { devices, devicesProvenance } from '../../../../data/tools/reference/devices';
+---
+
+<ToolPage
+  metaTitle="Military Ribbon Devices: Clusters, Stars and the V"
+  description="What the small devices on military ribbons mean: oak leaf clusters, service stars, the V and M devices, arrowheads, numerals, hourglasses and clasps."
+  h1="Military ribbon devices"
+  lede="Devices are the small metal pieces worn on a ribbon. They show repeat awards, valor, combat landings and other details."
+  crumbs={[{ name: 'Reference', href: '/tools/' }, { name: 'Medals', href: '/reference/medals/' }, { name: 'Devices', href: '/reference/medals/devices/' }]}
+  provenance={devicesProvenance}
+  faq={[{ q: 'Do all branches use the same devices?', a: 'No. This page covers the Army rules. The Navy and Marine Corps, for example, use gold and silver 5/16-inch stars for repeat personal decorations, not oak leaf clusters.' }]}
+  related={[{ name: 'All medals', href: '/reference/medals/' }, { name: 'Army ribbons in order', href: '/reference/awards/army/' }]}
+>
+  <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    {devices.map((d) => (
+      <li><a href={`/reference/medals/devices/${d.slug}/`} class="flex h-full flex-col gap-2 rounded-2xl border border-bone/10 bg-ink-2 p-5 transition-colors duration-150 ease-out hover:border-bone/25 hover:bg-ink-3">
+        <span class="text-[18px] font-semibold">{d.name}</span><span class="text-[15px] leading-relaxed text-bone-2">{d.summary}</span>
+      </a></li>
+    ))}
+  </ul>
+</ToolPage>

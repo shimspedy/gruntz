@@ -1,10 +1,10 @@
 ---
 import ToolPage from '../../components/ToolPage.astro';
-import type { PayTable } from '../../data/tools/types';
+import { BRANCHES, type PayTable } from '../../data/tools/types';
 import * as data from '../../data/tools/reference/pay';
 
 const table = Object.values(data).find((v): v is PayTable => !!v && typeof v === 'object' && 'rows' in v && 'year' in v)!;
-const cols = Object.keys(table.rows[0].pay);
+const cols = Object.keys(table.rows[0].pay).sort((a, b) => data.stepYears(a) - data.stepYears(b));
 const colLabel = (k: string) => (k === 'under2' ? '<2' : k === 'over40' ? '>40' : k);
 const money = (n: number | null) => (n == null ? '–' : n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }));
 const sections = [
@@ -14,7 +14,7 @@ const sections = [
   { id: 'enlisted', title: 'Enlisted', rows: table.rows.filter((r) => r.grade.startsWith('E-')) },
 ].filter((s) => s.rows.length);
 const e1 = table.rows.find((r) => r.grade === 'E-1');
-const firstPay = e1 ? Object.values(e1.pay).find((v) => v != null) : null;
+const firstPay = e1 ? data.paySteps('E-1')[0]?.[1] : null;
 ---
 
 <ToolPage
@@ -29,8 +29,11 @@ const firstPay = e1 ? Object.values(e1.pay).find((v) => v != null) : null;
     ...(firstPay ? [{ q: `How much does an E-1 make in ${table.year}?`, a: `The ${table.year} chart lists ${money(firstPay as number)} a month in basic pay for an E-1. Allowances such as housing (BAH) and food (BAS) are paid on top and are not shown here.` }] : []),
     { q: 'Does this include housing and food allowances?', a: 'No. This is basic pay only. BAH depends on location, rank and dependents, and BAS is a flat monthly amount.' },
   ]}
-  related={[{ name: 'Military ranks', href: '/reference/ranks/' }]}
+  related={[{ name: 'Military ranks', href: '/reference/ranks/' }, { name: 'Rank to GS grade', href: '/reference/military-rank-to-gs/' }]}
 >
+  <nav aria-label="Pay by branch" class="mb-10 flex flex-wrap gap-2">
+    {BRANCHES.map((b) => <a href={`/reference/military-pay-chart/${b.id}/`} class="rounded-full border border-bone/15 px-4 py-2 text-[14px] text-bone-2 transition-colors duration-150 hover:border-bone/40 hover:text-bone">{b.short} pay</a>)}
+  </nav>
   {sections.map((s) => (
     <section class="mb-12" aria-labelledby={s.id}>
       <h2 id={s.id} class="text-[24px] font-bold leading-tight [font-stretch:112%]">{s.title}</h2>

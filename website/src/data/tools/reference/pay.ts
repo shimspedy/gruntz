@@ -72,3 +72,13 @@ export const pay2026: PayTable = {
     unverified: [],
   },
 };
+
+/**
+ * One grade's pay steps, lowest years of service first. Always use this instead of reading
+ * the object's own order: JavaScript lists number-like keys ('2', '3') before text keys, so
+ * 'under2' would come last and starting pay would be wrong.
+ */
+export const paySteps = (grade: string): [string, number][] => Object.entries(pay2026.rows.find((r) => r.grade === grade)?.pay ?? {})
+  .filter((e): e is [string, number] => typeof e[1] === 'number')
+  .sort((a, b) => stepYears(a[0]) - stepYears(b[0]));
+export const stepYears = (key: string) => (key === 'under2' ? 0 : Number(key));
