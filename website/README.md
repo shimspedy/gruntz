@@ -48,6 +48,14 @@ Use these settings in Netlify if you connect the whole repo:
 The project also includes `website/netlify.toml`, path aliases in `public/_redirects`, and basic
 security headers in `public/_headers`.
 
+## Analytics (Asuito)
+
+- The dashboard is https://asuito.com/dashboard/gruntzfit.com.
+- `public/analytics.js` starts `public/px.js` on gruntzfit.com's public pages only. It never runs on `/admin` or `/join`. **Add every new top-level public section to its `PAGES` list**; `tests/website-analytics.test.cjs` fails if one is missing.
+- Don't paste Asuito's own snippet. It reports full addresses, and the Content-Security-Policy blocks it. `connect-src` in `public/_headers` allows only `https://asuito.com/api/px`.
+- `px.js` is a copy, so a change on Asuito can't run where the admin sign-in is stored. To update it, read what changed in https://asuito.com/px.js, check that `data-before-send` still works, minify it with esbuild (`--minify --target=es2015`), keep the top comment, and run `npm test` from the repo root.
+- If what it collects changes, update the privacy policy too.
+
 ## Content Updates
 
 Most site constants live in `src/data/site.ts`.

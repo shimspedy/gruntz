@@ -1,7 +1,7 @@
 ---
 import LegalLayout from '../layouts/LegalLayout.astro';
 import { site } from '../data/site';
-const updated = 'November 26, 2026';
+const updated = 'December 1, 2026';
 ---
 
 <LegalLayout
@@ -321,6 +321,18 @@ const updated = 'November 26, 2026';
     <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.
   </p>
 
+  <h3>Analytics on this website</h3>
+  <p>
+    We use Asuito to see how people use gruntzfit.com. When you visit a public page, your browser
+    sends Asuito the page address (which can include campaign or ad-click tags), the page or site
+    that sent you, your browser language and screen size, how long the page was on screen, how far
+    you scrolled, page speed, and the address of any link you follow to another site. As with any
+    web request, Asuito also receives your IP address and browser details. We do not use an
+    analytics cookie to recognize you, and we do not send Asuito anything you type on this website.
+    Team invite pages are not included. This covers the website only: the Gruntz app does not use
+    Asuito.
+  </p>
+
   <h2>2. How We Use Information</h2>
   <ul>
     <li>Deliver the core mission flow, progress system, and training reference content.</li>
@@ -331,6 +343,7 @@ const updated = 'November 26, 2026';
     <li>Send a one-time sign-in code to your email address, if you enable progress backup.</li>
     <li>Store and restore your backed-up training history, if you enable progress backup.</li>
     <li>Show your name, session count, streak and readiness status to your team, if you join one.</li>
+    <li>Understand which website pages are useful and how visitors find them.</li>
     <li>Respond to support requests you send to us.</li>
     <li>Measure our app-install ads through Meta, only if you allow optional ad measurement.</li>
   </ul>
@@ -344,6 +357,7 @@ const updated = 'November 26, 2026';
   <ul>
     <li>RevenueCat for subscription and entitlement management.</li>
     <li>Netlify, which hosts this website, for storing Android waitlist sign-ups.</li>
+    <li>Asuito for analytics on this website.</li>
     <li>Meta for optional app-install and app-open advertising measurement, after your permission.</li>
     <li>
       Supabase for optional account sign-in, progress backup storage, team rosters, athlete
