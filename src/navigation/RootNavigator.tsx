@@ -53,6 +53,7 @@ import StatsScreen from '../screens/StatsScreen';
 import WeeklyDebriefScreen from '../screens/WeeklyDebriefScreen';
 import RetentionDiagnosticsScreen from '../screens/RetentionDiagnosticsScreen';
 import StreakScreen from '../screens/StreakScreen';
+import MockTestScreen from '../screens/MockTestScreen';
 import TestScreen from '../screens/TestScreen';
 import TrainingPreferencesScreen from '../screens/TrainingPreferencesScreen';
 import TrainScreen from '../screens/TrainScreen';
@@ -263,6 +264,7 @@ function AppStack() {
       <Stack.Screen name="RoutineEditor" component={RoutineEditorScreen} layout={modalLayout} options={{ presentation: 'modal', contentStyle: { backgroundColor: color.bgRaised } }} />
       <Stack.Screen name="Achievements" component={AchievementsScreen} />
       <Stack.Screen name="Streak" component={StreakScreen} />
+      <Stack.Screen name="MockTest" component={MockTestScreen} />
       <Stack.Screen name="Stats" component={StatsScreen} />
       <Stack.Screen name="WeeklyDebrief" component={WeeklyDebriefScreen} />
       {__DEV__ ? <Stack.Screen name="RetentionDiagnostics" component={RetentionDiagnosticsScreen} /> : null}

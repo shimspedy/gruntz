@@ -16,7 +16,7 @@ const NAV_SAVE_DEBOUNCE_MS = 600;
 const NAV_KEY = '@gruntz_nav_state';
 const NAV_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** Screens that only make sense in the moment they were opened; never restored after a relaunch. */
-const TRANSIENT = new Set(['Celebration', 'Paywall', 'RunTracker', 'RoutineEditor']);
+const TRANSIENT = new Set(['Celebration', 'Paywall', 'RunTracker', 'RoutineEditor', 'MockTest']);
 const isTransient = (r: { name: string; params?: object }) => {
   if (TRANSIENT.has(r.name)) return true;
   // A sheet's content lives in memory with whoever opened it; there is nothing to restore.

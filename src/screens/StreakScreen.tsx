@@ -4,7 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { trainedDates } from '../features/plan';
-import { trainingDateKeys } from '../features/retention';
+import { trainingDateKeys, weeksOnTarget } from '../features/retention';
+import { currentSchedule } from '../features/trainingSchedule';
+import { trainingWeekdays } from '../utils/trainingDays';
 import { useExerciseLogStore } from '../store/useExerciseLogStore';
 import { useUserStore } from '../store/useUserStore';
 import { streakGraceDays } from '../utils/xp';
@@ -41,6 +43,9 @@ export default function StreakScreen() {
   const profile = useUserStore((s) => s.profile);
   const logs = useExerciseLogStore((s) => s.logs);
   const dates = useMemo(() => trainedDates(progress.claimed_missions, trainingDateKeys(logs), getLocalDateKey()), [progress.claimed_missions, logs]);
+  const weeklyGoal = trainingWeekdays(currentSchedule(profile)).length;
+  // The same days the calendar below ticks, so the two can never disagree.
+  const weeks = useMemo(() => weeksOnTarget(dates, weeklyGoal), [dates, weeklyGoal]);
   const best = Math.max(longestStreak(dates, streakGraceDays(profile?.workout_days_per_week)), progress.streak_days);
   const today = getLocalDateKey();
   const [month, setMonth] = useState(() => {
@@ -128,6 +133,20 @@ export default function StreakScreen() {
             </Text>
           </View>
         </View>
+
+        {weeklyGoal > 0 ? (
+          <View style={[styles.card, styles.weeks]} accessible accessibilityLabel={`${weeks} ${weeks === 1 ? 'week' : 'weeks'} on target in a row. Your goal is ${weeklyGoal} training ${weeklyGoal === 1 ? 'day' : 'days'} a week.`}>
+            <Icon name="calendar" size={22} color={color.accent} />
+            <View style={{ flex: 1 }}>
+              <Text variant="headline" style={styles.cardText} tabular>
+                {weeks} <Text variant="body" style={{ fontSize: 19 }}>{weeks === 1 ? 'Week on target' : 'Weeks on target'}</Text>
+              </Text>
+              <Text variant="footnote" tone="secondary" style={{ marginTop: 2 }}>
+                {weeklyGoal} training {weeklyGoal === 1 ? 'day' : 'days'} a week. Rest days never break it.
+              </Text>
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.calendar}>
           <View style={styles.calHead}>
@@ -256,6 +275,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   cardText: { fontSize: 20 },
+  // The full-width card under the pair: same surface, laid out as a row.
+  weeks: { flex: 0, flexDirection: 'row', alignItems: 'center', gap: space.sm, marginHorizontal: space.md, marginTop: 12 },
   calendar: {
     marginHorizontal: space.md,
     marginTop: space.lg,

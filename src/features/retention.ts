@@ -47,6 +47,35 @@ export function mondayOfWeek(anchor = new Date()): Date {
   return monday;
 }
 
+/**
+ * Weeks in a row that met the weekly goal, counted in whole weeks so a rest day never
+ * breaks it. The week in progress counts once its goal is met and is otherwise left out:
+ * a week that is not over has not been missed.
+ */
+export function weeksOnTarget(dates: Iterable<string>, daysPerWeek: number, now = new Date()): number {
+  const goal = Math.floor(daysPerWeek);
+  if (!(goal >= 1)) return 0;
+  const trained = new Set(dates);
+  const countIn = (monday: Date) => {
+    let count = 0;
+    for (let offset = 0; offset < 7; offset += 1) {
+      const day = new Date(monday);
+      day.setDate(day.getDate() + offset);
+      if (trained.has(getLocalDateKey(day))) count += 1;
+    }
+    return count;
+  };
+  const week = mondayOfWeek(now);
+  let run = countIn(week) >= goal ? 1 : 0;
+  for (let back = 1; back <= 520; back += 1) {
+    const monday = new Date(week);
+    monday.setDate(monday.getDate() - back * 7);
+    if (countIn(monday) < goal) break;
+    run += 1;
+  }
+  return run;
+}
+
 export function previousWeekStart(now = new Date()): Date {
   const monday = mondayOfWeek(now);
   monday.setDate(monday.getDate() - 7);

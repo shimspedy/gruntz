@@ -1,5 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
-import type { Rank } from './index';
+import type { FitnessTestType, Rank } from './index';
 import type { ActivityType } from './activity';
 
 export type TabParamList = {
@@ -49,6 +49,8 @@ export type RootStackParamList = {
   RoutineDetail: { routineId: string };
   Achievements: undefined;
   Streak: undefined;
+  /** A guided run through one fitness test, event by event. */
+  MockTest: { testId: FitnessTestType };
   Stats: undefined;
   WeeklyDebrief: { weekStart?: string } | undefined;
   RetentionDiagnostics: undefined;

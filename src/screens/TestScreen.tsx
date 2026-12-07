@@ -36,6 +36,8 @@ import { KG_PER_LB } from '../utils/units';
 import { canScore, estimateOfficialScore, scoringAge } from '../features/officialScoring';
 import { screenBodyComposition, validMeasurement } from '../features/bodyComposition';
 import { syncTeamTest } from '../services/teams';
+import { eventPace } from '../features/testPace';
+import { PaceChart } from '../components/PaceChart';
 
 /** Opening a URL can fail (no browser, malformed link); say so instead of doing nothing. */
 async function openSource(url: string) {
@@ -258,6 +260,8 @@ export default function TestScreen() {
             {retest ? 'A progress check about every two weeks helps you see what is changing. Log the same events under comparable conditions when you are ready.' : 'Your earlier scores are kept. Save your next attempt to start a dated progress record.'}
           </Text>
           <Button title="Log a progress check" size="md" variant="secondary" onPress={() => setLogging(true)} style={{ marginTop: space.md }} />
+          {/* The same check, run as the test itself: every event in order against one clock. */}
+          <Button title="Run a mock test" size="md" variant="outline" icon="play" onPress={() => navigation.navigate('MockTest', { testId: test.id })} style={{ marginTop: space.sm }} />
         </View>
       ) : null}
 
@@ -282,6 +286,8 @@ export default function TestScreen() {
           const pct = current > 0 ? Math.round(Math.min(100, (e.direction === 'higher' ? current / target : target / current) * 100)) : 0;
           const trend = getTestTrend(test.id, e, attempts);
           const chart = estimate?.events[e.id];
+          // Two dated checks and a test date ahead, or nothing: one result is not a pace.
+          const pace = eventPace(e, attempts, target, profile?.fitness_test_date);
           return (
             <Animated.View key={e.id} entering={FadeInDown.delay(i * motion.stagger).duration(320)} style={styles.event}>
               <View style={styles.eventHead}>
@@ -343,6 +349,7 @@ export default function TestScreen() {
                   </Text>
                 </View>
               ) : null}
+              {pace ? <PaceChart pace={pace} event={e} /> : null}
               {e.alternatives ? (
                 <Text variant="footnote" tone="tertiary" style={{ marginTop: 10 }}>
                   Alternatives: {e.alternatives.join(' · ')}

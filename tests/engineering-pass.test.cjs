@@ -434,3 +434,19 @@ test('feed: a post fetched for an account that leaves mid-request is not cached 
   assert.equal(ok.ok, true);
   assert.equal(feed.cachedPost('p9').body, 'followers only');
 });
+
+test('weeks on target count whole weeks, so rest days never break the run', () => {
+  const { createLoader } = require('./workout-test-utils.cjs');
+  const { weeksOnTarget } = createLoader()('src/features/retention.ts');
+  const wednesday = new Date(2026, 11, 9, 10); // week of Mon 7 Dec 2026
+  const key = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  // Three days in each of the last two weeks, on scattered days, nothing yet this week.
+  const twoWeeks = [key(2026, 11, 23), key(2026, 11, 25), key(2026, 11, 29), key(2026, 11, 30), key(2026, 12, 3), key(2026, 12, 6)];
+  assert.equal(weeksOnTarget(twoWeeks, 3, wednesday), 2, 'the week in progress is not a miss');
+  assert.equal(weeksOnTarget([...twoWeeks, key(2026, 12, 7), key(2026, 12, 8), key(2026, 12, 9)], 3, wednesday), 3, 'and counts once its goal is met');
+  assert.equal(weeksOnTarget(twoWeeks, 4, wednesday), 0);
+  // A missed week ends the run, however good the weeks before it were.
+  assert.equal(weeksOnTarget([key(2026, 11, 16), key(2026, 11, 17), key(2026, 11, 18), key(2026, 11, 30), key(2026, 12, 1), key(2026, 12, 2)], 3, wednesday), 1);
+  for (const goal of [0, -1, NaN]) assert.equal(weeksOnTarget(twoWeeks, goal, wednesday), 0);
+  assert.equal(weeksOnTarget([], 3, wednesday), 0);
+});
