@@ -99,6 +99,13 @@ export default function App() {
         const profile = useUserStore.getState().profile;
         if (profile) useUserStore.getState().setProfile({ ...profile, scoring_sex: 'male', scoring_age: 24, scoring_age_on: new Date().toISOString().slice(0, 10) });
       }
+      // `seed-demo?pace=1` adds two dated progress checks three weeks apart, which the on-pace chart needs.
+      if (url.includes('seed-demo') && /[?&]pace=1/.test(url)) {
+        const { useReadinessStore } = require('./src/store/useReadinessStore');
+        const save = useReadinessStore.getState().saveTestAttempt;
+        save('army_aft', { deadlift: 190, pushups: 26, sdc: 150, plank: 130, two_mile: 1020 }, new Date(Date.now() - 21 * 86400000).toISOString());
+        save('army_aft', { deadlift: 210, pushups: 33, sdc: 134, plank: 158, two_mile: 960 }, new Date().toISOString());
+      }
       const trial = url.includes('seed-demo') ? /[?&]trial=(\d{1,2})/.exec(url) : null;
       if (trial) {
         const { useSubscriptionStore } = require('./src/store/useSubscriptionStore');

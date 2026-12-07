@@ -80,12 +80,20 @@ play-service-account.json
 /docs/
 # The app imports the transcribed score tables from website/src/data/tools
 # (src/features/officialScoring.ts, bodyComposition.ts), so only those stay.
+# Each kept folder is named with and without a trailing slash: EAS tests a folder's
+# path without the slash, so the slash-only form never re-included it and the whole
+# website folder was dropped (the 1.24.0 Android build failed to bundle for that reason).
 /website/*
+!/website/src
 !/website/src/
 /website/src/*
+!/website/src/data
 !/website/src/data/
 /website/src/data/*
+!/website/src/data/tools
 !/website/src/data/tools/
+# Local Xcode archives: over a gigabyte, and not part of the project
+/build/
 /app-store-assets/
 /.claude/
 /.venv*/
