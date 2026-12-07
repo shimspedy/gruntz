@@ -14,7 +14,7 @@ function load(file) {
   vm.runInNewContext(compiled, { module, exports: module.exports }, { filename });
   return module.exports;
 }
-const { paywallRecord, paywallReason, defaultPlan, trialNotice, daysLeftLabel } = load('src/features/paywall.ts');
+const { paywallRecord, paywallReason, defaultPlan, trialNotice, daysLeftLabel, trialTimeline, planCta } = load('src/features/paywall.ts');
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test('the record is empty until a session is logged, and never shows a figure that is not earned', () => {
@@ -61,4 +61,21 @@ test('the trial notice appears in the last three days and once after, never for 
   assert.equal(trialNotice('locked', 0, true), null);
   assert.equal(daysLeftLabel(1), '1 day left');
   assert.equal(daysLeftLabel(2), '2 days left');
+});
+
+test('the trial timeline says where the athlete is, when the reminder comes and that nothing is charged', () => {
+  assert.deepEqual(plain(trialTimeline(15, 15, true)), [
+    { when: 'Day 1 of 15', what: 'Full access, no card on file', now: true },
+    { when: 'Day 14', what: 'We remind you before it ends' },
+    { when: 'After day 15', what: 'Pro features pause. Nothing is charged' },
+  ]);
+  // The reminder is only promised when it will be sent.
+  assert.equal(trialTimeline(10, 15, false)[1].what, 'Turn on reminders in Settings for a heads-up');
+  assert.equal(trialTimeline(10, 15, true)[0].when, 'Day 6 of 15');
+  // Past the reminder day there is no reminder step left to promise.
+  assert.deepEqual(plain(trialTimeline(2, 15, true)).map((step) => step.when), ['Day 14 of 15', 'After day 15']);
+  assert.deepEqual(plain(trialTimeline(1, 15, true)).map((step) => step.when), ['Day 15 of 15', 'After day 15']);
+  for (const none of [0, -1, NaN]) assert.deepEqual(plain(trialTimeline(none, 15, true)), []);
+  assert.equal(planCta('annual'), 'Continue with Yearly');
+  assert.equal(planCta('monthly'), 'Continue with Monthly');
 });

@@ -96,3 +96,36 @@ export function trialNotice(access: 'subscriber' | 'trial' | 'locked', daysLeft:
 }
 
 export const daysLeftLabel = (days: number) => `${days} ${days === 1 ? 'day' : 'days'} left`;
+
+export interface TimelineStep {
+  when: string;
+  what: string;
+  /** The step the athlete is at now. */
+  now?: boolean;
+}
+
+/** How long before the end the reminder is sent (see `scheduleTrialEndingReminder`). */
+export const TRIAL_REMINDER_HOURS = 36;
+
+/**
+ * What happens during the included days, in three plain steps. There is no card on file,
+ * so the last step is the whole truth: access to Pro features ends and nothing is charged.
+ * The reminder step is only promised when reminders are on, because only then is it sent.
+ */
+export function trialTimeline(daysLeft: number, totalDays: number, remindersOn: boolean): TimelineStep[] {
+  if (!(daysLeft >= 1) || !(totalDays >= 1)) return [];
+  const day = Math.min(totalDays, Math.max(1, totalDays - Math.floor(daysLeft) + 1));
+  const reminderDay = Math.max(1, totalDays - Math.ceil(TRIAL_REMINDER_HOURS / 24) + 1);
+  const steps: TimelineStep[] = [{ when: `Day ${day} of ${totalDays}`, what: 'Full access, no card on file', now: true }];
+  if (day < reminderDay) {
+    steps.push({ when: `Day ${reminderDay}`, what: remindersOn ? 'We remind you before it ends' : 'Turn on reminders in Settings for a heads-up' });
+  }
+  steps.push({ when: `After day ${totalDays}`, what: 'Pro features pause. Nothing is charged' });
+  return steps;
+}
+
+/** The button says which plan the tap continues with. */
+export const planCta = (plan: 'annual' | 'monthly') => (plan === 'annual' ? 'Continue with Yearly' : 'Continue with Monthly');
+
+/** What every athlete keeps without paying; the app's own promise, in one place. */
+export const ALWAYS_FREE = 'Always free: your workout history, your own routines and data export';

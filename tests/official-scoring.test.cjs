@@ -98,3 +98,25 @@ test('implausible tape numbers are refused', () => {
   assert.equal(body.validMeasurement(340, 70), false);
   assert.equal(body.validMeasurement(34, 7), false);
 });
+
+test('the next step is the easiest chart row worth more than the athlete has now', () => {
+  const reps = { id: 'r', name: 'R', unit: 'reps', better: 'higher', brackets: [{ sex: 'any', ageMin: 17, ageMax: 99, points: [[10, 60], [12, 63], [20, 100]] }] };
+  const run = { id: 't', name: 'T', unit: 'seconds', better: 'lower', brackets: [{ sex: 'any', ageMin: 17, ageMax: 99, points: [[1080, 100], [1200, 80], [1500, 60]] }] };
+  // Nothing logged: the first result that scores at all.
+  assert.deepEqual({ ...scoring.nextStepFor(reps, 'male', 25, 0) }, { performance: 10, points: 60, gain: 60 });
+  assert.deepEqual({ ...scoring.nextStepFor(reps, 'male', 25, 60) }, { performance: 12, points: 63, gain: 3 });
+  // For a time, the easiest better row is the slowest one that still scores more.
+  assert.deepEqual({ ...scoring.nextStepFor(run, 'male', 25, 60) }, { performance: 1200, points: 80, gain: 20 });
+  assert.equal(scoring.nextStepFor(reps, 'male', 25, 100), null, 'nothing above the top of the chart');
+  assert.equal(scoring.nextStepFor(reps, 'male', 12, 0), null, 'no bracket, no step');
+
+  // On a real chart the step agrees with the chart's own scoring.
+  const scores = { deadlift: 340, pushups: 40, sdc: 100, plank: 220, two_mile: 840 };
+  const estimate = scoring.estimateOfficialScore('army_aft', scores, { sex: 'male', age: 24 });
+  const step = estimate.events.pushups.next;
+  assert.ok(step && step.performance > 40 && step.gain > 0);
+  const after = scoring.estimateOfficialScore('army_aft', { ...scores, pushups: step.performance }, { sex: 'male', age: 24 });
+  assert.equal(after.events.pushups.points, step.points);
+  const before = scoring.estimateOfficialScore('army_aft', { ...scores, pushups: step.performance - 1 }, { sex: 'male', age: 24 });
+  assert.equal(before.events.pushups.points, estimate.events.pushups.points, 'one rep short of the step earns nothing more');
+});

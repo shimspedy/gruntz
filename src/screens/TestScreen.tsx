@@ -325,6 +325,14 @@ export default function TestScreen() {
                   ? `${current ? `${chart.points} pts` : 'Of your target'}${chart.minimumPerformance != null ? ` · minimum ${formatEventValue(chart.minimumPerformance, e.unit)}` : ''}${chart.scoredAs ? ` · scored as ${chart.scoredAs.toLowerCase()}` : ''}`
                   : 'Of your target · preparation estimate'}
               </Text>
+              {chart?.next ? (
+                // The chart's own next row: the exact result that moves this event's score.
+                <Text variant="subhead" tone="accent" tabular style={{ marginTop: 8 }}>
+                  {current ? `Next: ${formatEventValue(chart.next.performance, e.unit)} for ${chart.next.points} pts (+${chart.next.gain})` : `Scores from ${formatEventValue(chart.next.performance, e.unit)}`}
+                </Text>
+              ) : chart && current ? (
+                <Text variant="subhead" tone="accent" style={{ marginTop: 8 }}>Top of the chart for this event</Text>
+              ) : null}
               {trend ? (
                 <View style={{ marginTop: 10 }}>
                   <Text variant="subhead" tone={trend.improved ? 'accent' : 'secondary'}>

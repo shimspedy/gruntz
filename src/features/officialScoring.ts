@@ -12,8 +12,8 @@ import { cft, pft, COMBAT_ARMS_PFT_MINIMUM } from '../../website/src/data/tools/
 import { prt } from '../../website/src/data/tools/fitness/navy';
 import { pfa } from '../../website/src/data/tools/fitness/air-force';
 import { pft as coastGuardPft } from '../../website/src/data/tools/fitness/coast-guard';
-import { minimumPerformance, pointsFor, scoreTest } from '../../website/src/data/tools/score';
-import type { FitnessTest, Sex } from '../../website/src/data/tools/types';
+import { bracketFor, minimumPerformance, pointsFor, scoreTest } from '../../website/src/data/tools/score';
+import type { FitnessEvent, FitnessTest, Sex } from '../../website/src/data/tools/types';
 import type { FitnessTestType, UserProfile } from '../types';
 
 export type { Sex };
@@ -120,6 +120,34 @@ export interface EventPoints {
   minimumPerformance: number | null;
   /** When the chart slot offers alternatives, the one these points assume, e.g. "Sit-ups". */
   scoredAs: string | null;
+  /** The nearest result on the chart that scores more than now, or null at the top of it. */
+  next: NextStep | null;
+}
+
+export interface NextStep {
+  /** The result to reach, in the event's own unit. */
+  performance: number;
+  points: number;
+  /** Points it adds to what the event scores now. */
+  gain: number;
+}
+
+/**
+ * The smallest improvement that moves the score: the easiest chart row worth more points
+ * than the athlete has now. Read straight from the official table for their age and sex,
+ * so "two more reps for three points" is the chart's arithmetic, not an estimate of ours.
+ */
+export function nextStepFor(event: FitnessEvent, sex: Sex, age: number, points: number): NextStep | null {
+  const bracket = bracketFor(event, sex, age);
+  if (!bracket) return null;
+  let best: [number, number] | null = null;
+  for (const [performance, rowPoints] of bracket.points) {
+    if (!(rowPoints > points)) continue;
+    const easier = !best || (event.better === 'higher' ? performance < best[0] : performance > best[0]);
+    // Rows can share a performance; the one worth more is what that result earns.
+    if (easier || (performance === best![0] && rowPoints > best![1])) best = [performance, rowPoints];
+  }
+  return best ? { performance: best[0], points: best[1], gain: Math.round((best[1] - points) * 10) / 10 } : null;
 }
 
 export interface OfficialEstimate {
@@ -182,6 +210,7 @@ export function estimateOfficialScore(
       meetsMinimum: !(value > 0) || min == null ? null : points >= min,
       minimumPerformance: min == null ? null : minimumPerformance(event, sex, who.age, min),
       scoredAs: def.options.length > 1 ? event.name : null,
+      next: nextStepFor(event, sex, who.age, points),
     };
   }
 

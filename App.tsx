@@ -93,6 +93,12 @@ export default function App() {
     const sub = Linking.addEventListener('url', ({ url }) => {
       if (url.includes('seed-demo')) require('./src/dev/seedDemo').seedDemo();
       // `seed-demo?trial=2` also leaves that many included days (0 = ended), to look at the trial notice and paywall.
+      // `seed-demo?score=1` gives the demo athlete a sex and age, which chart points need.
+      if (url.includes('seed-demo') && /[?&]score=1/.test(url)) {
+        const { useUserStore } = require('./src/store/useUserStore');
+        const profile = useUserStore.getState().profile;
+        if (profile) useUserStore.getState().setProfile({ ...profile, scoring_sex: 'male', scoring_age: 24, scoring_age_on: new Date().toISOString().slice(0, 10) });
+      }
       const trial = url.includes('seed-demo') ? /[?&]trial=(\d{1,2})/.exec(url) : null;
       if (trial) {
         const { useSubscriptionStore } = require('./src/store/useSubscriptionStore');

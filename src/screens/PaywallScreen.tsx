@@ -20,7 +20,7 @@ import { color, font, motion, radius, space } from '../ui/tokens';
 import { openExternalUrl } from '../utils/externalLinks';
 import { useContentSize } from '../ui/useContentSize';
 import { trackRetentionEvent } from '../services/retentionAnalytics';
-import { defaultPlan, paywallReason, paywallRecord } from '../features/paywall';
+import { ALWAYS_FREE, defaultPlan, paywallReason, paywallRecord, planCta, trialTimeline } from '../features/paywall';
 import { testDaysUntil } from '../features/trainingFocus';
 
 /** "$3.74/month" or "$3.74" → "$3.74 / month" */
@@ -68,6 +68,8 @@ export default function PaywallScreen() {
   // The athlete's own numbers, shown once there is something to show.
   const record = access === 'subscriber' || inOnboarding ? [] : paywallRecord(progress, testDaysUntil(testDate));
   const reason = access === 'locked' ? paywallReason(source) : null;
+  const remindersOn = useUserStore((s) => s.profile?.settings.notifications_enabled ?? true);
+  const timeline = access === 'trial' && !inOnboarding ? trialTimeline(trialLeft, GRUNTZ_TRIAL_DAYS, remindersOn) : [];
   const store = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
 
   useEffect(() => {
@@ -175,7 +177,7 @@ export default function PaywallScreen() {
     : isLoading ? 'Loading pricing…'
     : !isConfigured ? 'Purchases unavailable'
     : !offering ? 'Pricing unavailable'
-    : 'Continue';
+    : planCta(selectedPlan);
 
   return (
     <View style={styles.screen}>
@@ -205,7 +207,7 @@ export default function PaywallScreen() {
             {access === 'trial'
               ? `${trialLeft} of ${GRUNTZ_TRIAL_DAYS} included free days left`
               : access === 'locked'
-                ? `${reason ?? 'Your included access has ended'}. Your history, own routines, and data export stay free.`
+                ? `${reason ?? `Your ${GRUNTZ_TRIAL_DAYS} included days are up`}. Nothing was charged.`
                 : access === 'subscriber'
                   ? 'Every program and workout is unlocked'
                   : `${GRUNTZ_TRIAL_DAYS} days of full access included`}
@@ -242,7 +244,29 @@ export default function PaywallScreen() {
               </Text>
             </View>
           ))}
+          {access !== 'subscriber' ? (
+            <View style={styles.free}>
+              <Text variant="footnote" tone="secondary">{ALWAYS_FREE}</Text>
+            </View>
+          ) : null}
         </Animated.View>
+
+        {timeline.length ? (
+          <Animated.View entering={FadeIn.delay(120).duration(360)} style={styles.timeline} accessible accessibilityLabel={`Your included days: ${timeline.map((step) => `${step.when}, ${step.what}`).join('. ')}`}>
+            {timeline.map((step, i) => (
+              <View key={step.when} style={styles.step}>
+                <View style={styles.rail}>
+                  <View style={[styles.dot, step.now && styles.dotNow]} />
+                  {i < timeline.length - 1 ? <View style={styles.line} /> : null}
+                </View>
+                <View style={styles.stepBody}>
+                  <Text variant="subhead" tabular style={{ color: step.now ? color.text : color.textSecondary }}>{step.when}</Text>
+                  <Text variant="footnote" tone="secondary" style={{ marginTop: 2 }}>{step.what}</Text>
+                </View>
+              </View>
+            ))}
+          </Animated.View>
+        ) : null}
 
         {access !== 'subscriber' ? (
           <Animated.View entering={FadeIn.delay(160).duration(360)} style={{ marginTop: space.xl, gap: space.md }}>
@@ -422,6 +446,14 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.08)',
   },
   benefit: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  free: { marginTop: 2, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.08)' },
+  timeline: { marginTop: space.xl, paddingHorizontal: space.xxs },
+  step: { flexDirection: 'row', gap: space.sm },
+  rail: { width: 12, alignItems: 'center' },
+  dot: { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: color.lineStrong },
+  dotNow: { backgroundColor: color.accent },
+  line: { flex: 1, width: StyleSheet.hairlineWidth, minHeight: 20, marginTop: 4, backgroundColor: color.lineStrong },
+  stepBody: { flex: 1, paddingBottom: space.md },
   record: { marginTop: space.lg, paddingBottom: space.xxs },
   figures: { flexDirection: 'row', marginTop: space.sm },
   figure: { flex: 1 },
