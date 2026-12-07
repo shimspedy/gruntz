@@ -242,7 +242,7 @@ export default function ExerciseLibraryScreen() {
                 useSessionStore.getState().addExercises(picked);
                 toast(`Added ${plural(picked.length, 'exercise')} to the end of your workout`, {
                   icon: 'check',
-                  action: { label: 'Go to it', onPress: () => useSessionStore.getState().setIndex(at) },
+                  action: { label: 'Go to it', onPress: () => { useSessionStore.getState().setIndex(at); useSessionStore.getState().expand(); } },
                 });
               } else useRoutineStore.getState().addToDraft(picked);
               navigation.goBack();

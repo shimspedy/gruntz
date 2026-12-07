@@ -202,7 +202,10 @@ const newSetId = () => `s${Date.now().toString(36)}${(setSeq++).toString(36)}`;
 function previousWeight(previous?: PreviousSet): number | undefined {
   if (previous?.weight == null) return undefined;
   const unit = useUserStore.getState().profile?.settings.units === 'metric' ? 'kg' : 'lb';
-  return Math.round(toUnit(previous.weight, previous.unit ?? unit, unit) * 100) / 100;
+  // A weight carried across a unit switch is rounded to something that can be loaded:
+  // 100 lb used to come back as 45.36 kg. `convertSessionWeights` rounds the same way.
+  if (previous.unit && previous.unit !== unit) return Math.round(toUnit(previous.weight, previous.unit, unit) * 2) / 2;
+  return Math.round(previous.weight * 100) / 100;
 }
 
 function buildSets(ex: Exercise, count: number, previous?: PreviousSet[]): SessionSet[] {

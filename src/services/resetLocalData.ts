@@ -72,8 +72,8 @@ async function resetLocalDataNow() {
 
 /** Error recovery also needs to reset the already hydrated in-memory stores. */
 export async function resetTransientState() {
-  const { stopActiveActivityForDataChange } = await import('./activityTracking');
-  await stopActiveActivityForDataChange();
+  // A run or ruck being recorded is not what crashed the screen, and the alert promises
+  // history is kept: the recording carries on and is still there to save.
   useSessionStore.getState().discard();
   useSessionStore.setState(useSessionStore.getInitialState());
   useChromePrefs.setState(useChromePrefs.getInitialState());

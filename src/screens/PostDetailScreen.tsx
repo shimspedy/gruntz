@@ -6,13 +6,14 @@ import { Avatar, PostCard } from '../components/feed/PostCard';
 import { followAuthor, usePostActions, withReaction } from '../hooks/usePostActions';
 import { useSignedIn } from '../hooks/useSignedIn';
 import {
-  FEED_FAILURE, addComment, cachePosts, cachedPost, deleteComment, fetchComments, hasDemoFeed, reportComment, setReaction,
+  FEED_FAILURE, addComment, cachePosts, cachedPost, deleteComment, fetchComments, fetchPost, hasDemoFeed, reportComment, setReaction,
   type FeedComment, type FeedPost, type ReactionKey,
 } from '../services/feed';
 import { ensureFeedRulesAccepted } from '../services/feedRules';
 import type { RootStackParamList } from '../types/navigation';
 import { relativeTime } from '../utils/relativeTime';
 import { Icon } from '../ui/Icon';
+import { Button } from '../ui/Button';
 import { EmptyState, NavHeader } from '../ui/Layout';
 import { Tap } from '../ui/Pressable';
 import { Text } from '../ui/Text';
@@ -32,6 +33,8 @@ export default function PostDetailScreen() {
   const signedIn = useSignedIn() === true || hasDemoFeed();
   const [post, setPost] = useState<FeedPost | undefined>(() => cachedPost(postId));
   const [comments, setComments] = useState<FeedComment[] | null>(null);
+  // A post opened from a notification is not in this phone's cache yet: ask for it.
+  const [lookup, setLookup] = useState<'idle' | 'loading' | 'missing' | 'failed'>('idle');
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<FeedComment | null>(null);
@@ -50,6 +53,18 @@ export default function PostDetailScreen() {
     if (postId) void load();
     return () => { alive.current = false; };
   }, [postId, load]);
+
+  const find = useCallback(async () => {
+    if (!postId) return;
+    setLookup('loading');
+    const result = await fetchPost(postId);
+    if (!alive.current) return;
+    if (result.ok) { setPost(result.value); setLookup('idle'); } else setLookup(result.reason === 'not-found' ? 'missing' : 'failed');
+  }, [postId]);
+
+  useEffect(() => {
+    if (signedIn && !post && lookup === 'idle') void find();
+  }, [signedIn, post, lookup, find]);
 
   const update = (next: FeedPost) => { setPost(next); cachePosts([next]); };
 
@@ -122,7 +137,15 @@ export default function PostDetailScreen() {
     return (
       <View style={styles.screen}>
         <NavHeader title="Post" />
-        <EmptyState icon="alert" title="Post not available" body="It may have been deleted, or it is no longer shared with you." />
+        {signedIn && (lookup === 'loading' || lookup === 'idle') ? (
+          <EmptyState icon="chat" title="Loading post" body="One moment." />
+        ) : signedIn && lookup === 'failed' ? (
+          <EmptyState icon="alert" title="Couldn’t load this post" body="Check your connection and try again.">
+            <Button title="Try again" variant="outline" size="md" onPress={() => void find()} />
+          </EmptyState>
+        ) : (
+          <EmptyState icon="alert" title="Post not available" body="It may have been deleted, or it is no longer shared with you." />
+        )}
       </View>
     );
   }

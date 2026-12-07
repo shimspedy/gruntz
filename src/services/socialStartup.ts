@@ -3,7 +3,7 @@ import { useProgramStore } from '../store/useProgramStore';
 import { reconcileAthleteSettings, syncAthleteProfile } from './athletes';
 import { planFollowerCounts, recordPlanFollow } from './planFollows';
 import { getSupabase } from './supabaseClient';
-import { syncPushToken } from './teamPush';
+import { retryPushTokenOnForeground, syncPushToken } from './teamPush';
 
 /** The plan this athlete is on: a library plan wins over a built-in program. */
 export function followedPlanId(libraryPlanId: string | null, programId: string | null): string | null {
@@ -29,11 +29,18 @@ export function initializeSocial() {
     // Outside the auth callback: Supabase calls made inside it can deadlock its lock.
     setTimeout(() => {
       void syncPushToken();
+      // The cached team count gates the roster sync and the header's messages icon. It is
+      // empty on a new phone, after a restore and after an erase, so ask once per sign-in.
+      void import('./teams').then(async (teams) => {
+        const mine = await teams.fetchMyTeams();
+        if (mine.ok && mine.value.length) await teams.syncTeamStatus();
+      }).catch(() => undefined);
       void reconcileAthleteSettings().then(() => syncAthleteProfile());
       void recordPlanFollow(currentPlan());
       void planFollowerCounts();
     }, 0);
   });
+  retryPushTokenOnForeground();
   let last = currentPlan();
   const changed = () => {
     const next = currentPlan();

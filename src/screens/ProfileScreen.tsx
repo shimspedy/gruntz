@@ -1,11 +1,13 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActionSheetIOS, Alert, Linking, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import { useNavigation, useScrollToTop } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { getProgramById } from '../data/programs';
-import { claimedDates } from '../features/plan';
+import { trainedDates } from '../features/plan';
+import { trainingDateKeys } from '../features/retention';
+import { useExerciseLogStore } from '../store/useExerciseLogStore';
 import { useTabChromeInset } from '../navigation/TabBar';
 import { healthPlatformName } from '../services/healthSync';
 import { changeProfilePhoto, loadProfilePhotoLocation, removeProfilePhoto, type PhotoSource } from '../services/profilePhoto';
@@ -17,6 +19,7 @@ import { useHealthStore } from '../store/useHealthStore';
 import { useProgramStore } from '../store/useProgramStore';
 import { useReadinessStore } from '../store/useReadinessStore';
 import { getAccessState, getTrialDaysRemaining, useSubscriptionStore } from '../store/useSubscriptionStore';
+import { daysLeftLabel } from '../features/paywall';
 import { rankTitle } from '../data/ranks';
 import { useUserStore } from '../store/useUserStore';
 import { Button } from '../ui/Button';
@@ -30,6 +33,7 @@ import { haptic } from '../ui/haptics';
 import { toast } from '../ui/Toast';
 import { color, font, motion, radius, space } from '../ui/tokens';
 import { isBackupAvailable } from '../config/backup';
+import { isBackupPaused, onBackupPausedChange } from '../services/backup';
 import { getLocalDateKey } from '../utils/dateKey';
 import { shareStreak } from '../utils/socialActions';
 import { isMilitaryProfile } from '../features/serviceAudience';
@@ -63,6 +67,7 @@ export default function ProfileScreen() {
   const progress = useUserStore((s) => s.progress);
   // Civilians have no tracker, but workouts imported from a watch still have a home.
   const hasActivities = useReadinessStore((s) => s.trackedSessions.length > 0);
+  const backupPaused = useSyncExternalStore(onBackupPausedChange, isBackupPaused);
   const teamName = useReadinessStore((s) => (s.teamCount > 1 ? `${s.teamCount} teams` : s.teamName));
   const teamCount = useReadinessStore((s) => s.teamCount);
   const military = useUserStore((s) => isMilitaryProfile(s.profile));
@@ -121,7 +126,7 @@ export default function ProfileScreen() {
             to make an account before they have something worth keeping. Hidden
             entirely when the build has no backup keys. */}
         {isBackupAvailable() ? (
-          <Row icon="restart" title="Back up progress" onPress={() => navigation.navigate('Backup')} />
+          <Row icon="restart" title="Back up progress" value={backupPaused ? 'Paused' : undefined} onPress={() => navigation.navigate('Backup')} />
         ) : null}
         {/* Separate from backup on purpose: backup is Gruntz keeping a copy for you,
             this is your history leaving or arriving in a format other apps read. */}
@@ -198,8 +203,9 @@ function Avatar({ initial, rank, locked }: { initial: string; rank: Rank; locked
   );
 }
 
-function WeeklyChart({ claimed }: { claimed: Parameters<typeof claimedDates>[0] }) {
-  const weeks = useMemo(() => weeklyMissions(claimedDates(claimed)), [claimed]);
+function WeeklyChart({ claimed }: { claimed: Set<string> }) {
+  const logs = useExerciseLogStore((s) => s.logs);
+  const weeks = useMemo(() => weeklyMissions(trainedDates(claimed, trainingDateKeys(logs), getLocalDateKey())), [claimed, logs]);
   const thisWeek = weeks[WEEKS - 1].count;
   const lastWeek = weeks[WEEKS - 2].count;
   // Percentages off one or two workouts swing wildly ('+100%'), so compare counts instead.
@@ -283,7 +289,7 @@ function MembershipRow() {
     <Row
       icon="starFill"
       title={access === 'subscriber' ? 'Manage Gruntz Pro' : access === 'trial' ? 'Gruntz Pro' : 'Upgrade to Pro'}
-      value={access === 'trial' ? `${getTrialDaysRemaining(trialStartedAt)} days left` : access === 'subscriber' ? 'Active' : undefined}
+      value={access === 'trial' ? daysLeftLabel(getTrialDaysRemaining(trialStartedAt)) : access === 'subscriber' ? 'Active' : undefined}
       onPress={membership}
     />
   );

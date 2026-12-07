@@ -88,7 +88,7 @@ export default function CardLibraryScreen() {
             <Text variant="callout" tone="secondary" align="center">
               Movement and swim cards are part of Gruntz Pro.
             </Text>
-            <Button title="Unlock Gruntz Pro" onPress={() => navigation.navigate('Paywall')} style={{ alignSelf: 'stretch', marginTop: space.lg }} />
+            <Button title="Unlock Gruntz Pro" onPress={() => navigation.navigate('Paywall', { source: 'cards' })} style={{ alignSelf: 'stretch', marginTop: space.lg }} />
           </View>
         </View>
       ) : null}

@@ -3,7 +3,9 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { claimedDates } from '../features/plan';
+import { trainedDates } from '../features/plan';
+import { trainingDateKeys } from '../features/retention';
+import { useExerciseLogStore } from '../store/useExerciseLogStore';
 import { useUserStore } from '../store/useUserStore';
 import { streakGraceDays } from '../utils/xp';
 import { Icon } from '../ui/Icon';
@@ -37,7 +39,8 @@ export default function StreakScreen() {
   const { width } = useContentSize();
   const progress = useUserStore((s) => s.progress);
   const profile = useUserStore((s) => s.profile);
-  const dates = useMemo(() => claimedDates(progress.claimed_missions), [progress.claimed_missions]);
+  const logs = useExerciseLogStore((s) => s.logs);
+  const dates = useMemo(() => trainedDates(progress.claimed_missions, trainingDateKeys(logs), getLocalDateKey()), [progress.claimed_missions, logs]);
   const best = Math.max(longestStreak(dates, streakGraceDays(profile?.workout_days_per_week)), progress.streak_days);
   const today = getLocalDateKey();
   const [month, setMonth] = useState(() => {

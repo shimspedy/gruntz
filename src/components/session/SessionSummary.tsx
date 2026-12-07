@@ -6,6 +6,8 @@ import { getLocalDateKey } from '../../utils/dateKey';
 import { clearWorkoutProgress } from '../../services/notifications';
 import { isExerciseDone, useSessionStore } from '../../store/useSessionStore';
 import { useUserStore } from '../../store/useUserStore';
+import { useExerciseLogStore } from '../../store/useExerciseLogStore';
+import { toast } from '../../ui/Toast';
 import { Button } from '../../ui/Button';
 import { Hairline, NavHeader, Stat } from '../../ui/Layout';
 import { Tap } from '../../ui/Pressable';
@@ -43,7 +45,11 @@ export function SessionSummary({ onBack, onDone }: { onBack: () => void; onDone:
   const reps = exercises.reduce((sum, e) => sum + (e.kind === 'reps' ? e.sets.filter((st) => st.done && !st.warmup).reduce((a, st) => a + (st.reps ?? 0), 0) : 0), 0);
   // Ticks while the summary is open; it used to freeze at whatever it read on mount.
   const now = useNow(true, 1000);
-  const minutes = startedAt ? Math.max(1, Math.round((now - startedAt) / 60000)) : 0;
+  // The minutes that will be saved: time actually trained, not time since the start. A
+  // workout left open for two hours used to read 150 min here and 31 on the next screen.
+  const minutes = mission?.duration_minutes ?? (startedAt ? Math.max(1, Math.round((now - startedAt) / 60000)) : 0);
+  // The same workout on the same day is logged again but pays its XP once.
+  const repeat = !!mission && (progress.claimed_missions?.has(`${mission.mission_date}:${mission.workout_day_id}`) ?? false);
   const daysPerWeek = useUserStore((u) => u.profile?.workout_days_per_week);
   // Mirrors completeMission's own rule. Assuming +1 whenever the streak was alive
   // meant a second workout on the same day rendered a "7-day streak milestone +70"
@@ -56,14 +62,20 @@ export function SessionSummary({ onBack, onDone }: { onBack: () => void; onDone:
       ? progress.streak_days + 1
       : 1;
   const streakBonus = calculateStreakBonus(streakNext, progress.streak_days);
-  const xp = mission ? calculateMissionXP(mission, streakBonus) : 0;
+  const xp = mission && !repeat ? calculateMissionXP(mission, streakBonus) : 0;
   const canSave = setsDone > 0;
   const date = new Date();
 
   const save = () => {
     if (saving.current || !canSave) return;
     const outcome = commitSession();
-    if (!outcome) return;
+    if (!outcome) {
+      // Nothing is lost: the workout stays open. Saying nothing made Finish look broken.
+      const loading = !useExerciseLogStore.persist.hasHydrated();
+      toast(loading ? 'Your history is still loading. Try again in a moment; this workout is kept.' : 'Nothing to save yet. Log a set first.', { tone: 'error', icon: 'alert' });
+      if (loading) void useExerciseLogStore.persist.rehydrate();
+      return;
+    }
     saving.current = true;
     onDone();
     presentCommit(outcome);
@@ -106,6 +118,9 @@ export function SessionSummary({ onBack, onDone }: { onBack: () => void; onDone:
           <Text variant="callout" tone="secondary">
             Rewards
           </Text>
+          {repeat ? (
+            <Text variant="callout" tone="secondary" style={{ marginTop: 8 }}>This workout already counted today. Your sets are still saved to your history.</Text>
+          ) : (<>
           <XpRow label={`Exercises · ${doneExercises.length} of ${exercises.length}`} value={mission?.total_xp ?? 0} />
           <XpRow label={mission?.is_perfect ? 'Perfect workout bonus' : 'Completion bonus'} value={mission?.completion_bonus ?? 0} />
           {mission?.has_personal_record ? (
@@ -121,6 +136,7 @@ export function SessionSummary({ onBack, onDone }: { onBack: () => void; onDone:
               +{xp} XP
             </Text>
           </View>
+          </>)}
         </View>
         {!canSave ? (
           <Text variant="footnote" tone="tertiary" style={{ marginTop: space.md }}>

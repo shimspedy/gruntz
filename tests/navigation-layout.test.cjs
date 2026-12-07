@@ -226,6 +226,7 @@ test('restored detail routes without params reach recovery surfaces instead of c
         ...stores,
         '@react-navigation/native': { useNavigation: () => ({}), useRoute: () => ({ params }), useIsFocused: () => true, useFocusEffect() {} },
         '../store/useUiStore': { useChromePrefs: store },
+        '../hooks/useSignedIn': { useSignedIn: () => true },
         '../ui/useContentSize': { useContentSize: () => ({ width: 382, height: 678 }) },
         '../ui/Layout': { EmptyState: 'EmptyState', NavHeader: 'NavHeader' },
         '../components/ExerciseProgress': { useExerciseSessions: () => [] },

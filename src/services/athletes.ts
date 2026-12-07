@@ -23,6 +23,8 @@ export type Athlete = {
   avatarUrl: string | null;
   isFollowing: boolean;
   followsMe: boolean;
+  /** Followers list only: false when a follow back would be refused. Absent when unknown. */
+  followable?: boolean;
   /** Only on suggestions: why this athlete is shown. */
   reason?: SuggestionReason;
 };
@@ -94,7 +96,24 @@ export const searchAthletes = (query: string) => cards('search_athletes', { p_qu
 /** Findable athletes worth following, with why each one is suggested. */
 export const suggestedAthletes = () => cards('suggested_athletes');
 export const listFollowing = () => cards('list_following');
-export const listFollowers = () => cards('list_followers');
+/**
+ * The caller's followers, each marked with whether following back will work. The server
+ * refuses a follow of anyone who has not made themselves findable (the default), so the
+ * list used to offer a "Follow back" that failed every time for most rows.
+ */
+export async function listFollowers(): Promise<AthleteResult<Athlete[]>> {
+  const result = await cards('list_followers');
+  if (!result.ok || !result.value.length) return result;
+  try {
+    const { data, error } = await getSupabase()!.rpc('followable_followers');
+    // An older server has no such function: leave the rows unmarked and the button as it was.
+    if (error || !Array.isArray(data)) return result;
+    const followable = new Set(data.filter((id): id is string => typeof id === 'string'));
+    return { ok: true, value: result.value.map((athlete) => ({ ...athlete, followable: followable.has(athlete.userId) })) };
+  } catch {
+    return result;
+  }
+}
 
 /**
  * Publishes the caller's own card. Called when findability changes and after a workout;

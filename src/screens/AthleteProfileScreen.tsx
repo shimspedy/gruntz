@@ -53,7 +53,8 @@ export default function AthleteProfileScreen() {
   const { width } = useContentSize();
   const params = useRoute<RouteProp<RootStackParamList, 'AthleteProfile'>>().params;
   const requested = params?.userId ?? null;
-  const signedIn = useSignedIn() === true || hasDemoFeed();
+  const session = useSignedIn();
+  const signedIn = session === true || hasDemoFeed();
   const [profile, setProfile] = useState<AthleteProfile | null>(null);
   const [posts, setPosts] = useState<FeedPost[] | null>(null);
   const [failed, setFailed] = useState<AthleteFailure | null>(null);
@@ -70,13 +71,18 @@ export default function AthleteProfileScreen() {
     const mine = ++ticket.current;
     const card = await fetchAthleteProfile(requested);
     if (!alive.current || mine !== ticket.current) return;
-    if (!card.ok) { setFailed(card.reason); setPosts([]); return; }
+    if (!card.ok) {
+      setFailed(card.reason);
+      // Gone or blocked: nothing of theirs stays on screen. A connection problem keeps what was loaded.
+      if (card.reason === 'not-found') { setProfile(null); setPosts([]); } else setPosts((current) => current ?? []);
+      return;
+    }
     setProfile(card.value);
     setFailed(null);
     const list = await fetchAthletePosts(card.value.userId);
     if (!alive.current || mine !== ticket.current) return;
     stamp.current = feedChangeStamp();
-    if (list.ok) { setPosts(list.value); setMore(list.value.length < ATHLETE_PAGE_SIZE ? 'done' : 'idle'); } else { setPosts([]); setMore('done'); }
+    if (list.ok) { setPosts(list.value); setMore(list.value.length < ATHLETE_PAGE_SIZE ? 'done' : 'idle'); } else { setPosts((current) => current ?? []); setMore('done'); }
   }, [requested]);
 
   useEffect(() => {
@@ -206,6 +212,19 @@ export default function AthleteProfileScreen() {
   // Recomputed every render from the current width, so fold/unfold and resizing reflow the gallery.
   const cols = width >= 600 ? 4 : 3;
   const tile = (width - GAP * (cols - 1)) / cols;
+
+  if (session === false && !hasDemoFeed()) {
+    return (
+      <View style={styles.screen}>
+        <NavHeader title={params?.name?.trim() || 'Athlete'} />
+        <View style={styles.missing}>
+          <Icon name="person" size={24} color={color.textSecondary} />
+          <Text variant="headline" align="center" style={{ marginTop: space.sm }}>Sign in to see athlete profiles</Text>
+          <Button title="Sign in or create an account" variant="secondary" size="md" onPress={() => navigation.navigate('Backup')} style={{ marginTop: space.md }} />
+        </View>
+      </View>
+    );
+  }
 
   if (failed && !profile) {
     return (

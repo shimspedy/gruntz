@@ -279,10 +279,14 @@ test('restore moves inline routes into route storage, drops routes of replaced a
   assert.deepEqual(await fresh.routes.loadRoute('new'), incoming[1].route);
   assert.deepEqual(await fresh.routes.loadRoute('kept'), incoming[0].route);
   assert.equal(await app.routes.loadRoute('local-only'), null);
-  // A backup made without routes replaces history wholesale, as it always has.
-  await app.backup().applySnapshot(snapshot([activity({ id: 'kept' })]));
-  assert.deepEqual(storedSessions(disk), [activity({ id: 'kept' })]);
-  assert.deepEqual(routeKeys(disk), []);
+  // A backup made without routes (the default) still replaces history wholesale, but a
+  // recording that comes back keeps the route this phone already holds for it. It used to
+  // delete every route on the phone that had recorded them.
+  await app.backup().applySnapshot(snapshot([activity({ id: 'kept' }), activity({ id: 'elsewhere' })]));
+  assert.deepEqual(storedSessions(disk), [activity({ id: 'kept', routePoints: 2 }), activity({ id: 'elsewhere' })]);
+  assert.deepEqual(routeKeys(disk), [routeKey('kept')]);
+  assert.deepEqual(await launch(disk).routes.loadRoute('kept'), incoming[0].route);
+  assert.equal(await launch(disk).routes.loadRoute('new'), null);
 });
 
 test('a failed restore leaves the previous history and every one of its routes exactly as they were', async () => {

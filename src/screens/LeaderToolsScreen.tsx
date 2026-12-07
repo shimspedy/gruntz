@@ -109,7 +109,7 @@ export default function LeaderToolsScreen() {
   };
 
   const openCreate = () => {
-    if (!unlocked) return navigation.navigate('Paywall');
+    if (!unlocked) return navigation.navigate('Paywall', { source: 'leader' });
     setSheet('create');
   };
 

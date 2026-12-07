@@ -190,7 +190,12 @@ export default function RunTrackerScreen() {
       if (!mounted.current) return;
       if (!ok) {
         // The reason is published during the await; the render-time `tracker` predates it.
-        Alert.alert('Unable to start', activityTracker.getSnapshot().error ?? (type === 'walk' ? 'Your indoor walk could not start. Try again.' : `Check location access and GPS availability, then try your ${type} again.`));
+        // Once location is refused the system never asks again, so the way out is Settings.
+        Alert.alert(
+          'Unable to start',
+          activityTracker.getSnapshot().error ?? (type === 'walk' ? 'Your indoor walk could not start. Try again.' : `Check location access and GPS availability, then try your ${type} again.`),
+          indoor ? undefined : [{ text: 'Open Settings', onPress: () => void Linking.openSettings().catch(() => undefined) }, { text: 'OK', style: 'cancel' }],
+        );
         return;
       }
     } finally {
@@ -203,7 +208,7 @@ export default function RunTrackerScreen() {
     if (pendingRef.current || promptOpen.current || !tracker.ready) return;
     // Only a new recording is gated. An activity already in progress or waiting to be
     // saved never reaches this handler, so nothing recorded can be locked away.
-    if (!unlocked) return navigation.navigate('Paywall');
+    if (!unlocked) return navigation.navigate('Paywall', { source: 'run' });
     // Indoors there is no route to record, so no location prompt of any kind.
     if (indoor || !backgroundTracking) return begin(false);
     promptOpen.current = true;
@@ -222,7 +227,13 @@ export default function RunTrackerScreen() {
     setPending(true);
     try {
       const ok = await recorder.resume(enableBackground === true ? { backgroundTracking: true } : undefined);
-      if (mounted.current && !ok) Alert.alert('Can’t resume', indoor ? 'Try again. Your walk is still saved on this device.' : 'Check location access and try again.');
+      if (mounted.current && !ok) {
+        Alert.alert(
+          'Can’t resume',
+          indoor ? 'Try again. Your walk is still saved on this device.' : 'Check location access and try again.',
+          indoor ? undefined : [{ text: 'Open Settings', onPress: () => void Linking.openSettings().catch(() => undefined) }, { text: 'OK', style: 'cancel' }],
+        );
+      }
     } finally {
       pendingRef.current = false;
       if (mounted.current) setPending(false);
@@ -310,6 +321,15 @@ export default function RunTrackerScreen() {
         text: `End ${noun}`,
         style: 'destructive',
         onPress: () => void (indoor ? stopForReview() : stopAndSave()),
+      },
+      // A recording started by mistake had no way out: ending it saved a 0.00 activity.
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => Alert.alert(`Discard this ${noun}?`, 'It will not be saved to Activity history.', [
+          { text: 'Keep', style: 'cancel' },
+          { text: 'Discard', style: 'destructive', onPress: () => void discardActiveActivity().then(() => initializeActivityTracking()).catch(() => undefined) },
+        ]),
       },
     ]);
   };

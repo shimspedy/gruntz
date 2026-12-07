@@ -74,7 +74,8 @@ export type RootStackParamList = {
   Communities: undefined;
   /** The route behind every `<Sheet>`; `id` names the content its owner published. */
   Sheet: { id: string; scroll?: boolean };
-  Paywall: undefined;
+  /** `source` names the feature the athlete was reaching for (see `features/paywall`). */
+  Paywall: { source?: 'run' | 'plan' | 'program' | 'cards' | 'leader' | 'notice' } | undefined;
   RunTracker: { type?: ActivityType } | undefined;
   ActivityHistory: undefined;
   ActivityDetail: { sessionId: string };

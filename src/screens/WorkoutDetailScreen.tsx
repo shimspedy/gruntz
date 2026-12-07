@@ -83,7 +83,7 @@ export default function WorkoutDetailScreen() {
   let cta: { title: string; icon?: 'play'; disabled?: boolean; onPress?: () => void } = { title: 'Start Workout', icon: 'play' };
   if (!exercises.length) cta = { title: 'Recovery day', disabled: true };
   else if (completed && mode !== 'recovery') cta = { title: isToday ? 'Completed today' : 'Completed', disabled: true };
-  else if (!unlocked) cta = { title: 'Unlock Gruntz Pro', onPress: () => navigation.navigate('Paywall') };
+  else if (!unlocked) cta = { title: 'Unlock Gruntz Pro', onPress: () => navigation.navigate('Paywall', { source: 'program' }) };
   else if (sameSession) cta = { title: 'Resume Workout', icon: 'play', onPress: () => useSessionStore.getState().expand() };
   // Both of these used to be dead disabled buttons: one with nowhere to go, one with no way to train early.
   else if (sessionActive) cta = { title: 'Go to your current workout', icon: 'play', onPress: () => useSessionStore.getState().expand() };

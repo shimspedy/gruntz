@@ -195,11 +195,48 @@ export async function captureSnapshot(): Promise<BackupSnapshot> {
 export async function applySnapshot(snapshot: BackupSnapshot): Promise<void> {
   const { pairs, routes } = separateRoutes(validateSnapshot(snapshot));
   const resumeHealth = await suspendHealthSyncForDataChange();
-  try { await applySnapshotNow(await keepSocialSwitches(pairs), routes); }
+  try {
+    const kept = await keepLocalRoutes(pairs, routes);
+    await applySnapshotNow(await keepSocialSwitches(kept.pairs), routes, kept.ids);
+  }
   finally { resumeHealth(); }
 }
 
-async function applySnapshotNow(pairs: [string, string][], routes: [string, RoutePoint[]][]): Promise<void> {
+/**
+ * Routes are left out of a backup unless the athlete opted in, so a snapshot usually
+ * carries the activities without them. Restoring one on the phone that recorded them
+ * used to delete every route: nothing in the snapshot claimed them, and the cleanup
+ * after a restore removes unclaimed routes. An activity that comes back without a
+ * route keeps the one this device still holds for the same recording.
+ */
+async function keepLocalRoutes(pairs: [string, string][], routes: [string, RoutePoint[]][]): Promise<{ pairs: [string, string][]; ids: string[] }> {
+  const carried = new Set(routes.map(([id]) => id));
+  const ids: string[] = [];
+  const next: [string, string][] = [];
+  for (const [key, raw] of pairs) {
+    if (key !== READINESS_STORAGE_KEY) { next.push([key, raw]); continue; }
+    const parsed = JSON.parse(raw) as { state: { trackedSessions?: unknown[] } };
+    const activities = parsed.state.trackedSessions;
+    if (!Array.isArray(activities)) { next.push([key, raw]); continue; }
+    const restored: unknown[] = [];
+    for (const activity of activities) {
+      if (!isRecord(activity) || typeof activity.id !== 'string' || carried.has(activity.id) || activity.route !== undefined) { restored.push(activity); continue; }
+      try {
+        const local = await loadRoute(activity.id);
+        if (local?.length) { ids.push(activity.id); restored.push({ ...activity, routePoints: local.length }); continue; }
+      } catch {
+        // Unreadable is not the same as absent: leave the item where it is.
+        ids.push(activity.id);
+      }
+      restored.push(activity);
+    }
+    parsed.state.trackedSessions = restored;
+    next.push([key, JSON.stringify(parsed)]);
+  }
+  return { pairs: next, ids };
+}
+
+async function applySnapshotNow(pairs: [string, string][], routes: [string, RoutePoint[]][], keepRouteIds: string[] = []): Promise<void> {
   const updateMemory = await prepareStoreRestore(Object.fromEntries(pairs));
   // Stop the native task before replacing any data; a queued location callback
   // must not resurrect a draft belonging to the profile being replaced.
@@ -233,7 +270,7 @@ async function applySnapshotNow(pairs: [string, string][], routes: [string, Rout
   }
   // The restore is committed. Routes of activities it replaced are now orphans;
   // failing to delete them must not report a completed restore as failed.
-  await pruneRoutes(routes.map(([id]) => id)).catch(() => undefined);
+  await pruneRoutes([...routes.map(([id]) => id), ...keepRouteIds]).catch(() => undefined);
   // The wrist was still told "Workout saved" about the last workout of the profile
   // that was just replaced. Same reset an erase does; never fails a finished restore.
   await import('./watchLink').then((link) => link.resetWatchLink()).catch(() => undefined);

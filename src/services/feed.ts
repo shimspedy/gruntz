@@ -223,6 +223,23 @@ export async function fetchFeed(mode: FeedMode, onScreen: FeedPost[]): Promise<F
 
 const oldest = (posts: FeedPost[]): string | null => (posts.length ? posts.reduce((min, post) => (post.createdAt < min ? post.createdAt : min), posts[0].createdAt) : null);
 
+/**
+ * One post by its id, for a notification or an Activity row that points at a post this
+ * phone has not loaded. `not-found` covers deleted and not-shared alike: the server
+ * returns no row for either.
+ */
+export async function fetchPost(postId: string): Promise<FeedResult<FeedPost>> {
+  const known = cache.get(postId);
+  if (known) return { ok: true, value: known };
+  if (__DEV__ && demoFeed) return { ok: false, reason: 'not-found' };
+  const result = await call('feed_post', { p_post_id: postId });
+  if (!result.ok) return result;
+  const [post] = await toPosts((result.value ?? []) as PostRow[]);
+  if (!post) return { ok: false, reason: 'not-found' };
+  cachePosts([post]);
+  return { ok: true, value: post };
+}
+
 export const ATHLETE_PAGE_SIZE = 30;
 
 /** One athlete's posts, newest first; pass what is already on screen for the next page. */

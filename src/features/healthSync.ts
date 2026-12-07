@@ -94,6 +94,8 @@ export interface HealthSyncResult {
   exported: number;
   imported: number;
   heartRates: number;
+  /** Activities the platform would not take: write access was probably refused. */
+  exportFailed: number;
   /** The platform refused to hand over workouts: access was probably withdrawn. */
   readFailed: boolean;
   /** The user disconnected while the sync was running. */
@@ -201,7 +203,7 @@ export function cleanRoute(points: RoutePoint[]): RoutePoint[] {
  * marked done until the platform or the history store has accepted it.
  */
 export async function syncHealth(deps: HealthSyncDependencies): Promise<HealthSyncResult> {
-  const result: HealthSyncResult = { exported: 0, imported: 0, heartRates: 0, readFailed: false, stopped: false };
+  const result: HealthSyncResult = { exported: 0, imported: 0, heartRates: 0, exportFailed: 0, readFailed: false, stopped: false };
   const now = deps.now();
   const prefs = deps.prefs();
   const horizon = now - HEALTH_LOOKBACK_DAYS * DAY_MS;
@@ -223,12 +225,17 @@ export async function syncHealth(deps: HealthSyncDependencies): Promise<HealthSy
         const route = session.routePoints ? await deps.loadRoute(session.id) : undefined;
         if (stopped()) return result;
         const payload = toHealthExport({ ...session, ...(route?.length ? { route } : {}) });
-        if (payload && await deps.adapter.saveWorkout(payload)) {
-          result.exported++;
-          if (stopped()) return result;
-          deps.markExported(session.id);
+        if (payload) {
+          if (await deps.adapter.saveWorkout(payload)) {
+            result.exported++;
+            if (stopped()) return result;
+            deps.markExported(session.id);
+          } else result.exportFailed++;
         }
-      } catch { /* Tried again on the next sync. */ }
+      } catch {
+        // Tried again on the next sync, and counted: a refused write used to read "up to date".
+        result.exportFailed++;
+      }
     }
   }
 

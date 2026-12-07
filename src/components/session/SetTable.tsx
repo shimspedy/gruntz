@@ -32,15 +32,18 @@ const MAX_SECONDS = 4 * 60 * 60;
 
 function formatSeconds(sec?: number) {
   if (!sec) return '';
-  const m = Math.floor(sec / 60);
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
   const s = sec % 60;
+  if (h) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
   return m ? `${m}:${String(s).padStart(2, '0')}` : `${s}`;
 }
 
 function parseSeconds(text: string) {
   if (text.includes(':')) {
-    const [m, s] = text.split(':').map((n) => Number(n) || 0);
-    return m * 60 + s;
+    // h:mm:ss or m:ss. Reading only the first two parts stored 1:05:30 as 65 seconds.
+    const parts = text.split(':').slice(0, 3).map((n) => Number(n) || 0);
+    return parts.reduce((total, part) => total * 60 + part, 0);
   }
   return Number(text.replace(/[^0-9]/g, '')) || 0;
 }

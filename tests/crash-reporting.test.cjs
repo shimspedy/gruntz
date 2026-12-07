@@ -125,5 +125,6 @@ test('a new phone can restore from the first onboarding screen', () => {
   // Mid-setup sign-in must never upload this phone's empty state over a real backup.
   const onboardingBranch = backup.slice(backup.indexOf('if (onboarding) {'), backup.indexOf('// First sign-in'));
   assert.doesNotMatch(onboardingBranch, /pushBackup/);
-  assert.match(onboardingBranch, /fetchBackupMeta\(\)/);
+  // The lookup that tells "no backup" apart from "could not check".
+  assert.match(onboardingBranch, /checkBackup\(\)/);
 });

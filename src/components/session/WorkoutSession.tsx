@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActionSheetIOS, Alert, AppState, FlatList, ScrollView, StyleSheet, View, type ViewToken } from 'react-native';
+import { ActionSheetIOS, Alert, AppState, FlatList, Keyboard, ScrollView, StyleSheet, View, type ViewToken } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Extrapolation,
@@ -161,7 +161,9 @@ function SessionBody({ panGesture, visible }: { panGesture: ReturnType<typeof Ge
   // Keep pager + carousel in sync with the store index. The scroll this triggers makes
   // the pager report a new viewable item, so mark it as ours: otherwise `onViewable`
   // treats a tap on a bubble as a swipe and fires a second haptic on top of its own.
-  const programmaticScroll = useRef(false);
+  // The page a scroll of ours is heading for, or null. A flag was cleared by the first page
+  // passed on the way, so a jump of three or more stopped short on the second.
+  const programmaticScroll = useRef<number | null>(null);
   // The page the pager last reported; -1 until it has reported one.
   const visiblePage = useRef(-1);
   useEffect(() => {
@@ -169,7 +171,7 @@ function SessionBody({ panGesture, visible }: { panGesture: ReturnType<typeof Ge
     // Only a scroll that will move the pager is ours to ignore. Adding an exercise or
     // resizing the window re-runs this without changing the page; flagging that left the
     // guard set with nothing to clear it, so the athlete's next swipe was swallowed.
-    programmaticScroll.current = visiblePage.current !== index;
+    programmaticScroll.current = visiblePage.current !== index ? index : null;
     pager.current?.scrollToIndex({ index, animated: true });
     carousel.current?.scrollTo({ x: Math.max(0, index * BUBBLE_STEP - width / 2 + BUBBLE / 2 + space.gutter), animated: true });
   }, [index, exercises.length, width]);
@@ -188,13 +190,11 @@ function SessionBody({ panGesture, visible }: { panGesture: ReturnType<typeof Ge
       // takes. Returning before clearing it left it set, so the next genuine swipe
       // was swallowed instead: the pager showed exercise N+1 while the store still
       // said N, highlighting the wrong bubble and playing the wrong page's video.
-      programmaticScroll.current = false;
+      programmaticScroll.current = null;
       return;
     }
-    if (programmaticScroll.current) {
-      programmaticScroll.current = false;
-      return;
-    }
+    // Pages passed on the way to the target are not the athlete's doing.
+    if (programmaticScroll.current !== null) return;
     haptic.selection();
     useSessionStore.getState().setIndex(first.index);
   }).current;
@@ -252,7 +252,8 @@ function SessionBody({ panGesture, visible }: { panGesture: ReturnType<typeof Ge
   // Until every set is logged the corner stays quiet: ending early is a deliberate, menu-level choice.
   const sessionMenu = () => {
     haptic.light();
-    const finishEarly = () => setPhase('summary');
+    // A time or distance still being typed is written when its field loses focus.
+    const finishEarly = () => { Keyboard.dismiss(); setPhase('summary'); };
     const discard = () =>
       Alert.alert('Discard workout?', 'Logged sets from this session will be lost.', [
         { text: 'Keep going', style: 'cancel' },
@@ -307,6 +308,7 @@ function SessionBody({ panGesture, visible }: { panGesture: ReturnType<typeof Ge
                   <Tap
                     onPress={() => {
                       haptic.light();
+                      Keyboard.dismiss();
                       setPhase('summary');
                     }}
                     style={styles.finish}
@@ -379,7 +381,7 @@ function SessionBody({ panGesture, visible }: { panGesture: ReturnType<typeof Ge
           </View>
         ) : null}
 
-        {exercises.length === 0 ? (
+        {!active && exercises.length === 0 ? null : exercises.length === 0 ? (
           // Removing the last exercise used to leave a black screen with no way out.
           <View style={styles.empty}>
             <Icon name="dumbbell" size={40} color={color.textTertiary} />
@@ -414,6 +416,8 @@ function SessionBody({ panGesture, visible }: { panGesture: ReturnType<typeof Ge
           initialScrollIndex={index}
           getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
           onViewableItemsChanged={onViewable}
+          // A finger on the pager ends any scroll of ours: what it lands on is the athlete's choice.
+          onScrollBeginDrag={() => { programmaticScroll.current = null; }}
           viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
           // windowSize 3 unmounted a page as soon as you swiped two away, losing its
           // scroll position and which insight tab was open. 5 keeps the neighbours.

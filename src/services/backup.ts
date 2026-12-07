@@ -42,6 +42,34 @@ const SUBSCRIPTION_KEY = '@gruntz_subscription';
 const BACKUP_OWNER_KEY = '@gruntz_backup_owner';
 /** The server's `updated_at` for the copy this device last wrote or restored. */
 const BACKUP_SYNCED_AT_KEY = '@gruntz_backup_synced_at';
+const BACKUP_PAUSED_KEY = '@gruntz_backup_paused';
+
+/**
+ * Whether automatic backup has stopped and is waiting for the athlete to choose a copy.
+ *
+ * An automatic push that meets a cloud copy it does not own (another phone backed up, a
+ * restore was declined, the backup was deleted) is refused on purpose, and stays refused.
+ * Nothing said so: the screen went on reading "backs up automatically" for months.
+ */
+let backupPaused = false;
+const pausedListeners = new Set<() => void>();
+export const isBackupPaused = () => backupPaused;
+export function onBackupPausedChange(listener: () => void): () => void {
+  pausedListeners.add(listener);
+  return () => { pausedListeners.delete(listener); };
+}
+function setBackupPaused(next: boolean) {
+  if (backupPaused === next) return;
+  backupPaused = next;
+  void (next ? AsyncStorage.setItem(BACKUP_PAUSED_KEY, '1') : AsyncStorage.removeItem(BACKUP_PAUSED_KEY)).catch(() => undefined);
+  for (const listener of pausedListeners) listener();
+}
+/** A push nobody is watching: its outcome is all that tells the athlete backup has stopped. */
+async function pushAutomatically() {
+  const result = await pushBackup();
+  if (result === 'needs-review') setBackupPaused(true);
+  else if (result === 'signed-out') setBackupPaused(false);
+}
 let operationQueue: Promise<unknown> = Promise.resolve();
 let suspended = 0;
 let pendingPush: ReturnType<typeof setTimeout> | null = null;
@@ -386,6 +414,7 @@ async function pushBackupNow(appVersion: string | undefined, options: { replaceE
     }
     if (!await contextIsCurrent(supabase, context) || !contextGenerationIsCurrent(context)) return 'error';
     await AsyncStorage.setItem(BACKUP_OWNER_KEY, userId);
+    setBackupPaused(false);
     if (saved?.updated_at) await AsyncStorage.setItem(BACKUP_SYNCED_AT_KEY, saved.updated_at);
     else await AsyncStorage.removeItem(BACKUP_SYNCED_AT_KEY);
     // Only once a backup really exists does a reinstall have something to offer back.
@@ -399,29 +428,40 @@ async function pushBackupNow(appVersion: string | undefined, options: { replaceE
   }
 }
 
-/** What is stored, without downloading the payload — for the confirm screen. */
+/** Null when there is no backup, or when it could not be checked. Callers that tell the athlete which use `checkBackup`. */
 export async function fetchBackupMeta(): Promise<BackupMeta | null> {
+  const result = await checkBackup();
+  return result.ok ? result.meta : null;
+}
+
+/**
+ * What is stored, without downloading the payload. A lookup that failed is not "no backup":
+ * offline, the screen used to say "Not yet" and setup said "No backup on this account" and
+ * sent the athlete to start fresh over a backup that existed.
+ */
+export async function checkBackup(): Promise<{ ok: true; meta: BackupMeta | null } | { ok: false }> {
   const supabase = getSupabase();
-  if (!supabase) return null;
+  if (!supabase) return { ok: false };
   try {
     const context = await backupContext(supabase);
-    if (!context) return null;
+    if (!context) return { ok: true, meta: null };
     const { data, error } = await supabase
       .from('backups')
       .select('updated_at, workout_count, device_label, app_version, trial_started_at')
       .setHeader('Authorization', `Bearer ${context.session.access_token}`)
       .eq('user_id', context.session.user.id)
       .maybeSingle();
-    if (error || !data || !await contextIsCurrent(supabase, context) || !contextGenerationIsCurrent(context)) return null;
-    return {
+    if (error) return { ok: false };
+    if (!data || !await contextIsCurrent(supabase, context) || !contextGenerationIsCurrent(context)) return { ok: true, meta: null };
+    return { ok: true, meta: {
       updatedAt: data.updated_at as string,
       workoutCount: (data.workout_count as number) ?? 0,
       deviceLabel: (data.device_label as string | null) ?? null,
       appVersion: (data.app_version as string | null) ?? null,
       trialStartedAt: (data.trial_started_at as string | null) ?? null,
-    };
+    } };
   } catch {
-    return null;
+    return { ok: false };
   }
 }
 
@@ -469,6 +509,7 @@ async function restoreBackupNow(): Promise<RestoreBackupResult> {
     // "nothing on this device has changed" about data that had just been replaced.
     if (!await contextIsCurrent(supabase, context) || !contextGenerationIsCurrent(context)) return 'restored';
     await AsyncStorage.setItem(BACKUP_OWNER_KEY, context.session.user.id);
+    setBackupPaused(false);
     if (data.updated_at) await AsyncStorage.setItem(BACKUP_SYNCED_AT_KEY, data.updated_at);
     else await AsyncStorage.removeItem(BACKUP_SYNCED_AT_KEY);
     // The photo is not in the snapshot; it comes back from the account on its own.
@@ -611,7 +652,7 @@ export function scheduleBackup(): void {
   if (pendingPush) clearTimeout(pendingPush);
   pendingPush = setTimeout(() => {
     pendingPush = null;
-    void pushBackup();
+    void pushAutomatically();
   }, BACKUP_DEBOUNCE_MS);
 }
 
@@ -624,18 +665,19 @@ export function scheduleBackup(): void {
 export function startBackupLifecycle(): () => void {
   if (backgroundListenerAttached || !isBackupAvailable()) return () => undefined;
   backgroundListenerAttached = true;
+  void AsyncStorage.getItem(BACKUP_PAUSED_KEY).then((value) => { if (value) setBackupPaused(true); }).catch(() => undefined);
   const subscription = AppState.addEventListener('change', (next) => {
     if (next !== 'background' && next !== 'inactive') return;
     if (!pendingPush) return;
     clearTimeout(pendingPush);
     pendingPush = null;
-    void pushBackup();
+    void pushAutomatically();
   });
   // A revoked token or an account deleted elsewhere signs this phone out without going
   // through `signOut`, and the previous account's team name stayed cached for the next one.
   const auth = getSupabase()?.auth.onAuthStateChange((event) => {
     // Outside the auth callback: Supabase calls made inside it can deadlock its lock.
-    if (event === 'SIGNED_OUT') setTimeout(() => { void forgetAccountTeams(); }, 0);
+    if (event === 'SIGNED_OUT') setTimeout(() => { setBackupPaused(false); void forgetAccountTeams(); }, 0);
   });
   return () => {
     subscription.remove();

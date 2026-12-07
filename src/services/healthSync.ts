@@ -11,6 +11,9 @@ import { isMilitaryProfile } from '../features/serviceAudience';
 import type { RoutePoint } from '../types/activity';
 import { healthSyncAllowed, healthSyncGeneration, trackHealthImportWrite } from './healthSyncGate';
 import { reportHandled } from './crashReporting';
+import { activityTracker } from './activityTracking';
+
+const recordingOpen = () => { try { return !!activityTracker.getSnapshot().sessionId; } catch { return false; } };
 
 export const healthPlatformName = Platform.OS === 'ios' ? 'Apple Health' : 'Health Connect';
 export type HealthAvailability = 'ready' | 'needsUpdate' | 'unavailable';
@@ -388,7 +391,14 @@ async function sync(): Promise<HealthSyncResult | null> {
     return await syncHealth({
       adapter: health,
       now: () => Date.now(),
-      prefs: () => useHealthStore.getState(),
+      // While a run or ruck is being recorded here, a watch recording of the same outing
+      // can reach Health first. Imported then, it had nothing to overlap with and the
+      // outing landed in history twice. It is picked up, or skipped as the same outing,
+      // on the sync after the phone's recording is saved.
+      prefs: () => {
+        const prefs = useHealthStore.getState();
+        return recordingOpen() ? { ...prefs, importWorkouts: false } : prefs;
+      },
       sessions: () => useReadinessStore.getState().trackedSessions,
       connected: () => useHealthStore.getState().connected && connectionEpoch === epoch && healthSyncAllowed() && healthSyncGeneration() === generation,
       loadRoute: async (id) => await loadRoute(id) ?? undefined,

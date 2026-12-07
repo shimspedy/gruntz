@@ -57,7 +57,7 @@ export default function LibraryPlanDayScreen() {
   const start = () => {
     if (running) return useSessionStore.getState().expand();
     // Plans are what Gruntz Pro sells; browsing them stays open, training from them does not.
-    if (!unlocked) return navigation.navigate('Paywall');
+    if (!unlocked) return navigation.navigate('Paywall', { source: 'plan' });
     if (sessionActive) {
       Alert.alert('Another workout is running', `Finish ${useSessionStore.getState().title || 'it'} first, or discard it and start this one.`, [
         { text: 'Open it', onPress: () => useSessionStore.getState().expand() },

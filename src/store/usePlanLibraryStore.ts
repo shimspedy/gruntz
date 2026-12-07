@@ -74,7 +74,15 @@ export const usePlanLibraryStore = create<PlanLibraryState>()(
         const progress = targetId === state.activePlanId ? state : targetId ? state.progressByPlan[targetId] : undefined;
         if (!progress) return;
         const { completedDayIds, cycle } = progress;
-        if (!plan || !plan.days.some((d) => d.id === dayId) || completedDayIds.includes(dayId)) return;
+        if (!plan || !plan.days.some((d) => d.id === dayId)) return;
+        // Every day is ticked, so this is the first day of the next pass: start it with this one.
+        const finishedBefore = plan.days.length > 0 && plan.days.every((d) => completedDayIds.includes(d.id));
+        if (finishedBefore && plan.days.length > 1) {
+          if (targetId !== state.activePlanId) set({ progressByPlan: { ...state.progressByPlan, [plan.id]: { ...progress, completedDayIds: [dayId], cycle, startedAt: progress.startedAt ?? new Date().toISOString() } } });
+          else set({ completedDayIds: [dayId], justCompleted: null });
+          return;
+        }
+        if (completedDayIds.includes(dayId)) return;
         const done = [...completedDayIds, dayId];
         // The final day keeps every tick visible; the next day started begins the new cycle.
         const finishedPlan = plan.days.every((d) => done.includes(d.id));

@@ -14,17 +14,17 @@ test('every start path converts prior weights into the current unit', () => {
   env.setUnits('metric');
   env.session.setState({ previous: { bench_press: [{ reps: 10, weight: 100, unit: 'lb' }] } });
   env.session.getState().start(env.day(), DATE);
-  assert.equal(env.session.getState().exercises[0].sets[0].weight, 45.36);
+  assert.equal(env.session.getState().exercises[0].sets[0].weight, 45.5);
   env.session.getState().discard();
   const plan = env.load('src/data/workoutPlans.ts').allPlans().find((p) => p.days[0].exercises[0].video_key);
   const day = plan.days[0];
   const id = env.libraryExerciseId(day.exercises[0].video_key);
   env.session.setState({ previous: { [id]: [{ weight: 100, unit: 'lb' }] } });
   env.session.getState().startPlanDay(plan, day, DATE);
-  assert.equal(env.session.getState().exercises[0].sets.find((s) => !s.warmup).weight, 45.36);
+  assert.equal(env.session.getState().exercises[0].sets.find((s) => !s.warmup).weight, 45.5);
   env.session.getState().discard();
   env.session.getState().startRoutine({ id: 'routine', name: 'Routine', items: [{ key: day.exercises[0].video_key, sets: 2, reps: 8, rest: 60 }] }, DATE);
-  assert.equal(env.session.getState().exercises[0].sets[0].weight, 45.36);
+  assert.equal(env.session.getState().exercises[0].sets[0].weight, 45.5);
 });
 
 test('starting another workout cannot erase an active session', () => {

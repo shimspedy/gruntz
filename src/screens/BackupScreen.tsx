@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -7,7 +7,9 @@ import { isBackupAvailable, OTP_CODE_LENGTH } from '../config/backup';
 import {
   deleteAccount,
   deleteBackup,
-  fetchBackupMeta,
+  checkBackup,
+  isBackupPaused,
+  onBackupPausedChange,
   getSignedInEmail,
   pushBackup,
   requestSignInCode,
@@ -64,6 +66,8 @@ export default function BackupScreen() {
     return () => { live = false; };
   }, []);
   const [meta, setMeta] = useState<BackupMeta | null>(null);
+  const [unchecked, setUnchecked] = useState(false);
+  const paused = useSyncExternalStore(onBackupPausedChange, isBackupPaused);
   const [busy, setBusy] = useState(false);
   const includeRoutes = useReadinessStore((state) => state.includeActivityRoutesInBackup);
   const setIncludeRoutes = useReadinessStore((state) => state.setIncludeActivityRoutesInBackup);
@@ -74,10 +78,12 @@ export default function BackupScreen() {
     // email back on screen.
     const ticket = ++refreshTicket.current;
     const current = await getSignedInEmail();
-    const nextMeta = current ? await fetchBackupMeta() : null;
+    const checked = current ? await checkBackup() : { ok: true as const, meta: null };
     if (ticket !== refreshTicket.current) return;
     setSignedInEmail(current);
-    setMeta(nextMeta);
+    // Could not ask: keep what was last known and say so, never "Not yet".
+    setUnchecked(!checked.ok);
+    if (checked.ok) setMeta(checked.meta);
   }, []);
 
   // Focus covers the first mount too; a second fetch there could land out of order.
@@ -178,9 +184,14 @@ export default function BackupScreen() {
     await refresh();
     if (onboarding) {
       // Nothing on a phone mid-setup is worth uploading; go straight to the restore.
-      const found = await fetchBackupMeta();
+      const looked = await checkBackup();
       setBusy(false);
-      if (found) {
+      const found = looked.ok ? looked.meta : null;
+      if (!looked.ok) {
+        Alert.alert('Couldn’t check for a backup', 'You’re signed in, but the account couldn’t be reached. Check your connection and try again before starting fresh.', [
+          { text: 'Try again', onPress: () => void refresh() },
+        ]);
+      } else if (found) {
         confirmRestore(found);
       } else {
         Alert.alert(
@@ -376,8 +387,11 @@ export default function BackupScreen() {
       'Couldn’t delete your account',
       result === 'signed-out'
         ? 'You’re already signed out.'
-        : 'We couldn’t reach the server, so nothing was deleted. Check your connection and try again.',
+        // Leaving teams is the first step and may already have gone through: say so, and
+        // bring the cached team list back in line with the server.
+        : 'We couldn’t reach the server, so your account and your training were not deleted. If you were in a team you may already have left it. Check your connection and try again.',
     );
+    if (result !== 'signed-out') void import('../services/teams').then((teams) => teams.fetchMyTeams()).catch(() => undefined);
   };
 
   return (
@@ -393,9 +407,11 @@ export default function BackupScreen() {
             <Text variant="callout" tone="secondary" style={styles.note}>
               {meta
                 ? `Your backup has ${meta.workoutCount} workouts. Restore it to pick up where you left off.`
-                : 'There’s no backup on this account yet. Set up your plan and new training will back up to this email.'}
+                : unchecked
+                  ? 'Couldn’t check this account for a backup. Check your connection and try again before starting fresh.'
+                  : 'There’s no backup on this account yet. Set up your plan and new training will back up to this email.'}
             </Text>
-            {meta ? <Button title="Restore my progress" onPress={() => confirmRestore()} loading={busy} /> : null}
+            {meta ? <Button title="Restore my progress" onPress={() => confirmRestore()} loading={busy} /> : unchecked ? <Button title="Check again" variant="outline" onPress={() => void refresh()} /> : null}
             <View style={styles.spacer} />
             <Button title="Set up a new plan instead" variant="secondary" onPress={() => navigation.goBack()} disabled={busy} />
             <Group style={styles.group}>
@@ -409,15 +425,16 @@ export default function BackupScreen() {
               <Row
                 icon="restart"
                 title="Last backup"
-                value={meta ? relativeTime(meta.updatedAt) : 'Not yet'}
+                value={meta ? relativeTime(meta.updatedAt) : unchecked ? 'Couldn’t check' : 'Not yet'}
               />
               {/* The only other thing an account unlocks. Nobody without one is shown it. */}
               <Row icon="people" title="Teams and communities" subtitle="Train with a crew, chat, and find open groups" onPress={() => navigation.navigate('LeaderTools')} />
             </Group>
 
             <Text variant="callout" tone="secondary" style={styles.note}>
-              Your progress backs up automatically after you train. You can restore it on any
-              phone by signing in with this email.
+              {paused
+                ? 'Automatic backup is paused: the copy on this account was not made by this phone, or was changed since. Back up now to keep this phone’s training, or restore to take the account’s copy.'
+                : 'Your progress backs up automatically after you train. You can restore it on any phone by signing in with this email.'}
             </Text>
 
             <Group style={styles.group}>

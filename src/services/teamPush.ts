@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { useReadinessStore } from '../store/useReadinessStore';
 import { reportHandled } from './crashReporting';
 import { requestNotificationPermission } from './notifications';
@@ -66,6 +66,23 @@ export async function enableTeamNotifications(): Promise<'on' | 'denied' | 'unav
   if (await syncPushToken()) return 'on';
   useReadinessStore.getState().setFieldPreference('teamNotifications', false);
   return 'unavailable';
+}
+
+let retrying = false;
+let lastTokenSync = 0;
+/**
+ * A token sync that failed on an offline launch takes this phone off the push network
+ * while the switch still reads "on". Trying again when the app comes back to the front
+ * puts it right as soon as there is a connection.
+ */
+export function retryPushTokenOnForeground(): void {
+  if (retrying) return;
+  retrying = true;
+  AppState.addEventListener('change', (next) => {
+    if (next !== 'active' || Date.now() - lastTokenSync < 10 * 60_000) return;
+    lastTokenSync = Date.now();
+    void syncPushToken();
+  });
 }
 
 /**

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, RefreshControl, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { useReadinessStore } from '../store/useReadinessStore';
+import { useSignedIn } from '../hooks/useSignedIn';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -55,14 +57,23 @@ export default function TeamScreen() {
       setState({ kind: 'gone' });
       return;
     }
+    // The status sync is skipped while the cached team count is zero, which it is right
+    // after a first join: the member showed up with no sessions and no streak. Fetch,
+    // then publish and fetch again once the count is known.
+    const had = useReadinessStore.getState().teamCount > 0;
     await syncTeamStatus();
-    const result = await fetchMyTeams();
+    let result = await fetchMyTeams();
+    if (!had && result.ok && result.value.length) {
+      await syncTeamStatus();
+      result = await fetchMyTeams();
+    }
     if (!alive.current) return;
     if (!result.ok) { setState((current) => (current.kind === 'team' ? current : { kind: 'error' })); return; }
     const team = result.value.find((item) => item.id === teamId);
     setState(team ? { kind: 'team', team } : { kind: 'gone' });
   }, [teamId]);
 
+  const signedOut = useSignedIn() === false;
   useFocusEffect(
     useCallback(() => {
       alive.current = true;
@@ -70,6 +81,17 @@ export default function TeamScreen() {
       return () => { alive.current = false; };
     }, [load]),
   );
+
+  const nudge = async (member: { userId: string; displayName: string }) => {
+    if (busy || !team) return;
+    setBusy(true);
+    const result = await nudgeTeammate(team.id, member.userId);
+    if (!result.ok) { haptic.warning(); toast(FAILURE_MESSAGE[result.reason], { tone: 'error', icon: 'alert' }); }
+    else if (result.value.delivered) { haptic.success(); toast(`${member.displayName} nudged`); }
+    // Already nudged today, or their notifications are off: nothing was sent, so do not say it was.
+    else toast(`${member.displayName} wasn’t nudged: one a day, and only if their notifications are on`);
+    if (alive.current) setBusy(false);
+  };
 
   const run = async (action: () => Promise<{ ok: true } | { ok: false; reason: TeamFailure }>, done: string, then?: () => void) => {
     if (busy) return;
@@ -145,7 +167,7 @@ export default function TeamScreen() {
         { text: 'Remove', style: 'destructive', onPress: () => void run(() => removeTeamMember(team.id, member.userId), `${member.displayName} removed`) },
       ]);
     const actions: { label: string; run: () => void; destructive?: boolean }[] = [
-      ...(canNudge(team, member) ? [{ label: `Nudge ${member.displayName}`, run: () => void run(() => nudgeTeammate(team.id, member.userId), `${member.displayName} nudged`, () => undefined) }] : []),
+      ...(canNudge(team, member) ? [{ label: `Nudge ${member.displayName}`, run: () => void nudge(member) }] : []),
       ...(team.isLeader ? [{ label: 'Remove from team', run: remove, destructive: true }] : []),
     ];
     if (!actions.length) return;
@@ -196,9 +218,11 @@ export default function TeamScreen() {
       {state.kind === 'error' ? (
         <View style={styles.notice}>
           <Icon name="alert" size={22} color={color.textSecondary} />
-          <Text variant="headline" style={{ marginTop: space.sm }}>Couldn’t reach your team</Text>
-          <Text variant="subhead" tone="secondary" style={{ marginTop: 4 }}>Check your connection, then try again.</Text>
-          <Button title="Try again" variant="secondary" size="md" onPress={() => { setState({ kind: 'loading' }); void load(); }} style={{ marginTop: space.md }} />
+          <Text variant="headline" style={{ marginTop: space.sm }}>{signedOut ? 'Sign in to open this team' : 'Couldn’t reach your team'}</Text>
+          <Text variant="subhead" tone="secondary" style={{ marginTop: 4 }}>{signedOut ? 'Teams are for signed-in athletes.' : 'Check your connection, then try again.'}</Text>
+          {signedOut
+            ? <Button title="Sign in or create an account" variant="secondary" size="md" onPress={() => navigation.navigate('Backup')} style={{ marginTop: space.md }} />
+            : <Button title="Try again" variant="secondary" size="md" onPress={() => { setState({ kind: 'loading' }); void load(); }} style={{ marginTop: space.md }} />}
         </View>
       ) : null}
 

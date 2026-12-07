@@ -42,6 +42,8 @@ import { useNow } from '../hooks/useNow';
 import { getLocalDateKey, parseLocalDateKey } from '../utils/dateKey';
 import { isMilitaryProfile } from '../features/serviceAudience';
 import { useActivityStatus } from '../hooks/useRunTracker';
+import { trialNotice } from '../features/paywall';
+import { getAccessState, getTrialDaysRemaining, useSubscriptionStore } from '../store/useSubscriptionStore';
 
 const CATEGORIES: { id: MovementCard['category']; label: string }[] = [
   { id: 'total_body', label: 'Total body' },
@@ -112,6 +114,14 @@ export default function TrainScreen() {
   // The debrief is weekly, so swiping it away hides it until next week starts.
   const weeklyKey = `weekly:${weekSummary.startKey}`;
   const weekEndKey = getLocalDateKey(new Date(weekSummary.end.getTime() - 12 * 60 * 60 * 1000));
+  // The included days are never a surprise: one card in the last three, one after they end.
+  const trialStartedAt = useSubscriptionStore((s) => s.trialStartedAt);
+  const entitlementActive = useSubscriptionStore((s) => s.entitlementActive);
+  const clockHighWater = useSubscriptionStore((s) => s.clockHighWater);
+  const everSubscribed = useSubscriptionStore((s) => s.entitlementStatus !== null && s.entitlementStatus !== 'none');
+  const notice = trialNotice(getAccessState({ trialStartedAt, entitlementActive, clockHighWater }), getTrialDaysRemaining(trialStartedAt, clockHighWater), everSubscribed);
+  const noticeKey = notice?.key ?? '';
+  const noticeShown = !!notice && !hidden(noticeKey);
   const dismissAction = (dismiss: () => void) => ({
     accessibilityActions: [{ name: 'dismiss', label: 'Dismiss for today' }],
     onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => { if (e.nativeEvent.actionName === 'dismiss') dismiss(); },
@@ -120,6 +130,10 @@ export default function TrainScreen() {
   useEffect(() => {
     if (showComeback) trackRetentionEvent('comeback_viewed', { source: 'train' });
   }, [showComeback]);
+
+  useEffect(() => {
+    if (noticeShown) trackRetentionEvent('trial_notice_viewed', { variant: noticeKey });
+  }, [noticeShown, noticeKey]);
 
   const shorterSession = () => {
     useReadinessStore.getState().setTrainingChoice('shorter');
@@ -150,6 +164,17 @@ export default function TrainScreen() {
           <Text variant="callout" tone="secondary" style={{ marginTop: space.sm }}>Your history and level are still here. Choose a shorter next session and leave room to build back up.</Text>
           <Button title="Choose a shorter session" variant="primary" size="md" onPress={guard(shorterSession)} disabled={planPending} style={{ marginTop: space.md }} />
           <Button title="Adjust my training week" variant="outline" size="md" onPress={guard(() => navigation.navigate('TrainingPreferences'))} style={{ marginTop: space.sm }} />
+        </>)}</SwipeDismiss>
+      ) : null}
+
+      {notice && noticeShown ? (
+        // The ended notice is said once; the countdown returns each day with a new number.
+        <SwipeDismiss key={notice.key} style={styles.brief} onDismiss={hide(notice.key, notice.key === 'trial:ended' ? '9999-12-31' : dateKey)}>{(dismiss, guard) => (<>
+          <Text variant="headline" {...dismissAction(dismiss)}>{notice.title}</Text>
+          <Text variant="callout" tone="secondary" style={{ marginTop: space.xs }}>{notice.body}</Text>
+          <Tap feedback="opacity" onPress={guard(() => navigation.navigate('Paywall', { source: 'notice' }))} style={styles.briefLink} accessibilityRole="button">
+            <Text variant="subhead" tone="accent">{notice.action}</Text><Icon name="arrowRight" color={color.accent} size={15} />
+          </Tap>
         </>)}</SwipeDismiss>
       ) : null}
 

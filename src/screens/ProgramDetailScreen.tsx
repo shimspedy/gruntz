@@ -54,7 +54,7 @@ export default function ProgramDetailScreen() {
 
   const start = () => {
     if (!unlocked) {
-      navigation.navigate('Paywall');
+      navigation.navigate('Paywall', { source: 'program' });
       return;
     }
     Alert.alert(`Start ${program.name}?`, 'Your plan restarts at week one. Completed workouts and XP stay with you.', [

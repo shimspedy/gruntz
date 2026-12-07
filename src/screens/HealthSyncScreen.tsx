@@ -55,6 +55,10 @@ export default function HealthSyncScreen() {
       toast(`${healthPlatformName} wouldn’t share workouts. Check Manage access.`, { tone: 'info', icon: 'alert' });
       return;
     }
+    if (result.exportFailed) {
+      toast(`${count(result.exportFailed, 'activity', 'activities')} couldn’t be saved to ${healthPlatformName}. Check Manage access.`, { tone: 'info', icon: 'alert' });
+      return;
+    }
     haptic.success();
     const parts = [
       result.imported ? `${count(result.imported, 'workout', 'workouts')} imported` : null,

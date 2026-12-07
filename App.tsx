@@ -92,6 +92,13 @@ export default function App() {
     // Dev-only: `com.gruntz.fitness://seed-demo` loads screenshot demo data.
     const sub = Linking.addEventListener('url', ({ url }) => {
       if (url.includes('seed-demo')) require('./src/dev/seedDemo').seedDemo();
+      // `seed-demo?trial=2` also leaves that many included days (0 = ended), to look at the trial notice and paywall.
+      const trial = url.includes('seed-demo') ? /[?&]trial=(\d{1,2})/.exec(url) : null;
+      if (trial) {
+        const { useSubscriptionStore } = require('./src/store/useSubscriptionStore');
+        const { GRUNTZ_TRIAL_DAYS } = require('./src/config/monetization');
+        useSubscriptionStore.setState({ entitlementActive: false, entitlementStatus: null, trialStartedAt: new Date(Date.now() - (GRUNTZ_TRIAL_DAYS - Number(trial[1])) * 86400000 - 60000 * (Number(trial[1]) ? -60 : 1)).toISOString() });
+      }
     });
     // Or start the bundler with EXPO_PUBLIC_SEED_DEMO=1: opening a link from outside the app
     // raises a system prompt that screenshot automation cannot answer.

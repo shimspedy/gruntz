@@ -17,7 +17,7 @@ const activity = (overrides = {}) => ({
 const workout = (overrides = {}) => ({
   id: 'w1', kind: 'run', startMs: NOW - 6 * HOUR, endMs: NOW - 5 * HOUR, distanceMeters: 5000, fromGruntz: false, ...overrides,
 });
-const quiet = { exported: 0, imported: 0, heartRates: 0, readFailed: false, stopped: false };
+const quiet = { exported: 0, imported: 0, heartRates: 0, exportFailed: 0, readFailed: false, stopped: false };
 
 function environment({ sessions = [], workouts = [], prefs = {}, heartRate = null, adapter = {} } = {}) {
   const state = {
@@ -179,7 +179,8 @@ test('a failed write is retried next time and does not stop the rest', async () 
     sessions: [activity()], workouts: [workout()],
     adapter: { saveWorkout: async () => { if (fail) throw Error('denied'); return true; } },
   });
-  assert.deepEqual(await syncHealth(deps), { ...quiet, imported: 1 });
+  // The refused write is counted, so the screen can say it instead of "up to date".
+  assert.deepEqual(await syncHealth(deps), { ...quiet, imported: 1, exportFailed: 1 });
   assert.deepEqual(state.prefs.exportedIds, []);
   fail = false;
   assert.equal((await syncHealth(deps)).exported, 1);

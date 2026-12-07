@@ -27,7 +27,15 @@ function askAboutOpenWorkout() {
     `${s.title || 'Your workout'} is still open. Your last set was ${relativeTime(last)}. Finishing saves it with the time you actually trained.`,
     [
       { text: 'Keep going', onPress: () => useSessionStore.setState({ lastActivityAt: Date.now() }) },
-      { text: 'Discard', style: 'destructive', onPress: () => useSessionStore.getState().discard() },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        // Every other way to discard asks first; one stray tap here threw the workout away.
+        onPress: () => Alert.alert('Discard workout?', 'The sets you logged in this workout will not be saved.', [
+          { text: 'Keep workout', style: 'cancel', onPress: () => useSessionStore.getState().expand() },
+          { text: 'Discard', style: 'destructive', onPress: () => useSessionStore.getState().discard() },
+        ]),
+      },
       { text: 'Finish workout', style: 'default', onPress: () => useSessionStore.getState().expand() },
     ],
   );

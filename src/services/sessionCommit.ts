@@ -69,6 +69,9 @@ export function commitSession(): CommitOutcome | null {
   const sets = session.exercises.reduce((total, item) => total + item.sets.filter((set) => set.done && !set.warmup).length, 0);
   const debrief = { ...win, sets, minutes: fresh.duration_minutes, firstWorkout };
   useUserStore.getState().completeMission(fresh);
+  // The choice was for this session. Left set, it replaced every later workout that day
+  // (a routine opened as the recovery mission) with nothing on screen saying why.
+  if (session.adaptation && session.adaptation.mode !== 'planned') useReadinessStore.getState().setTrainingChoice('planned');
   void clearWorkoutProgress();
   // Worth keeping: queue a backup for anyone who has opted into one.
   scheduleBackup();

@@ -20,6 +20,8 @@ import { color, font, motion, radius, space } from '../ui/tokens';
 import { openExternalUrl } from '../utils/externalLinks';
 import { useContentSize } from '../ui/useContentSize';
 import { trackRetentionEvent } from '../services/retentionAnalytics';
+import { defaultPlan, paywallReason, paywallRecord } from '../features/paywall';
+import { testDaysUntil } from '../features/trainingFocus';
 
 /** "$3.74/month" or "$3.74" → "$3.74 / month" */
 const perMonth = (p: string) => `${p.replace(/\s*\/\s*(mo|month)\.?$/i, '')} / month`;
@@ -35,6 +37,7 @@ export default function PaywallScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const inOnboarding = route.name === 'OnboardingPaywall';
+  const source = (route.params as { source?: string } | undefined)?.source;
   const insets = useSafeAreaInsets();
   const { width } = useContentSize();
 
@@ -44,6 +47,8 @@ export default function PaywallScreen() {
   const isConfigured = useSubscriptionStore((s) => s.isConfigured);
   const isLoading = useSubscriptionStore((s) => s.isLoading);
   const lastError = useSubscriptionStore((s) => s.lastError);
+  const progress = useUserStore((s) => s.progress);
+  const testDate = useUserStore((s) => s.profile?.fitness_test_date);
   const loadOffering = useSubscriptionStore((s) => s.loadOffering);
   const purchaseMonthly = useSubscriptionStore((s) => s.purchaseMonthly);
   const purchaseAnnual = useSubscriptionStore((s) => s.purchaseAnnual);
@@ -54,15 +59,21 @@ export default function PaywallScreen() {
   const trialLeft = getTrialDaysRemaining(trialStartedAt);
   const monthly = getDisplayedMonthlyPrice(offering);
   const annual = offering?.annual ?? null;
-  const [plan, setPlan] = useState<'annual' | 'monthly'>('monthly');
+  // Null until the athlete picks: the offering loads after the first render, and the
+  // default has to follow what the store actually offers.
+  const [plan, setPlan] = useState<'annual' | 'monthly' | null>(null);
   const billingBusy = useRef(false);
-  const selectedPlan = plan === 'annual' && annual ? 'annual' : monthly ? 'monthly' : annual ? 'annual' : 'monthly';
+  const wanted = plan ?? defaultPlan(!!annual, !!monthly);
+  const selectedPlan = wanted === 'annual' && annual ? 'annual' : monthly ? 'monthly' : annual ? 'annual' : 'monthly';
+  // The athlete's own numbers, shown once there is something to show.
+  const record = access === 'subscriber' || inOnboarding ? [] : paywallRecord(progress, testDaysUntil(testDate));
+  const reason = access === 'locked' ? paywallReason(source) : null;
   const store = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
 
   useEffect(() => {
-    trackRetentionEvent('paywall_viewed', { sessions: useUserStore.getState().progress.workouts_completed, source: inOnboarding ? 'onboarding' : 'app' });
+    trackRetentionEvent('paywall_viewed', { sessions: useUserStore.getState().progress.workouts_completed, source: inOnboarding ? 'onboarding' : source ?? 'app' });
     void loadOffering();
-  }, [loadOffering, inOnboarding]);
+  }, [loadOffering, inOnboarding, source]);
 
   const dismiss = () => {
     trackRetentionEvent('paywall_closed', { sessions: useUserStore.getState().progress.workouts_completed });
@@ -194,12 +205,31 @@ export default function PaywallScreen() {
             {access === 'trial'
               ? `${trialLeft} of ${GRUNTZ_TRIAL_DAYS} included free days left`
               : access === 'locked'
-                ? 'Your included access has ended. Your history, own routines, and data export stay free.'
+                ? `${reason ?? 'Your included access has ended'}. Your history, own routines, and data export stay free.`
                 : access === 'subscriber'
                   ? 'Every program and workout is unlocked'
                   : `${GRUNTZ_TRIAL_DAYS} days of full access included`}
           </Text>
         </Animated.View>
+
+        {record.length ? (
+          <Animated.View
+            entering={FadeInDown.delay(40).duration(420)}
+            style={styles.record}
+            accessible
+            accessibilityLabel={`Your record so far: ${record.map((f) => `${f.value} ${f.label}`).join(', ')}`}
+          >
+            <Text variant="subhead" tone="secondary">Your record so far</Text>
+            <View style={styles.figures}>
+              {record.map((f, i) => (
+                <View key={f.label} style={[styles.figure, i > 0 && styles.figureRule]}>
+                  <Text style={[styles.figureValue, i === 0 && { color: color.accent }]} tabular numberOfLines={1} adjustsFontSizeToFit>{f.value}</Text>
+                  <Text variant="footnote" tone="secondary" style={{ marginTop: space.xxs }}>{f.label}</Text>
+                </View>
+              ))}
+            </View>
+          </Animated.View>
+        ) : null}
 
         <Animated.View entering={FadeInDown.delay(80).duration(420)} style={styles.benefits}>
           {BENEFITS.map((b) => (
@@ -392,6 +422,11 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.08)',
   },
   benefit: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  record: { marginTop: space.lg, paddingBottom: space.xxs },
+  figures: { flexDirection: 'row', marginTop: space.sm },
+  figure: { flex: 1 },
+  figureRule: { paddingLeft: space.md, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: color.lineStrong },
+  figureValue: { fontFamily: font.bold, fontSize: 32, lineHeight: 38, color: color.text, letterSpacing: -0.6 },
   check: { width: 22, height: 22, borderRadius: 11, backgroundColor: color.accent, alignItems: 'center', justifyContent: 'center' },
   plan: { borderRadius: radius.lg, borderCurve: 'continuous', borderWidth: 2, overflow: 'hidden' },
   planBadge: { height: 30, alignItems: 'center', justifyContent: 'center' },

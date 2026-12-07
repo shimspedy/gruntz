@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import type { ProgramId, UserAssessment } from '../types';
 import { getProgramMaxWeek, getProgramWeek } from '../data/programWorkouts';
-import { getLocalDateKey } from '../utils/dateKey';
+import { getLocalDateKey, parseLocalDateKey } from '../utils/dateKey';
 import { getClaimedWorkoutIds, useUserStore } from './useUserStore';
 
 const VALID_PROGRAMS: ProgramId[] = ['basecamp', 'raider', 'recon'];
@@ -90,6 +90,14 @@ function migratePersistedProgramState(persistedState: unknown): PersistedProgram
   };
 }
 
+/** The Monday of the week a program was started in, as a date key; the start itself if unreadable. */
+export function runStartKey(startedOn: string | null): string | null {
+  const date = startedOn ? parseLocalDateKey(startedOn) : null;
+  if (!date) return startedOn;
+  date.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  return getLocalDateKey(date);
+}
+
 export const useProgramStore = create<ProgramState>()(
   persist(
     (set, get) => ({
@@ -134,12 +142,27 @@ export const useProgramStore = create<ProgramState>()(
         const days = getProgramWeek(selectedProgram, currentWeek, userState.profile);
         if (!days.length) return;
 
-        const startedOn = get().programStartedOn;
+        // From the Monday of the week the program was picked: a workout scheduled earlier in
+        // that week can still be done as a catch-up, and it is dated to its scheduled day.
+        const startedOn = runStartKey(get().programStartedOn);
         const thisRun = startedOn
           ? new Set(Array.from(userState.progress.claimed_missions).filter((claimKey) => claimKey.slice(0, 10) >= startedOn))
           : userState.progress.claimed_missions;
         const claimed = getClaimedWorkoutIds(thisRun);
         if (!days.every((day) => claimed.has(day.id))) return;
+
+        // The plan lays a program week over the calendar week. Moving on the moment the
+        // last workout was saved replaced the finished week with next week's, on the same
+        // days: Train offered a new "today" minutes after training and the plan read
+        // "0 of 3" with the days just done shown as missed. The next week opens on Monday.
+        const ids = new Set(days.map((day) => day.id));
+        let lastDone = '';
+        for (const claimKey of thisRun) {
+          if (ids.has(claimKey.split(':').slice(1).join(':')) && claimKey.slice(0, 10) > lastDone) lastDone = claimKey.slice(0, 10);
+        }
+        const doneWeek = runStartKey(lastDone || null);
+        const thisWeek = runStartKey(getLocalDateKey());
+        if (doneWeek && thisWeek && doneWeek >= thisWeek) return;
 
         set({ currentWeek: currentWeek + 1 });
       },

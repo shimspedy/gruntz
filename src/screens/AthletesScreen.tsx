@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, RefreshControl, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { feedChangeStamp } from '../services/feed';
 import { Image } from 'expo-image';
 import {
   blockAthlete, followAthlete, listFollowers, listFollowing, reportAthlete, searchAthletes, setDiscoverable, suggestedAthletes, unfollowAthlete,
@@ -64,12 +65,20 @@ export default function AthletesScreen() {
     if (result.ok) { setAthletes(result.value); setFailed(false); } else { setFailed(true); }
   }, []);
 
+  const stamp = useRef(feedChangeStamp());
   useEffect(() => {
     alive.current = true;
     setAthletes(null);
-    const timer = setTimeout(() => { void load(tab, query); }, tab === 'find' && query ? 250 : 0);
+    const timer = setTimeout(() => { stamp.current = feedChangeStamp(); void load(tab, query); }, tab === 'find' && query ? 250 : 0);
     return () => { alive.current = false; clearTimeout(timer); };
   }, [tab, query, load]);
+
+  // Back from a profile where someone was followed, unfollowed or blocked: the rows are stale.
+  useFocusEffect(useCallback(() => {
+    if (stamp.current === feedChangeStamp()) return;
+    stamp.current = feedChangeStamp();
+    void load(tab, query);
+  }, [load, tab, query]));
 
   const act = async (athlete: Athlete, action: () => Promise<AthleteResult<null>>, done: string, patch: (item: Athlete) => Athlete | null) => {
     if (busy) return;
@@ -223,6 +232,9 @@ export default function AthletesScreen() {
                   </Tap>
                   {athlete.isFollowing ? (
                     <View style={styles.following}><Text variant="footnote" style={{ color: color.accent, fontFamily: font.semibold }}>Following</Text></View>
+                  ) : athlete.followable === false ? (
+                    // Not findable, so the server would refuse the follow: say what is true instead.
+                    <View style={styles.following}><Text variant="footnote" tone="secondary">Follows you</Text></View>
                   ) : (
                     <Button title={athlete.followsMe ? 'Follow back' : 'Follow'} size="sm" variant="accent" loading={busy === athlete.userId} onPress={() => { void follow(athlete); }} />
                   )}

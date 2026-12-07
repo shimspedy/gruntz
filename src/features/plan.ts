@@ -164,6 +164,17 @@ export function claimedDates(claimed: Set<string>): Set<string> {
   return new Set(Array.from(claimed).map((k) => k.split(':')[0]));
 }
 
+/**
+ * The days to tick on a calendar: every day something was actually logged, plus claimed
+ * days that are not in the future. A claim is dated to the day the workout was scheduled,
+ * so one done early used to tick a day that had not happened and leave today empty.
+ */
+export function trainedDates(claimed: Set<string>, logged: Iterable<string>, todayKey: string): Set<string> {
+  const dates = new Set(logged);
+  for (const date of claimedDates(claimed)) if (date <= todayKey) dates.add(date);
+  return dates;
+}
+
 /** "1 exercise" / "2 exercises" — a hardcoded plural reads as broken UI. */
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;

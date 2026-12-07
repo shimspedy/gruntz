@@ -272,9 +272,10 @@ export function weekStartUtc(now = new Date()): string {
 }
 
 /** One nudge per teammate per day, private teams only; the server enforces both. */
-export async function nudgeTeammate(teamId: string, userId: string): Promise<TeamResult<null>> {
+export async function nudgeTeammate(teamId: string, userId: string): Promise<TeamResult<{ delivered: boolean }>> {
   const result = await requestPush({ kind: 'nudge', teamId, userId });
-  return result.ok ? { ok: true, value: null } : fail(result.reason === 'rate-limited' ? 'rate-limited' : 'error');
+  // Unknown (an older server) counts as delivered, as it always did.
+  return result.ok ? { ok: true, value: { delivered: result.sent !== 0 } } : fail(result.reason === 'rate-limited' ? 'rate-limited' : 'error');
 }
 
 /** Publish the caller's three numbers. A no-op for anyone not in a team. */

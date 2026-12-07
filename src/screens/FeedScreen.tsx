@@ -97,7 +97,9 @@ export default function FeedScreen() {
     setMore('loading');
     const mine = ticket.current;
     const result = await fetchFeed(mode, posts);
-    if (!alive.current || mine !== ticket.current) return;
+    // A refresh that started meanwhile owns the list, but must not leave this stuck on loading.
+    if (!alive.current) return;
+    if (mine !== ticket.current) { setMore((current) => (current === 'loading' ? 'idle' : current)); return; }
     if (!result.ok) { setMore('idle'); return; }
     const known = new Set(posts.map((item) => item.id));
     const fresh = result.value.filter((item) => !known.has(item.id));
@@ -122,7 +124,8 @@ export default function FeedScreen() {
 
   const onViewable = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     for (const token of viewableItems) if (token.isViewable && token.item) seen.current.add((token.item as FeedPost).id);
-    if (seen.current.size >= 12) flushSeen();
+    // Reported when the screen is left or refreshed, not mid-scroll: the server ranks seen
+    // posts lower, which reshuffled the list under the next page and skipped posts.
   }).current;
 
   const header = (

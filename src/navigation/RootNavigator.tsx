@@ -90,6 +90,8 @@ import { isMilitaryProfile } from '../features/serviceAudience';
 
 /** How long an entitlement check stays fresh before the next foreground re-checks. */
 const ENTITLEMENT_REFRESH_MS = 30 * 60 * 1000;
+/** How long the launch entitlement check waits for the first screen to settle. */
+const LAUNCH_ENTITLEMENT_DELAY_MS = 1500;
 
 /**
  * Deep links. Paths are kept flat and stable so a link in a push payload survives
@@ -324,9 +326,12 @@ function OnboardingFlow() {
  * the full-screen workout overlay is a navigator screen, so back used to fall
  * through them and leave the app instead.
  */
-function useAndroidBack() {
+function useAndroidBack(containerReady: boolean) {
   useEffect(() => {
     if (Platform.OS !== 'android') return undefined;
+    // Back listeners run newest first. Registered before the navigator existed, this one
+    // ran after it, so back popped the screen under the workout instead of minimising it.
+    // Registering again once the navigator is up puts it in front.
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (useUiStore.getState().createMenuOpen) {
         useUiStore.getState().setCreateMenu(false);
@@ -340,7 +345,7 @@ function useAndroidBack() {
       return false;
     });
     return () => sub.remove();
-  }, []);
+  }, [containerReady]);
 }
 
 /** Subscribes to a persisted store's hydration so the boot gate actually re-renders. */
@@ -379,7 +384,7 @@ export function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const programHydrationFailed = useProgramStore((s) => s.hydrationFailed);
   const subscriptionHydrationFailed = useSubscriptionStore((s) => s.hydrationFailed);
   const [readyContainer, setReadyContainer] = useState<'app' | 'setup' | null>(null);
-  useAndroidBack();
+  useAndroidBack(readyContainer !== null);
   const sessionHydrated = usePersistHydrated(useSessionStore);
   const routineHydrated = usePersistHydrated(useRoutineStore);
   const planHydrated = usePersistHydrated(usePlanLibraryStore);
@@ -455,18 +460,34 @@ export function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
   const lastEntitlementCheck = useRef(0);
   useEffect(() => {
     if (!hasHydrated || !subscriptionHydrated || !storesReady || hydrationFailed || programHydrationFailed || subscriptionHydrationFailed) return;
-    const refresh = () => {
-      updateStreak();
-      resetDailyChallenge();
-      if (Date.now() - lastEntitlementCheck.current < ENTITLEMENT_REFRESH_MS) return;
-      lastEntitlementCheck.current = Date.now();
+    let launchCheck: ReturnType<typeof setTimeout> | undefined;
+    const checkEntitlement = () => {
       void initializeSubscription().catch((err) => {
         // A failed check must not count as done, or a recovered network is ignored.
         lastEntitlementCheck.current = 0;
         if (__DEV__) console.warn('[RootNavigator] initializeSubscription failed', err);
       });
     };
-    refresh();
+    const refresh = (atLaunch = false) => {
+      updateStreak();
+      resetDailyChallenge();
+      // A program week finished last week opens the next one on the first look this week.
+      useProgramStore.getState().advanceWeekIfComplete();
+      if (Date.now() - lastEntitlementCheck.current < ENTITLEMENT_REFRESH_MS) return;
+      lastEntitlementCheck.current = Date.now();
+      if (!atLaunch) {
+        checkEntitlement();
+        return;
+      }
+      // The first check configures RevenueCat, which the native module runs on the main
+      // thread, at the same moment the first screen mounts and decodes its images. On a
+      // phone short of memory the two together froze the UI for over two seconds
+      // (Sentry GRUNTZ-4). The cached entitlement covers the gap, exactly as it already
+      // does while the request is in flight; only the trial start must not wait.
+      if (useUserStore.getState().isOnboarded) useSubscriptionStore.getState().startTrialIfNeeded();
+      launchCheck = setTimeout(checkEntitlement, LAUNCH_ENTITLEMENT_DELAY_MS);
+    };
+    refresh(true);
     const sub = AppState.addEventListener('change', (next) => {
       if (next === 'active') refresh();
     });
@@ -488,6 +509,11 @@ export function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
     return () => {
       sub.remove();
       clearTimeout(midnight);
+      if (launchCheck !== undefined) {
+        clearTimeout(launchCheck);
+        // The deferred check may not have run; the next pass must schedule it again.
+        lastEntitlementCheck.current = 0;
+      }
     };
   }, [hasHydrated, subscriptionHydrated, storesReady, hydrationFailed, programHydrationFailed, subscriptionHydrationFailed, initializeSubscription, updateStreak, resetDailyChallenge]);
 
