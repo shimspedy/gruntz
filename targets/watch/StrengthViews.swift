@@ -29,6 +29,13 @@ struct StrengthSessionView: View {
                     .accessibilityLabel("Workout")
             }
         }
+        // Swipe sideways to the exercise before or after; the list is for longer jumps.
+        .gesture(
+            DragGesture(minimumDistance: 24).onEnded { drag in
+                guard abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
+                link.step(drag.translation.width < 0 ? 1 : -1)
+            }
+        )
         .sheet(isPresented: $showExercises) { ExerciseListSheet(isPresented: $showExercises) }
         .sheet(isPresented: $showControls) { SessionControlsSheet(isPresented: $showControls) }
         .onAppear(perform: track)
@@ -117,6 +124,13 @@ private struct SetPage: View {
                     Image(systemName: "heart.fill").font(.caption2).foregroundStyle(.red)
                     Text("\(Int(workout.heartRate))").font(.caption.monospacedDigit())
                 }
+            }
+            if let last = exercise.last {
+                Text("Last time \(last)")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
         }
     }
@@ -370,6 +384,27 @@ private struct SessionControlsSheet: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
+                if let exercise = current {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(exercise.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        HStack(spacing: 6) {
+                            Button {
+                                link.undo(exercise: exercise)
+                                isPresented = false
+                            } label: {
+                                Label("Undo set", systemImage: "arrow.uturn.backward").labelStyle(.titleOnly).frame(maxWidth: .infinity)
+                            }
+                            .disabled(exercise.lastDone == nil)
+                            Button {
+                                link.addSet(to: exercise)
+                            } label: {
+                                if link.adding == exercise.key { ProgressView() } else { Text("Add set").frame(maxWidth: .infinity) }
+                            }
+                            .disabled(link.adding != nil || exercise.sets.count >= 12)
+                        }
+                        .font(.footnote)
+                    }
+                }
                 FinishButton()
                 Button {
                     isPresented = false
@@ -383,6 +418,12 @@ private struct SessionControlsSheet: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// The exercise on screen behind this sheet.
+    private var current: LiveExercise? {
+        guard let live = link.live, live.exercises.indices.contains(link.exerciseIndex) else { return nil }
+        return live.exercises[link.exerciseIndex]
     }
 
     private func metric(_ value: String, _ label: String) -> some View {

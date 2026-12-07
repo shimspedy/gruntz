@@ -5,9 +5,14 @@ import { getProgramWorkoutDay } from '../data/programWorkouts';
 import { getWorkoutPlan, plansLoaded } from '../data/workoutPlans';
 import { getPlanWeek, plural, workoutExercises } from '../features/plan';
 import {
-  FINISH_MAX_AGE_MS, START_MAX_AGE_MS, parseWatchCommands, parseWorkoutRef, planWorkoutRef, programWorkoutRef, routineWorkoutRef,
-  watchLive, watchState, type WatchCommand, type WatchNotice, type WatchResult, type WatchWorkout,
+  FINISH_MAX_AGE_MS, START_MAX_AGE_MS, lastSetLabel, parseWatchCommands, parseWorkoutRef, planWorkoutRef, programWorkoutRef, routineWorkoutRef,
+  watchLive, watchState, type WatchCommand, type WatchNotice, type WatchResult, type WatchToday, type WatchWorkout,
 } from '../features/watchState';
+import { summarizeTrainingWeek, trainingDateKeys } from '../features/retention';
+import { testDaysUntil } from '../features/trainingFocus';
+import { currentSchedule } from '../features/trainingSchedule';
+import { useReadinessStore } from '../store/useReadinessStore';
+import { getXPToNextLevel } from '../utils/xp';
 import { useExerciseLogStore } from '../store/useExerciseLogStore';
 import { nextPlanDay, usePlanLibraryStore } from '../store/usePlanLibraryStore';
 import { useProgramStore } from '../store/useProgramStore';
@@ -25,6 +30,7 @@ const PLAN_READ_DELAY_MS = 4000;
 const PUSH_DEBOUNCE_MS = 300;
 const MAX_ROUTINES = 8;
 const MAX_REST_AHEAD_MS = 60 * 60_000;
+const MAX_WATCH_SETS = 12;
 
 let bootAt = 0;
 let result: WatchResult | null = null;
@@ -71,8 +77,27 @@ function startableWorkouts(now: number, readPlans = false): WatchWorkout[] {
   return workouts;
 }
 
+/** The dates trained are rebuilt only when the log or the recorded activities change. */
+let datesFor: { logs: unknown; activities: unknown; dates: Set<string> } | null = null;
+
+function today(now: number): WatchToday | null {
+  const user = useUserStore.getState();
+  if (!user.isOnboarded) return null;
+  const logs = useExerciseLogStore.getState().logs;
+  const activities = useReadinessStore.getState().trackedSessions;
+  if (!datesFor || datesFor.logs !== logs || datesFor.activities !== activities) datesFor = { logs, activities, dates: trainingDateKeys(logs, activities) };
+  const week = summarizeTrainingWeek(datesFor.dates, currentSchedule(user.profile), new Date(now));
+  const xp = getXPToNextLevel(user.progress.current_xp);
+  const testDays = testDaysUntil(user.profile?.fitness_test_date, new Date(now));
+  return {
+    streak: user.progress.streak_days, level: user.progress.current_level, xp: xp.current, xpNeeded: xp.required,
+    weekDone: week.trainingDays, weekTarget: week.currentTarget, ...(testDays !== null ? { testDays } : {}),
+  };
+}
+
 function currentState(now: number) {
   const session = useSessionStore.getState();
+  const unit = useUserStore.getState().profile?.settings.units === 'metric' ? 'kg' : 'lb';
   const live = watchLive({
     active: session.active,
     title: session.title,
@@ -86,16 +111,19 @@ function currentState(now: number) {
       weighted: exercise.weighted,
       rest: session.restFor(exercise.exerciseId, exercise.key),
       requiredSets: exercise.requiredSets,
+      last: lastSetLabel(session.previous[exercise.exerciseId], exercise.kind, unit),
       sets: exercise.sets,
     })),
   }, now);
   return watchState({
-    unit: useUserStore.getState().profile?.settings.units === 'metric' ? 'kg' : 'lb',
+    unit,
     live,
     // Nothing else can start while a workout is open, so the list would only be noise.
     workouts: live ? [] : startableWorkouts(now),
     result: live ? null : result,
     notice,
+    // The home screen is not on show during a workout, and the snapshot stays small.
+    today: live ? null : today(now),
   });
 }
 
@@ -207,6 +235,22 @@ function apply(command: WatchCommand, now: number) {
       presentCommit(outcome);
       return;
     }
+    case 'undo': {
+      if (!session.active || session.startedAt !== command.session) return;
+      const set = session.exercises.find((item) => item.key === command.exKey)?.sets.find((item) => item.id === command.setId);
+      // Only ever un-ticks: a repeated or late undo must not log the set again.
+      if (set?.done) session.toggleSet(command.exKey, command.setId);
+      return;
+    }
+    case 'add': {
+      if (!session.active || session.startedAt !== command.session) return;
+      const exercise = session.exercises.find((item) => item.key === command.exKey);
+      if (!exercise) return;
+      // The watch shows at most this many sets of one exercise.
+      if (exercise.sets.length >= MAX_WATCH_SETS) return tell('That exercise has all the sets the watch can show. Add more on your iPhone.', now);
+      session.addSet(command.exKey);
+      return;
+    }
     case 'sync':
       return;
   }
@@ -264,9 +308,10 @@ export function initializeWatchLink() {
   useProgramStore.subscribe(changed);
   usePlanLibraryStore.subscribe(changed);
   useSubscriptionStore.subscribe(changed);
+  useExerciseLogStore.subscribe(changed);
   useUserStore.subscribe((next, previous) => {
     if (next.hasHydrated !== previous.hasHydrated) ready();
-    else if (next.profile?.settings.units !== previous.profile?.settings.units || next.progress.claimed_missions !== previous.progress.claimed_missions) changed();
+    else if (next.profile !== previous.profile || next.progress !== previous.progress) changed();
   });
   for (const store of [useSessionStore, useRoutineStore, useProgramStore, usePlanLibraryStore, useExerciseLogStore]) store.persist.onFinishHydration(ready);
   onWatchCommands(drain);

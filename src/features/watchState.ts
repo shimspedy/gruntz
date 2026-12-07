@@ -32,6 +32,8 @@ export interface WatchExercise {
   /** Seconds of rest after a set of this exercise. */
   rest: number;
   required: number;
+  /** What the athlete did on this exercise last time, ready to show: "185 lb × 8". */
+  last?: string;
   sets: WatchSet[];
 }
 
@@ -64,6 +66,20 @@ export interface WatchResult {
 
 export interface WatchNotice { at: number; text: string }
 
+/** The athlete's standing, for the watch's home screen. All of it is their own record. */
+export interface WatchToday {
+  streak: number;
+  level: number;
+  /** XP into the current level, and what the level needs. */
+  xp: number;
+  xpNeeded: number;
+  /** Training days this week against the weekly goal. */
+  weekDone: number;
+  weekTarget: number;
+  /** Days until the fitness test they entered, when one is ahead. */
+  testDays?: number;
+}
+
 export interface WatchState {
   v: number;
   unit: 'lb' | 'kg';
@@ -73,6 +89,8 @@ export interface WatchState {
   result: WatchResult | null;
   /** Why the last request from the watch did nothing. */
   notice: WatchNotice | null;
+  /** Absent from an older phone app; the watch then shows no summary. */
+  today?: WatchToday | null;
 }
 
 export interface WatchSessionView {
@@ -88,6 +106,7 @@ export interface WatchSessionView {
     weighted: boolean;
     rest: number;
     requiredSets: number;
+    last?: string;
     sets: WatchSet[];
   }[];
 }
@@ -117,6 +136,7 @@ export function watchLive(session: WatchSessionView, now: number): WatchLive | n
       weighted: exercise.weighted,
       rest: wholeTo(exercise.rest, MAX_REST_SECONDS),
       required: wholeTo(exercise.requiredSets, 99),
+      ...(exercise.last ? { last: clip(exercise.last, 40) } : {}),
       sets: exercise.sets.slice(0, MAX_SETS).map((set) => ({
         id: set.id,
         ...(set.warmup ? { warmup: true } : {}),
@@ -127,6 +147,39 @@ export function watchLive(session: WatchSessionView, now: number): WatchLive | n
         done: set.done,
       })),
     })),
+  };
+}
+
+/** "185 lb × 8", "12 reps", "0:45": the first working set of the last time, or nothing. */
+export function lastSetLabel(
+  previous: { unit?: 'lb' | 'kg'; reps?: number; weight?: number; seconds?: number; distance?: string }[] | undefined,
+  kind: WatchSetKind,
+  unit: 'lb' | 'kg',
+): string | undefined {
+  const set = previous?.[0];
+  if (!set) return undefined;
+  const weight = finite(set.weight) && set.weight > 0 ? `${Math.round(set.weight * 10) / 10} ${set.unit ?? unit}` : '';
+  let work = '';
+  if (kind === 'reps' && finite(set.reps) && set.reps > 0) work = weight ? String(Math.round(set.reps)) : `${Math.round(set.reps)} reps`;
+  else if (kind === 'time' && finite(set.seconds) && set.seconds > 0) {
+    const s = Math.round(set.seconds);
+    work = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  } else if (kind === 'distance' && set.distance) work = set.distance;
+  if (!work) return undefined;
+  return weight ? `${weight} × ${work}` : work;
+}
+
+function watchToday(today: WatchToday | null | undefined): WatchToday | null {
+  if (!today) return null;
+  const xpNeeded = Math.max(1, wholeTo(today.xpNeeded, 1e9));
+  return {
+    streak: wholeTo(today.streak, 100_000),
+    level: Math.max(1, wholeTo(today.level, 10_000)),
+    xp: Math.min(wholeTo(today.xp, 1e9), xpNeeded),
+    xpNeeded,
+    weekDone: wholeTo(today.weekDone, 7),
+    weekTarget: Math.max(1, wholeTo(today.weekTarget, 7)),
+    ...(finite(today.testDays) && Number.isInteger(today.testDays) && today.testDays >= 0 && today.testDays <= 365 ? { testDays: today.testDays } : {}),
   };
 }
 
@@ -143,6 +196,7 @@ export function watchState(input: Omit<WatchState, 'v' | 'workouts'> & { workout
       minutes: wholeTo(input.result.minutes, 1e6), personalRecords: wholeTo(input.result.personalRecords, 1e6),
     },
     notice: input.notice,
+    today: watchToday(input.today),
   };
 }
 
@@ -151,6 +205,10 @@ export type WatchCommand =
   | { id: string; t: 'start'; at: number; workout: string }
   | { id: string; t: 'finish'; at: number; session: number }
   | { id: string; t: 'rest'; at: number; session: number; action: 'skip' | 'add'; seconds: number }
+  /** Un-ticks a set logged by mistake. */
+  | { id: string; t: 'undo'; at: number; session: number; exKey: string; setId: string }
+  /** One more set on an exercise, copied from its last. */
+  | { id: string; t: 'add'; at: number; session: number; exKey: string }
   | { id: string; t: 'sync'; at: number };
 
 const text = (value: unknown, max: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= max;
@@ -188,6 +246,10 @@ export function parseWatchCommand(raw: unknown): WatchCommand | null {
     case 'rest':
       if (!finite(c.session) || (c.action !== 'skip' && c.action !== 'add')) return null;
       return { ...base, t: 'rest', session: c.session, action: c.action, seconds: c.action === 'add' && whole(c.seconds, -600, 600) ? c.seconds : 0 };
+    case 'undo':
+      return finite(c.session) && text(c.exKey, 300) && text(c.setId, 64) ? { ...base, t: 'undo', session: c.session, exKey: c.exKey, setId: c.setId } : null;
+    case 'add':
+      return finite(c.session) && text(c.exKey, 300) ? { ...base, t: 'add', session: c.session, exKey: c.exKey } : null;
     case 'sync':
       return { ...base, t: 'sync' };
     default:

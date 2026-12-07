@@ -9,6 +9,10 @@ import WatchKit
 final class PhoneLink: NSObject, ObservableObject {
     @Published private(set) var state: WatchState?
     @Published private(set) var pending: [String: PendingLog] = [:]
+    /// Sets un-ticked on the wrist that the phone has not confirmed yet: set ID to workout ID.
+    @Published private(set) var undone: [String: Double] = [:]
+    /// The exercise the phone has been asked to add a set to, while the answer is awaited.
+    @Published private(set) var adding: String?
     @Published private(set) var restEndsAt: Date?
     @Published private(set) var restTotal: TimeInterval = 0
     @Published private(set) var reachable = false
@@ -52,9 +56,10 @@ final class PhoneLink: NSObject, ObservableObject {
     /// The workout as the phone last described it, with sets logged here already ticked.
     var live: LiveWorkout? {
         guard var live = state?.live else { return nil }
-        guard !pending.isEmpty else { return live }
+        guard !pending.isEmpty || !undone.isEmpty else { return live }
         for e in live.exercises.indices {
             for s in live.exercises[e].sets.indices {
+                if undone[live.exercises[e].sets[s].id] == live.id { live.exercises[e].sets[s].done = false; continue }
                 guard let log = pending[live.exercises[e].sets[s].id], log.session == live.id else { continue }
                 live.exercises[e].sets[s].done = true
                 if let reps = log.reps { live.exercises[e].sets[s].reps = Double(reps) }
@@ -67,6 +72,7 @@ final class PhoneLink: NSObject, ObservableObject {
 
     var unit: String { state?.unit ?? "lb" }
     var workouts: [StartableWorkout] { state?.workouts ?? [] }
+    var today: TodaySummary? { state?.today }
     var result: WorkoutResult? { state?.result }
     var resting: Bool { (restEndsAt ?? .distantPast) > Date() }
 
@@ -85,6 +91,46 @@ final class PhoneLink: NSObject, ObservableObject {
         WKInterfaceDevice.current().play(.success)
         setRest(exercise.rest > 0 ? now.addingTimeInterval(TimeInterval(exercise.rest)) : nil, total: TimeInterval(exercise.rest))
         advance()
+    }
+
+    /// Takes back the last set ticked on an exercise. Kept and sent later when out of reach, like a log.
+    func undo(exercise: LiveExercise) {
+        guard let live = state?.live, let set = exercise.lastDone else { return }
+        if pending[set.id] != nil {
+            pending[set.id] = nil
+            savePending()
+        }
+        undone[set.id] = live.id
+        send(["t": "undo", "session": live.id, "exKey": exercise.key, "setId": set.id])
+        setRest(nil)
+        message = nil
+        WKInterfaceDevice.current().play(.click)
+    }
+
+    /// One more set. The phone makes it, so it needs the phone now.
+    func addSet(to exercise: LiveExercise) {
+        guard let live = state?.live else { return }
+        guard WCSession.default.activationState == .activated, WCSession.default.isReachable else {
+            message = "Can’t reach your iPhone. Add the set when it is nearby."
+            return
+        }
+        adding = exercise.key
+        message = nil
+        send(["t": "add", "session": live.id, "exKey": exercise.key], durable: false)
+        wait(seconds: 10) { [weak self] in
+            guard let self, self.adding != nil else { return }
+            self.adding = nil
+            self.message = "Your iPhone didn’t answer. Add the set in Gruntz on your iPhone."
+        }
+    }
+
+    /// Moves to the exercise before or after the one on screen.
+    func step(_ by: Int) {
+        guard let count = state?.live?.exercises.count, count > 1 else { return }
+        let next = min(max(0, exerciseIndex + by), count - 1)
+        guard next != exerciseIndex else { return }
+        exerciseIndex = next
+        WKInterfaceDevice.current().play(.click)
     }
 
     func skipRest() {
@@ -225,6 +271,8 @@ final class PhoneLink: NSObject, ObservableObject {
         // Only a short gap counts, so a phone whose clock was set back is not ignored for long.
         if let at = next.at, let last = state?.at, at < last, last - at < 600_000 { return }
         let previous = state?.live?.id
+        var previousSets: [String: Int] = [:]
+        for exercise in state?.live?.exercises ?? [] { previousSets[exercise.key] = exercise.sets.count }
         state = next
         if let data = try? JSONEncoder().encode(next) { UserDefaults.standard.set(data, forKey: Self.stateKey) }
         if let live = next.live {
@@ -242,6 +290,13 @@ final class PhoneLink: NSObject, ObservableObject {
                 return !(reachable && now.timeIntervalSince(waitingSince) > 20)
             }
             if kept != pending { pending = kept; savePending() }
+            // An undo is settled once the phone shows the set un-ticked, or no longer has it.
+            let waiting = undone.filter { id, session in session == live.id && done[id] == true }
+            if waiting != undone { undone = waiting }
+            if let key = adding, let before = previousSets[key], (live.exercises.first { $0.key == key }?.sets.count ?? 0) > before {
+                adding = nil
+                waitTask?.cancel()
+            }
             if previous != live.id {
                 exerciseIndex = min(max(0, live.index), max(0, live.exercises.count - 1))
                 inSession = true
@@ -256,6 +311,8 @@ final class PhoneLink: NSObject, ObservableObject {
             starting = nil
         } else {
             if !pending.isEmpty { pending = [:]; savePending() }
+            if !undone.isEmpty { undone = [:] }
+            adding = nil
             setRest(nil)
             exerciseIndex = 0
             if finishing {
@@ -263,10 +320,11 @@ final class PhoneLink: NSObject, ObservableObject {
                 waitTask?.cancel()
             }
         }
-        if let notice = next.notice, notice.at >= lastRequestAt - 1000, starting != nil || finishing {
+        if let notice = next.notice, notice.at >= lastRequestAt - 1000, starting != nil || finishing || adding != nil {
             message = notice.text
             starting = nil
             finishing = false
+            adding = nil
             waitTask?.cancel()
         }
     }

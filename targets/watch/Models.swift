@@ -9,6 +9,8 @@ struct WatchState: Codable, Equatable {
     var workouts: [StartableWorkout]
     var result: WorkoutResult?
     var notice: PhoneNotice?
+    /// The athlete's standing for the home screen. Absent from an older phone app.
+    var today: TodaySummary?
     /// When the phone sent this, in milliseconds. Absent from an older phone app.
     var at: Double?
 }
@@ -34,9 +36,13 @@ struct LiveExercise: Codable, Equatable, Identifiable {
     var weighted: Bool
     var rest: Int
     var required: Int
+    /// What was done on this exercise last time, as the phone words it.
+    var last: String?
     var sets: [LiveSet]
 
     var id: String { key }
+    /// The most recent set ticked, the one an undo takes back.
+    var lastDone: LiveSet? { sets.last { $0.done } }
     var workingDone: Int { sets.filter { $0.done && $0.warmup != true }.count }
     var isDone: Bool { workingDone >= required }
     var nextSet: LiveSet? { sets.first { !$0.done } }
@@ -72,6 +78,16 @@ struct WorkoutResult: Codable, Equatable {
     var sets: Double
     var minutes: Double
     var personalRecords: Double
+}
+
+struct TodaySummary: Codable, Equatable {
+    var streak: Int
+    var level: Int
+    var xp: Int
+    var xpNeeded: Int
+    var weekDone: Int
+    var weekTarget: Int
+    var testDays: Int?
 }
 
 struct PhoneNotice: Codable, Equatable {
