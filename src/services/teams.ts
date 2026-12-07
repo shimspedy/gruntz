@@ -185,6 +185,9 @@ export async function fetchMyTeams(): Promise<TeamResult<Team[]>> {
         ptNote: typeof (team as { pt_note?: unknown }).pt_note === 'string' ? (team as { pt_note: string }).pt_note : '',
         ptSupported: extended };
     });
+    // The account may have left while this was in flight: its team must not be cached again.
+    const still = await signedInUserId();
+    if (!still.ok || still.value !== user.value) return fail('signed-out');
     // Cached so a finished workout knows whether there is a team to update without asking the network.
     useReadinessStore.getState().setTeam(value[0].name, value[0].inviteCode, value.length);
     useTeamInboxStore.getState().setTeamIds(value.map((team) => team.id));

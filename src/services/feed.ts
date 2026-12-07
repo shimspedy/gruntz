@@ -92,6 +92,12 @@ export const noteFeedChanged = (): void => { changeStamp += 1; };
 
 /** Posts already fetched, so opening one does not need another round trip. */
 const cache = new Map<string, FeedPost>();
+/**
+ * Bumped whenever the cache is emptied for a departing account. A fetch that started
+ * before then must not write its answer afterwards: it was fetched for the account
+ * that left, and would be shown to the next one (audit run-26).
+ */
+let cacheEpoch = 0;
 export const cachedPost = (id: string): FeedPost | undefined => cache.get(id);
 export function cachePosts(posts: FeedPost[]): void {
   for (const post of posts) cache.set(post.id, post);
@@ -181,6 +187,7 @@ async function call(fn: string, args: Record<string, unknown>): Promise<FeedResu
  * drops an account: sign-out, a forced sign-out, account deletion, erase and restore.
  */
 export async function clearFeedState(): Promise<void> {
+  cacheEpoch += 1;
   cache.clear();
   noteFeedChanged();
   try { await AsyncStorage.removeItem(LAST_WORKOUT_KEY); } catch { /* the sweep or next write replaces it */ }
@@ -212,11 +219,13 @@ export async function fetchFeed(mode: FeedMode, onScreen: FeedPost[]): Promise<F
     if (onScreen.length) return { ok: true, value: [] };
     return { ok: true, value: mode === 'following' ? demoFeed.posts.filter((post) => post.isFollowing || post.isMine) : demoFeed.posts };
   }
+  const epoch = cacheEpoch;
   const result = mode === 'following'
     ? await call('feed_following_page', { p_before: oldest(onScreen), p_limit: PAGE_SIZE })
     : await call('feed_page', { p_offset: onScreen.length, p_limit: PAGE_SIZE });
   if (!result.ok) return result;
   const posts = await toPosts((result.value ?? []) as PostRow[]);
+  if (epoch !== cacheEpoch) return fail('signed-out');
   cachePosts(posts);
   return { ok: true, value: posts };
 }
@@ -232,9 +241,11 @@ export async function fetchPost(postId: string): Promise<FeedResult<FeedPost>> {
   const known = cache.get(postId);
   if (known) return { ok: true, value: known };
   if (__DEV__ && demoFeed) return { ok: false, reason: 'not-found' };
+  const epoch = cacheEpoch;
   const result = await call('feed_post', { p_post_id: postId });
   if (!result.ok) return result;
   const [post] = await toPosts((result.value ?? []) as PostRow[]);
+  if (epoch !== cacheEpoch) return fail('signed-out');
   if (!post) return { ok: false, reason: 'not-found' };
   cachePosts([post]);
   return { ok: true, value: post };
@@ -245,9 +256,11 @@ export const ATHLETE_PAGE_SIZE = 30;
 /** One athlete's posts, newest first; pass what is already on screen for the next page. */
 export async function fetchAthletePosts(userId: string, onScreen: FeedPost[] = []): Promise<FeedResult<FeedPost[]>> {
   if (__DEV__ && demoFeed) return { ok: true, value: onScreen.length ? [] : demoFeed.posts.filter((post) => post.userId === userId || (userId === 'me' && post.isMine)) };
+  const epoch = cacheEpoch;
   const result = await call('feed_by_athlete', { p_user_id: userId, p_before: oldest(onScreen) });
   if (!result.ok) return result;
   const posts = await toPosts((result.value ?? []) as PostRow[]);
+  if (epoch !== cacheEpoch) return fail('signed-out');
   cachePosts(posts);
   return { ok: true, value: posts };
 }

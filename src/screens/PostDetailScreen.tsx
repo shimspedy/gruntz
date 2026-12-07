@@ -59,12 +59,17 @@ export default function PostDetailScreen() {
     setLookup('loading');
     const result = await fetchPost(postId);
     if (!alive.current) return;
-    if (result.ok) { setPost(result.value); setLookup('idle'); } else setLookup(result.reason === 'not-found' ? 'missing' : 'failed');
+    if (result.ok) { setPost(result.value); setLookup('idle'); } else setLookup(result.reason === 'not-found' || result.reason === 'signed-out' ? 'missing' : 'failed');
   }, [postId]);
 
   useEffect(() => {
     if (signedIn && !post && lookup === 'idle') void find();
   }, [signedIn, post, lookup, find]);
+
+  // Whatever was on screen belonged to the account that left.
+  useEffect(() => {
+    if (!signedIn) { setPost(undefined); setComments(null); setLookup('idle'); }
+  }, [signedIn]);
 
   const update = (next: FeedPost) => { setPost(next); cachePosts([next]); };
 

@@ -398,3 +398,39 @@ test('feed: posting and commenting need the community rules accepted once per ac
   user = null;
   assert.equal(await ensureFeedRulesAccepted(), false, 'signed out cannot post');
 });
+
+test('feed: a post fetched for an account that leaves mid-request is not cached for the next one (audit run-26)', async () => {
+  const { createLoader } = require('./workout-test-utils.cjs');
+  let release;
+  const row = {
+    id: 'p9', user_id: 'u1', display_name: 'Author', level: 3, rank: 'Recruit', avatar_version: 0, kind: 'text', body: 'followers only',
+    audience: 'followers', workout_title: null, workout_minutes: null, workout_sets: null, workout_records: null, photo_path: null,
+    created_at: '2026-12-07T00:00:00.000Z', reactions: {}, my_reaction: null, comment_count: 0, is_mine: false, is_following: true, author_followable: true,
+  };
+  const supabase = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'viewer' } } } }) },
+    rpc: () => new Promise((resolve) => { release = () => resolve({ data: [row], error: null }); }),
+    storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) },
+  };
+  const feed = createLoader({
+    '@react-native-async-storage/async-storage': { __esModule: true, default: { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} } },
+    './supabaseClient': { getSupabase: () => supabase },
+    'expo-image': { Image: { clearMemoryCache: async () => {}, clearDiskCache: async () => {} } },
+  })('src/services/feed.ts');
+
+  const pending = feed.fetchPost('p9');
+  await new Promise((resolve) => setImmediate(resolve));
+  await feed.clearFeedState();
+  release();
+  const late = await pending;
+  assert.equal(late.ok, false);
+  assert.equal(feed.cachedPost('p9'), undefined);
+
+  // With nobody leaving, the same request is answered and cached.
+  const again = feed.fetchPost('p9');
+  await new Promise((resolve) => setImmediate(resolve));
+  release();
+  const ok = await again;
+  assert.equal(ok.ok, true);
+  assert.equal(feed.cachedPost('p9').body, 'followers only');
+});
