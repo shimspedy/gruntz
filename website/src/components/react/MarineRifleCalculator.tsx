@@ -13,14 +13,14 @@ export default function MarineRifleCalculator() {
         <label className="grid gap-1.5">
           <span className="text-sm font-medium text-bone-2">Destroys</span>
           <input inputMode="numeric" value={destroys} onChange={(e) => setDestroys(e.target.value.replace(/[^\d]/g, '').slice(0, 2))} placeholder={`0–${R.maxDestroys}`}
-            className="h-11 w-32 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] tabular-nums text-bone outline-none focus:border-accent" />
+            className="h-11 w-32 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] tabular-nums text-bone focus:border-accent" />
           <span className="text-[13px] text-bone-3">Targets destroyed across the scored stages, out of {R.maxDestroys}</span>
         </label>
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-bone-2">Drill types passed</legend>
           <div className="inline-flex rounded-xl border border-bone/15 bg-ink-3 p-1">
             {[0, 1, 2, 3].map((n) => (
-              <label key={n} className={`cursor-pointer rounded-lg px-4 py-2 text-[15px] tabular-nums transition-colors duration-150 ${drills === n ? 'bg-bone text-ink' : 'text-bone-2 hover:text-bone'}`}>
+              <label key={n} className={`seg-option cursor-pointer rounded-lg px-4 py-2 text-[15px] tabular-nums transition-colors duration-150 ${drills === n ? 'bg-bone text-ink' : 'text-bone-2 hover:text-bone'}`}>
                 <input type="radio" name="drills" checked={drills === n} onChange={() => setDrills(n)} className="sr-only" />{n}
               </label>
             ))}

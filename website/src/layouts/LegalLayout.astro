@@ -9,12 +9,14 @@ interface Props {
   description: string;
   kicker?: string;
   updated?: string;
+  /** For pages that are a landing spot for a link, not something to find in search. */
+  noindex?: boolean;
 }
 
-const { title, description, kicker = 'Legal', updated = site.updated } = Astro.props as Props;
+const { title, description, kicker = 'Legal', updated = site.updated, noindex = false } = Astro.props as Props;
 ---
 
-<BaseLayout title={`${title} | ${site.name}`} description={description}>
+<BaseLayout title={`${title} | ${site.name}`} description={description} noindex={noindex}>
   <Header />
   <main id="main">
     <section class="border-b border-bone/10">

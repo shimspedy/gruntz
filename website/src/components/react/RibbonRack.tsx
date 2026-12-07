@@ -121,7 +121,7 @@ export default function RibbonRack({ awards, branch, total }: Props) {
         <label className="grid gap-1">
           <span className="text-sm font-medium text-bone-2">Find a ribbon</span>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Search ${drawable.length} ribbons`}
-            className="h-11 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] text-bone outline-none focus:border-accent" />
+            className="h-11 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] text-bone focus:border-accent" />
         </label>
         {total && total > drawable.length ? (
           <p className="mt-2 text-[13px] leading-5 text-bone-3">{drawable.length} of {total} ribbons can be drawn so far. The rest are listed below and are added as their official stripe patterns are confirmed.</p>

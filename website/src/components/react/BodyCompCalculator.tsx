@@ -16,7 +16,7 @@ function Field({ label, value, onChange, unit, hint }: { label: string; value: s
       <span className="text-sm font-medium text-bone-2">{label}</span>
       <span className="flex items-center gap-2">
         <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, '').slice(0, 5))}
-          className="h-11 w-28 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] tabular-nums text-bone outline-none focus:border-accent" />
+          className="h-11 w-28 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] tabular-nums text-bone focus:border-accent" />
         <span className="text-sm text-bone-3">{unit}</span>
       </span>
       {hint ? <span className="text-[13px] text-bone-3">{hint}</span> : null}
@@ -43,7 +43,7 @@ export default function BodyCompCalculator({ branch }: { branch: string }) {
   }, [branch]);
 
   if (failed) return <p className="text-bone-2">The calculator could not load. The full standards are below.</p>;
-  if (!standard) return <p className="text-bone-2" aria-live="polite">Loading the calculator…</p>;
+  if (!standard) return <p className="text-bone-2" aria-live="polite"><span className="[html:not(.js)_&]:hidden">Loading the calculator…</span><span className="hidden [html:not(.js)_&]:inline">The calculator needs JavaScript. The full chart is below.</span></p>;
 
   const num = (s: string) => (s.trim() ? Number(s) : NaN);
   const age = Math.min(99, Math.max(17, Math.round(num(v.age) || 0)));
@@ -80,7 +80,7 @@ export default function BodyCompCalculator({ branch }: { branch: string }) {
           <legend className="mb-2 text-sm font-medium text-bone-2">Sex</legend>
           <div className="inline-flex rounded-xl border border-bone/15 bg-ink-3 p-1">
             {(['male', 'female'] as Sex[]).map((s) => (
-              <label key={s} className={`cursor-pointer rounded-lg px-4 py-2 text-[15px] transition-colors duration-150 ${sex === s ? 'bg-bone text-ink' : 'text-bone-2 hover:text-bone'}`}>
+              <label key={s} className={`seg-option cursor-pointer rounded-lg px-4 py-2 text-[15px] transition-colors duration-150 ${sex === s ? 'bg-bone text-ink' : 'text-bone-2 hover:text-bone'}`}>
                 <input type="radio" name="sex" value={s} checked={sex === s} onChange={() => setSex(s)} className="sr-only" />
                 {s === 'male' ? 'Male' : 'Female'}
               </label>
@@ -112,7 +112,7 @@ export default function BodyCompCalculator({ branch }: { branch: string }) {
                   {screen.minLb ? `${screen.minLb}–` : 'Up to '}{screen.maxLb} lb
                 </p>
                 <p className="mt-1 text-[15px] text-bone-2">
-                  {overWeight == null ? 'Allowed at this height.' : overWeight ? 'Over the screening weight: a body fat check applies.' : 'Within the screening weight.'}
+                  {overWeight == null ? 'Allowed at this height.' : overWeight ? 'Over the screening weight: a body fat check applies.' : screen.minLb && weight < screen.minLb ? 'Under the minimum weight for this height.' : 'Within the screening weight.'}
                 </p>
               </>
             ) : <p className="mt-2 text-[15px] text-bone-3">Enter a height on the chart to see the screening weight.</p>}

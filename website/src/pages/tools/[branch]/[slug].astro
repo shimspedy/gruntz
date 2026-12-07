@@ -127,7 +127,7 @@ const sexLabel = (s: Sex | 'any') => (s === 'male' ? 'Men' : s === 'female' ? 'W
           {test.slots.flatMap((slot) => slot.options).map((event) => sexes.map((sex) => {
             const c = chart(event, sex);
             return c.points.length ? (
-              <details class="group rounded-2xl border border-bone/10 bg-ink-2">
+              <details class="group min-w-0 rounded-2xl border border-bone/10 bg-ink-2">
                 <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[17px] font-semibold">
                   <span>{event.name}{test.bySex ? ` · ${sexLabel(sex)}` : ''}</span>
                   <span class="stamp transition-transform duration-150 group-open:rotate-45" aria-hidden="true">+</span>
@@ -189,7 +189,7 @@ const sexLabel = (s: Sex | 'any') => (s === 'male' ? 'Men' : s === 'female' ? 'W
             {(['male', 'female'] as Sex[]).filter((s) => standard.heightWeight.some((t) => t.sex === s)).map((sex) => {
               const t = hwTable(sex);
               return (
-                <details class="group rounded-2xl border border-bone/10 bg-ink-2" open={sex === 'male'}>
+                <details class="group min-w-0 rounded-2xl border border-bone/10 bg-ink-2" open={sex === 'male'}>
                   <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-[17px] font-semibold">
                     <span>{sexLabel(sex)}</span>
                     <span class="stamp transition-transform duration-150 group-open:rotate-45" aria-hidden="true">+</span>

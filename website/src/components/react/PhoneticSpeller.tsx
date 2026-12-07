@@ -13,7 +13,7 @@ export default function PhoneticSpeller({ letters, digits }: Props) {
         <span className="text-sm font-medium text-bone-2">Spell it out</span>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Type a name or callsign, e.g. GRUNTZ 6"
           autoCapitalize="characters" autoComplete="off" spellCheck={false}
-          className="h-12 w-full rounded-xl border border-bone/15 bg-ink-3 px-4 text-[17px] text-bone outline-none focus:border-accent" />
+          className="h-12 w-full rounded-xl border border-bone/15 bg-ink-3 px-4 text-[17px] text-bone focus:border-accent" />
       </label>
       <ol className="mt-4 flex min-h-[44px] flex-wrap gap-2" aria-live="polite">
         {chars.map((c, i) => {

@@ -9,7 +9,7 @@ function Num({ label, value, onChange, hint }: { label: string; value: string; o
     <label className="grid gap-1.5">
       <span className="text-sm font-medium text-bone-2">{label}</span>
       <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.]/g, '').slice(0, 5))}
-        className="h-11 w-28 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] tabular-nums text-bone outline-none focus:border-accent" />
+        className="h-11 w-28 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] tabular-nums text-bone focus:border-accent" />
       {hint ? <span className="text-[13px] leading-5 text-bone-3">{hint}</span> : null}
     </label>
   );
@@ -43,7 +43,7 @@ export default function JepesCalculator() {
           <legend className="mb-2 text-sm font-medium text-bone-2">Your rank</legend>
           <div className="inline-flex rounded-xl border border-bone/15 bg-ink-3 p-1">
             {(Object.keys(J.mcmapPoints) as JepesRank[]).map((k) => (
-              <label key={k} className={`cursor-pointer rounded-lg px-4 py-2 text-[15px] transition-colors duration-150 ${rank === k ? 'bg-bone text-ink' : 'text-bone-2 hover:text-bone'}`}>
+              <label key={k} className={`seg-option cursor-pointer rounded-lg px-4 py-2 text-[15px] transition-colors duration-150 ${rank === k ? 'bg-bone text-ink' : 'text-bone-2 hover:text-bone'}`}>
                 <input type="radio" name="rank" checked={rank === k} onChange={() => { setRank(k); setBelt(J.mcmapPoints[k][0]?.code ?? ''); }} className="sr-only" />{k}
               </label>
             ))}
@@ -58,7 +58,7 @@ export default function JepesCalculator() {
           </div>
           <label className="mt-4 grid gap-1.5">
             <span className="text-sm font-medium text-bone-2">MCMAP belt</span>
-            <select value={belt} onChange={(e) => setBelt(e.target.value)} className="h-11 max-w-sm rounded-xl border border-bone/15 bg-ink-3 px-3 text-[15px] text-bone outline-none focus:border-accent">
+            <select value={belt} onChange={(e) => setBelt(e.target.value)} className="h-11 max-w-sm rounded-xl border border-bone/15 bg-ink-3 px-3 text-[15px] text-bone focus:border-accent">
               {belts.map((b) => <option key={b.code} value={b.code}>{b.belt} ({b.points} pts)</option>)}
             </select>
           </label>
@@ -73,7 +73,7 @@ export default function JepesCalculator() {
           </div>
           <label className="mt-4 grid gap-1.5">
             <span className="text-sm font-medium text-bone-2">Degree</span>
-            <select value={degree} onChange={(e) => setDegree(e.target.value as typeof degree)} className="h-11 max-w-xs rounded-xl border border-bone/15 bg-ink-3 px-3 text-[15px] text-bone outline-none focus:border-accent">
+            <select value={degree} onChange={(e) => setDegree(e.target.value as typeof degree)} className="h-11 max-w-xs rounded-xl border border-bone/15 bg-ink-3 px-3 text-[15px] text-bone focus:border-accent">
               <option value="none">None</option><option value="associate">Associate (10)</option><option value="bachelor">Bachelor’s (20)</option>
             </select>
           </label>
@@ -101,6 +101,7 @@ export default function JepesCalculator() {
               </li>
             ))}
           </ul>
+          {rows.reduce((sum, x) => sum + x.pts, 0) > r.total ? <p className="mt-3 text-[13px] leading-5 text-bone-2">The total is capped at {J.maxScore.toLocaleString('en-US')}.</p> : null}
           <p className="mt-5 text-[13px] leading-5 text-bone-3">Unofficial estimate. Percentiles come from HQMC tables that change each year; use the ones in your record. MCTFS holds your official score.</p>
         </div>
       </aside>

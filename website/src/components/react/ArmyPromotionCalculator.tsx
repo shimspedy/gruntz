@@ -14,7 +14,7 @@ function Num({ label, value, onChange, hint, max }: { label: string; value: stri
     <label className="grid gap-1.5">
       <span className="text-sm font-medium text-bone-2">{label}</span>
       <input inputMode="numeric" value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d]/g, '').slice(0, max != null ? String(max).length + 1 : 4))}
-        className="h-11 w-32 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] tabular-nums text-bone outline-none focus:border-accent" />
+        className="h-11 w-32 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] tabular-nums text-bone focus:border-accent" />
       {hint ? <span className="text-[13px] text-bone-3">{hint}</span> : null}
     </label>
   );
@@ -34,6 +34,7 @@ export default function ArmyPromotionCalculator() {
   const cap = (x: number, m: number) => Math.min(x, m);
 
   const table = P.weapons[grade][form] ?? P.weapons[grade][0];
+  const maxHits = Math.max(...table.rows.map(([, hi]) => hi));
   const weapons = v.hits ? cap(lookup(table.rows, n(v.hits)), part('military-training', 0).max[grade]) : 0;
   const aft = v.aft ? lookup(P.aftPoints, n(v.aft)) : 0;
   const training = cap(weapons + aft, cat('military-training').max[grade]);
@@ -62,7 +63,7 @@ export default function ArmyPromotionCalculator() {
           <legend className="mb-2 text-sm font-medium text-bone-2">Promotion to</legend>
           <div className="inline-flex rounded-xl border border-bone/15 bg-ink-3 p-1">
             {(['SGT', 'SSG'] as PromotionGrade[]).map((g) => (
-              <label key={g} className={`cursor-pointer rounded-lg px-4 py-2 text-[15px] transition-colors duration-150 ${grade === g ? 'bg-bone text-ink' : 'text-bone-2 hover:text-bone'}`}>
+              <label key={g} className={`seg-option cursor-pointer rounded-lg px-4 py-2 text-[15px] transition-colors duration-150 ${grade === g ? 'bg-bone text-ink' : 'text-bone-2 hover:text-bone'}`}>
                 <input type="radio" name="grade" checked={grade === g} onChange={() => setGrade(g)} className="sr-only" />{g}
               </label>
             ))}
@@ -74,12 +75,12 @@ export default function ArmyPromotionCalculator() {
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <label className="grid min-w-0 gap-1.5 sm:col-span-2">
               <span className="text-sm font-medium text-bone-2">Weapons qualification scorecard</span>
-              <select value={form} onChange={(e) => setForm(Number(e.target.value))} className="h-11 w-full min-w-0 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[15px] text-bone outline-none focus:border-accent">
+              <select value={form} onChange={(e) => { setForm(Number(e.target.value)); setV((s) => ({ ...s, hits: '' })); }} className="h-11 w-full min-w-0 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[15px] text-bone focus:border-accent">
                 {P.weapons[grade].map((t, i) => <option key={t.form} value={i}>{t.weapons} ({t.form})</option>)}
               </select>
             </label>
-            <Num label="Hits" value={v.hits} onChange={set('hits')} hint={`${weapons} points`} />
-            <Num label="Last record AFT total" value={v.aft} onChange={set('aft')} hint={`${aft} points (all events passed)`} max={500} />
+            <Num label="Hits" value={v.hits} onChange={set('hits')} hint={v.hits && n(v.hits) > maxHits ? `This scorecard has ${maxHits} targets` : `${weapons} points`} />
+            <Num label="Last record AFT total" value={v.aft} onChange={set('aft')} hint={v.aft && n(v.aft) > 500 ? 'The AFT total is 500 at most' : `${aft} points (all events passed)`} max={500} />
           </div>
         </div>
 
@@ -104,7 +105,7 @@ export default function ArmyPromotionCalculator() {
           </div>
           <label className="mt-4 grid gap-1.5">
             <span className="text-sm font-medium text-bone-2">Airborne advantage</span>
-            <select value={bonus} onChange={(e) => setBonus(Number(e.target.value))} className="h-11 w-full min-w-0 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[15px] text-bone outline-none focus:border-accent">
+            <select value={bonus} onChange={(e) => setBonus(Number(e.target.value))} className="h-11 w-full min-w-0 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[15px] text-bone focus:border-accent">
               <option value={-1}>None</option>
               {P.bonuses.map((b, i) => <option key={b.name} value={i}>{b.name} (+{b.points})</option>)}
             </select>

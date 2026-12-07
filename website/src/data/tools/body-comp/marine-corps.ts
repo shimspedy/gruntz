@@ -48,7 +48,8 @@ export function marineTapeBodyFat(sex: Sex, circumferenceValueIn: number, height
     sex === 'male'
       ? 86.01 * Math.log10(circumferenceValueIn) - 70.041 * Math.log10(heightIn) + 36.76
       : 163.205 * Math.log10(circumferenceValueIn) - 97.684 * Math.log10(heightIn) - 78.387;
-  return Math.round(pct);
+  // Measurements far off the printed tables give a negative figure; that is not a body fat.
+  return pct > 0 ? Math.round(pct) : null;
 }
 
 /**

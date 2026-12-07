@@ -62,6 +62,8 @@ export type TestResult = {
   total: number;
   passing: boolean | null;
   className: string | null;
+  /** The passing total, when every event minimum is met and only the total falls short. */
+  shortOfTotal: number | null;
 };
 
 /** Scores a whole test. `entries` maps slot id to the chosen event id and the performance. */
@@ -76,8 +78,10 @@ export function scoreTest(test: FitnessTest, sex: Sex, age: number, entries: Rec
   const passLine = test.passingTotal?.find((p) => (p.sex === 'any' || p.sex === sex) && age >= p.ageMin && age <= p.ageMax);
   const minimumsMet = slots.every((s) => s.meetsMinimum !== false);
   const passing = passLine ? total >= passLine.points && minimumsMet : slots.some((s) => s.meetsMinimum !== null) ? minimumsMet : null;
-  const className = test.classes?.find((c) => total >= c.min)?.label ?? null;
-  return { slots, total, passing, className };
+  // A class is earned only by a passing test: a failed event minimum fails it whatever the total.
+  const className = passing === false ? null : test.classes?.find((c) => total >= c.min)?.label ?? null;
+  const shortOfTotal = passLine && minimumsMet && total < passLine.points ? passLine.points : null;
+  return { slots, total, passing, className, shortOfTotal };
 }
 
 // ─── Body composition ───────────────────────────────────────────────────────────

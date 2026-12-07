@@ -46,9 +46,9 @@ export default function FeatureTabs({ features, label, screenAlt, note }: Featur
         <p className="mt-6 max-w-[52ch] text-[13px] leading-5 text-bone-3">{note}</p>
       </div>
 
-      <div className="relative flex min-h-[560px] items-center justify-center overflow-hidden rounded-[20px] border border-bone/10 bg-ink-2 px-6 py-10 sm:min-h-[680px]">
+      <div className="relative grid overflow-hidden rounded-[20px] border border-bone/10 bg-ink-2 lg:min-h-[680px]">
         {features.map((f, i) => (
-          <Tabs.Content key={f.name} value={`f${i}`} forceMount className="absolute inset-0 flex flex-col items-center justify-center gap-6 px-6 py-10 transition-opacity duration-300 ease-out data-[state=inactive]:pointer-events-none data-[state=inactive]:opacity-0">
+          <Tabs.Content key={f.name} value={`f${i}`} forceMount className="col-start-1 row-start-1 flex flex-col items-center justify-center gap-6 px-6 py-10 transition-opacity duration-300 ease-out data-[state=inactive]:pointer-events-none data-[state=inactive]:opacity-0">
             <div className="lg:hidden max-w-[40ch] text-center">
               <p className="text-lg font-semibold leading-snug">{f.headline}</p>
               <p className="mt-2 text-[15px] leading-relaxed text-bone-2">{f.copy}</p>

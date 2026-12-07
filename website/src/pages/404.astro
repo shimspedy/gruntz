@@ -3,6 +3,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import SiteSearch from '../components/react/SiteSearch';
+import InlineCta from '../components/InlineCta.astro';
 import { siteSearchProps } from '../i18n/search';
 
 // Netlify shows this page for any address that does not exist, so every link starts at the root.
@@ -40,6 +41,8 @@ const links = [
           </li>
         ))}
       </ul>
+
+      <InlineCta class="mt-14" placement="404" title="Train with Gruntz" sub="Daily PT, run and ruck tracking, and fitness-test progress for all six branches. Not affiliated with the DoD; built by a former U.S. Marine." />
     </div>
   </main>
   <Footer />

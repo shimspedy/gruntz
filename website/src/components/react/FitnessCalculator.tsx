@@ -21,7 +21,13 @@ function display(event: FitnessEvent, value: number | null): string {
 
 function readValue(event: FitnessEvent, text: string): number | null {
   if (!text.trim()) return null;
-  if (event.unit === 'seconds') return parseTime(text);
+  // A time needs its colon and two-digit seconds. A bare "24" (meaning 24 minutes) was read
+  // as 24 seconds and scored the maximum, and "9:5" as 9:05.
+  if (event.unit === 'seconds') {
+    if (!/^\d{1,3}(:\d{2}){1,2}$/.test(text.trim())) return null;
+    const seconds = parseTime(text);
+    return seconds && seconds > 0 ? seconds : null;
+  }
   const n = Number(text);
   if (!Number.isFinite(n) || n < 0) return null;
   // Waist-to-height is cut (not rounded) to two decimals before the chart is read.
@@ -45,7 +51,9 @@ export default function FitnessCalculator({ branch, testId }: Props) {
     }).catch(() => setFailed(true));
   }, [branch, testId]);
 
-  const age = Math.min(99, Math.max(17, Math.round(Number(ageText) || 0)));
+  const ageTyped = Math.round(Number(ageText) || 0);
+  const ageValid = ageTyped >= 17 && ageTyped <= 99;
+  const age = Math.min(99, Math.max(17, ageTyped));
   const eventFor = (slotId: string) => {
     const slot = test?.slots.find((s) => s.id === slotId);
     return slot?.options.find((o) => o.id === chosen[slotId]) ?? slot?.options[0];
@@ -63,7 +71,7 @@ export default function FitnessCalculator({ branch, testId }: Props) {
   }, [test, sex, age, chosen, inputs]);
 
   if (failed) return <p className="text-bone-2">The calculator could not load. The full score chart is below.</p>;
-  if (!test || !result) return <p className="text-bone-2" aria-live="polite">Loading the calculator…</p>;
+  if (!test || !result) return <p className="text-bone-2" aria-live="polite"><span className="[html:not(.js)_&]:hidden">Loading the calculator…</span><span className="hidden [html:not(.js)_&]:inline">The calculator needs JavaScript. The full chart is below.</span></p>;
 
   const anyInput = Object.values(inputs).some((v) => v.trim());
   return (
@@ -75,7 +83,7 @@ export default function FitnessCalculator({ branch, testId }: Props) {
               <legend className="mb-2 text-sm font-medium text-bone-2">Sex</legend>
               <div className="inline-flex rounded-xl border border-bone/15 bg-ink-3 p-1">
                 {(['male', 'female'] as Sex[]).map((s) => (
-                  <label key={s} className={`cursor-pointer rounded-lg px-4 py-2 text-[15px] transition-colors duration-150 ${sex === s ? 'bg-bone text-ink' : 'text-bone-2 hover:text-bone'}`}>
+                  <label key={s} className={`seg-option cursor-pointer rounded-lg px-4 py-2 text-[15px] transition-colors duration-150 ${sex === s ? 'bg-bone text-ink' : 'text-bone-2 hover:text-bone'}`}>
                     <input type="radio" name="sex" value={s} checked={sex === s} onChange={() => setSex(s)} className="sr-only" />
                     {s === 'male' ? 'Male' : 'Female'}
                   </label>
@@ -86,7 +94,9 @@ export default function FitnessCalculator({ branch, testId }: Props) {
           <label className="grid gap-2">
             <span className="text-sm font-medium text-bone-2">Age</span>
             <input inputMode="numeric" value={ageText} onChange={(e) => setAgeText(e.target.value.replace(/[^\d]/g, '').slice(0, 2))}
-              className="h-11 w-28 rounded-xl border border-bone/15 bg-ink-3 px-3 text-[16px] tabular-nums text-bone outline-none focus:border-accent" />
+              aria-invalid={!ageValid}
+              className={`h-11 w-28 rounded-xl border bg-ink-3 px-3 text-[16px] tabular-nums text-bone focus:border-accent ${ageValid ? 'border-bone/15' : 'border-red-400/70'}`} />
+            {ageValid ? null : <span className="text-warn text-[13px]">Enter your age, 17 to 99. Scored as {age} until then.</span>}
           </label>
         </div>
 
@@ -101,10 +111,14 @@ export default function FitnessCalculator({ branch, testId }: Props) {
             <div key={slot.id} className="rounded-2xl border border-bone/10 bg-ink-2 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 {slot.options.length > 1 ? (
-                  <label className="grid gap-1">
+                  <label className="grid min-w-0 gap-1">
                     <span className="text-sm font-medium text-bone-2">{slot.label}</span>
-                    <select value={event.id} onChange={(e) => setChosen((c) => ({ ...c, [slot.id]: e.target.value }))}
-                      className="h-10 rounded-lg border border-bone/15 bg-ink-3 px-2 text-[15px] text-bone outline-none focus:border-accent">
+                    <select value={event.id} onChange={(e) => {
+                      setChosen((c) => ({ ...c, [slot.id]: e.target.value }));
+                      // The typed result belonged to the other event and its unit.
+                      setInputs((v) => ({ ...v, [slot.id]: '' }));
+                    }}
+                      className="h-10 w-full max-w-full rounded-lg border border-bone/15 bg-ink-3 px-2 text-[15px] text-bone focus:border-accent">
                       {slot.options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
                     </select>
                   </label>
@@ -121,13 +135,13 @@ export default function FitnessCalculator({ branch, testId }: Props) {
                   value={typed}
                   onChange={(e) => setInputs((v) => ({ ...v, [slot.id]: e.target.value.slice(0, 8) }))}
                   aria-invalid={invalid}
-                  className={`h-11 w-full rounded-xl border bg-ink-3 px-3 text-[16px] tabular-nums text-bone outline-none focus:border-accent ${invalid ? 'border-red-400/70' : 'border-bone/15'}`}
+                  className={`h-11 w-full rounded-xl border bg-ink-3 px-3 text-[16px] tabular-nums text-bone focus:border-accent ${invalid ? 'border-red-400/70' : 'border-bone/15'}`}
                 />
               </label>
               <p className="mt-2 text-[13px] leading-5 text-bone-3">
                 {best != null ? <>Max points at {display(event, best)}</> : 'Not scored for this age and sex'}
                 {floor != null ? <> · minimum {display(event, floor)}</> : null}
-                {invalid ? <span className="text-red-300"> · enter {event.unit === 'seconds' ? 'a time like 18:30' : event.unit === 'ratio' ? 'a ratio like 0.50' : 'a number'}</span> : null}
+                {invalid ? <span className="text-warn"> · enter {event.unit === 'seconds' ? 'a time like 18:30' : event.unit === 'ratio' ? 'a ratio like 0.50' : 'a number'}</span> : null}
               </p>
             </div>
           );
@@ -142,7 +156,7 @@ export default function FitnessCalculator({ branch, testId }: Props) {
             <p className="mt-3 text-[15px] text-bone-2">
               {result.className ? <strong className="text-bone">{result.className}</strong> : null}
               {result.className && result.passing != null ? ' · ' : ''}
-              {result.passing === true ? 'Meets the minimums' : result.passing === false ? 'Below a minimum' : ''}
+              {result.passing === true ? 'Meets the minimums' : result.shortOfTotal != null ? `Below the ${result.shortOfTotal}-point passing total` : result.passing === false ? 'Below a minimum' : ''}
             </p>
           ) : <p className="mt-3 text-[15px] text-bone-3">Enter your results to see the estimate.</p>}
           <ul className="mt-5 grid gap-2">

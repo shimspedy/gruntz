@@ -263,3 +263,12 @@
 :root[data-theme-mode='system'] .theme-toggle .i-system,
 :root[data-theme-mode='light'] .theme-toggle .i-sun,
 :root[data-theme-mode='dark'] .theme-toggle .i-moon { display: block; }
+
+/* Validation text: readable on the dark card and on the white one. */
+.text-warn { color: #fca5a5; }
+:root[data-theme='light'] .text-warn { color: #b91c1c; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) .text-warn { color: #b91c1c; }
+}
+/* A segmented choice whose radio is visually hidden still shows where the keyboard is. */
+.seg-option:has(:focus-visible) { outline: 2px solid var(--color-accent-text); outline-offset: 2px; }

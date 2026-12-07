@@ -4,8 +4,10 @@
 (function () {
   var KEY = 'gruntz-theme';
   var ORDER = ['system', 'light', 'dark'];
-  var LABEL = { system: 'Theme: system. Switch to light', light: 'Theme: light. Switch to dark', dark: 'Theme: dark. Switch to system' };
   var root = document.documentElement;
+  var LABEL = (root.lang || '').slice(0, 2) === 'es'
+    ? { system: 'Tema: sistema. Cambiar a claro', light: 'Tema: claro. Cambiar a oscuro', dark: 'Tema: oscuro. Cambiar a sistema' }
+    : { system: 'Theme: system. Switch to light', light: 'Theme: light. Switch to dark', dark: 'Theme: dark. Switch to system' };
   var prefersLight = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
   var mode = 'system';
   function apply(next) {

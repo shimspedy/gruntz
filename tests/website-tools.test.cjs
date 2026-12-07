@@ -419,3 +419,22 @@ test('page links end with a slash, and the 404 page stays out of search results'
   for (const line of redirects) assert.match(line.split(/\s+/)[1], /(\/|\.xml)$/, line);
   assert.match(fs.readFileSync(path.join(site, 'src', 'pages', '404.astro'), 'utf8'), /<BaseLayout[^>]* noindex>/);
 });
+
+test('a failed test earns no class, and a short total is told apart from a failed event', () => {
+  const event = (id, rows) => ({ id, name: id, unit: 'reps', better: 'higher', brackets: [{ sex: 'any', ageMin: 17, ageMax: 99, points: rows }] });
+  const fitness = {
+    id: 't', short: 'T', maxPoints: 200, bySex: false,
+    slots: [
+      { id: 'a', label: 'A', minimumPoints: 40, options: [event('a', [[5, 40], [10, 70], [20, 100]])] },
+      { id: 'b', label: 'B', minimumPoints: 40, options: [event('b', [[5, 40], [10, 70], [20, 100]])] },
+    ],
+    passingTotal: [{ sex: 'any', ageMin: 17, ageMax: 99, points: 120 }],
+    classes: [{ min: 180, label: '1st Class' }, { min: 100, label: '2nd Class' }],
+  };
+  const run = (a, b) => score.scoreTest(fitness, 'male', 25, { a: { eventId: 'a', value: a }, b: { eventId: 'b', value: b } });
+  // One event maxed, the other blank: 100 points, but an event minimum is failed.
+  assert.deepEqual([run(20, null).total, run(20, null).passing, run(20, null).className, run(20, null).shortOfTotal], [100, false, null, null]);
+  // Both minimums met, total under the line.
+  assert.deepEqual([run(5, 5).total, run(5, 5).passing, run(5, 5).className, run(5, 5).shortOfTotal], [80, false, null, 120]);
+  assert.deepEqual([run(20, 20).passing, run(20, 20).className, run(20, 20).shortOfTotal], [true, '1st Class', null]);
+});
