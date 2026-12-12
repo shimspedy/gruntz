@@ -5,6 +5,10 @@
 [build.environment]
   NODE_VERSION = "24"
 
+# Pings IndexNow (Bing) with every sitemap URL after each production deploy.
+[[plugins]]
+  package = "./plugins/indexnow"
+
 [[redirects]]
   from = "https://www.gruntzfit.com/*"
   to = "https://gruntzfit.com/:splat"
