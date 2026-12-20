@@ -47,7 +47,7 @@ begin
 
   if ai then
     insert into public.gruntz_studio_limits as q (user_id, feature, bucket, calls)
-      select null, f, bucket_start, 1
+      select null::uuid, f, bucket_start, 1
         from unnest(case when included then array['provider', 'provider_included'] else array['provider'] end) f
       on conflict (user_id, feature) do update
         set bucket = excluded.bucket, calls = case when q.bucket < excluded.bucket then 1 else q.calls + 1 end;
