@@ -1,3 +1,4 @@
+import { hostBridge } from './host'
 // Apple Health in the iPhone app and Health Connect in the Android app (the same plugin, OnHealth,
 // with the same methods on both phones), write only, behind a switch on this phone (Settings → App).
 // What a diary day adds up to goes to Apple Health as one sample per value for that day
@@ -25,7 +26,7 @@ export type HealthValues = Record<string, number>
 
 function currentScope(): string | null {
   try {
-    const s = (window.frameElement as (Element & {__mixitNutrition?: {scope?: string}}) | null)?.__mixitNutrition?.scope
+    const s = hostBridge<{scope?: string}>()?.scope
     return typeof s === 'string' && /^[a-f0-9]{64}$/.test(s) ? s : null
   } catch { return null }
 }

@@ -83,13 +83,27 @@ const pkg = JSON.parse(readFileSync(new URL('../../app.json', import.meta.url), 
 const catalogue = file => JSON.parse(readFileSync(new URL('../api/coach/core/' + file, import.meta.url), 'utf8'))
 const planCount = catalogue('offline-routines.json').length + catalogue('gruntz-routines.json').plans.length
 const pkgVersion = pkg.version
+// Nutrition runs in this page (nutrition/local/embed): its screens are TypeScript from
+// ../nutrition/src, imported as `@/…` like in their own project, with the two Next.js modules they
+// use answered by small stand-ins. One React for both apps.
+const nutritionRoot = fileURLToPath(new URL('../nutrition/', import.meta.url))
+const nutritionVersion = JSON.parse(readFileSync(new URL('../nutrition/mobile/package.json', import.meta.url), 'utf8')).version
 const appVersion = process.env.APP_BUILD ? `${pkgVersion}+${process.env.APP_BUILD}` : pkgVersion
 
 export default defineConfig({
   // __SEASON_CLOCK__: the seasonal QA date hook (src/lib/season-clock.js), only in a build made
   // with VITE_SEASON_CLOCK=1 for screenshots. false everywhere else, so the hook is compiled out.
-  define: { __APP_VERSION__: JSON.stringify(appVersion), __SEASON_CLOCK__: JSON.stringify(process.env.VITE_SEASON_CLOCK === '1'), __BUNDLED_PLAN_COUNT__: planCount },
+  define: { __APP_VERSION__: JSON.stringify(appVersion), __SEASON_CLOCK__: JSON.stringify(process.env.VITE_SEASON_CLOCK === '1'), __BUNDLED_PLAN_COUNT__: planCount, 'process.env.NEXT_PUBLIC_ON_LOCAL': '"1"', 'process.env.NEXT_PUBLIC_APP_VERSION': JSON.stringify(nutritionVersion) },
   plugins: [react(), umami, flavor, swStamp],
+  resolve: {
+    alias: [
+      { find: /^@\//, replacement: nutritionRoot + 'src/' },
+      { find: /^@local\//, replacement: nutritionRoot + 'local/' },
+      { find: /^next\/navigation$/, replacement: nutritionRoot + 'local/embed/next-navigation.ts' },
+      { find: /^next\/link$/, replacement: nutritionRoot + 'local/embed/next-link.tsx' },
+    ],
+    dedupe: ['react', 'react-dom'],
+  },
   base: './',
   server: {
     // The Coach's core (payload, validator, prompts, HTTP adapters) lives in ../api/coach/core

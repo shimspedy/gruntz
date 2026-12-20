@@ -1,4 +1,6 @@
 'use client'
+import { reducedMotion as reduced } from '@/lib/client/display'
+import { embeddedHost, active, onScroll as onScrollOf, scope, scrollHeight, scrollLock, scrollToY, scrollY, viewHeight } from '@/lib/client/host'
 // One page per route, with openGym's page motion and a real page under the edge swipe back.
 //
 // Each route renders in its own `.page` (keyed on the pathname). When one leaves, a copy of it is
@@ -24,14 +26,14 @@ let shownPath: string | null = null
 let cover: { el: HTMLElement; path: string; since: number } | null = null
 let pending: { path: string; y: number; animate: boolean } | null = null
 
-const reduced = () => {
-  try {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  } catch {
-    return false
-  }
+export function clearPageStack() {
+  host = shownPath = cover = pending = null
 }
-const frame = (f: () => void) => window.requestAnimationFrame(f)
+
+const frame = (f: () => void) => {
+  const owner = embeddedHost()
+  return window.requestAnimationFrame(() => { if (owner === embeddedHost()) f() })
+}
 
 /** A fixed, inert copy of a kept page, scrolled to `y`. */
 function layer(path: string, cls: string, node?: HTMLElement, y = 0): HTMLElement | null {
@@ -72,14 +74,16 @@ function dropCover() {
 
 /** The real page is there: scroll it to where it was left, then take the cover away. */
 function restore(y: number) {
+  const landing = pending
   const t = historyTracker()
   let n = 0
   const go = () => {
-    const max = document.documentElement.scrollHeight - window.innerHeight
+    if (landing !== pending) return
+    const max = scrollHeight() - viewHeight()
     // a page still loading may be shorter than where it was left; give it a few frames
     if (max + 2 < y && n++ < 40) return frame(go)
-    window.scrollTo(0, Math.min(y, Math.max(0, max)))
-    if (t) t.setScroll(t.idx(), window.scrollY)
+    scrollToY(Math.min(y, Math.max(0, max)))
+    if (t) t.setScroll(t.idx(), scrollY())
     pending = null
     dropCover()
   }
@@ -101,10 +105,10 @@ function showCover(to: string, y: number, animate: boolean) {
       dropCover()
     }
   }, COVER_MAX_MS)
-  const page = document.querySelector<HTMLElement>('.app-stack > .page')
+  const page = scope().querySelector<HTMLElement>('.app-stack > .page')
   if (!animate || !page) return
   el.classList.add('slide-in')
-  const leaving = layer(shownPath ?? '', 'leaving', freeze(page), window.scrollY)
+  const leaving = layer(shownPath ?? '', 'leaving', freeze(page), scrollY())
   if (leaving) window.setTimeout(() => leaving.remove(), POP_MS + 20)
 }
 
@@ -155,7 +159,7 @@ function PageFrame({ path, children }: { path: string; children: ReactNode }) {
       const copy = el.cloneNode(true) as HTMLElement
       copy.className = 'page'
       copy.removeAttribute('style')
-      snaps.set({ path, node: copy, y: window.scrollY })
+      snaps.set({ path, node: copy, y: scrollY() })
     }
   }, [path])
   return (
@@ -174,21 +178,22 @@ export function PageStack({ children }: { children: ReactNode }) {
     if (!t) return
     const onScroll = () => {
       // a sheet pins the body; and while a back is landing the old page's clamp is no position
-      if (pending || document.body.style.overflow === 'hidden') return
-      t.setScroll(t.idx(), window.scrollY)
+      if (!active() || pending || scrollLock().style.overflow === 'hidden') return
+      t.setScroll(t.idx(), scrollY())
     }
-    window.addEventListener('scroll', onScroll, { passive: true })
+    const offScroll = onScrollOf(onScroll, { passive: true })
     const offPop = t.onPop(({ path: to, idx, prev }) => {
       if (to === shownPath) return // only the query changed (a day on Today): same page
       if (pending?.path === to) return // the edge swipe landing: its copy covers already
       const y = t.scrollAt(idx) ?? snaps.get(to)?.y ?? 0
       // the slide is for going back; Forward only gets the cover
       const animate = idx < prev && !reduced() && !t.uaTransition() && pageMotion(shownPath, to, 'pop') === 'pop'
-      pending = { path: to, y, animate }
+      const landing = { path: to, y, animate }
+      pending = landing
       // Next often has the page ready in this same task; only if it is still on its way does the copy
       // stand in for it
       frame(() => {
-        if (pending?.path === to && shownPath !== to) showCover(to, y, animate)
+        if (pending === landing && shownPath !== to) showCover(to, y, animate)
       })
     })
     const offSwipe = installEdgeSwipeBack(window, {
@@ -217,10 +222,12 @@ export function PageStack({ children }: { children: ReactNode }) {
       haptic,
     })
     return () => {
-      window.removeEventListener('scroll', onScroll)
+      offScroll()
       offPop()
       offSwipe()
-      host = null
+      snaps.clear()
+      dropCover()
+      clearPageStack()
     }
   }, [])
   return (

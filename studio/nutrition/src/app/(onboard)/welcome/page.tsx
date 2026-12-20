@@ -1,4 +1,6 @@
 'use client'
+import { scrollToY } from '@/lib/client/host'
+import { reducedMotion } from '@/lib/client/display'
 // The setup survey after registration: a handful of questions (goal, body, activity, meals,
 // supplements) that set targets, meals and the supplement stack in one go. Every step can be
 // skipped, the computed targets can be edited before saving, and the survey can be run again
@@ -103,7 +105,7 @@ export default function WelcomePage() {
   const go = (to: Step, d: 1 | -1) => {
     setDir(d)
     setStep(to)
-    window.scrollTo({ top: 0 })
+    scrollToY(0)
   }
   const next = () => idx < visible.length - 1 && go(visible[idx + 1], 1)
   const back = () => (idx > 0 ? go(visible[idx - 1], -1) : fromSettings ? goBack(router, '/settings') : undefined)
@@ -553,7 +555,7 @@ function CountUp({ value, format }: { value: number; format: (v: number) => stri
   useEffect(() => {
     const from = last.current
     last.current = value
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reducedMotion()) {
       if (ref.current) ref.current.textContent = format(value)
       return
     }

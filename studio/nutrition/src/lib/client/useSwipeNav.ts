@@ -1,4 +1,5 @@
 'use client'
+import { reducedMotion } from '@/lib/client/display'
 // Horizontal swipe between neighbours (days, weeks, months): the element follows the finger,
 // and a long or fast enough swipe slides it out, swaps the content and slides the new one in
 // from the other side. Vertical scrolling stays native (touch-action: pan-y). Works with a
@@ -22,7 +23,8 @@ export function useSwipeNav(ref: RefObject<HTMLElement | null>, opts: { onPrev: 
     let id: number | null = null
     let mode: 'idle' | 'pending' | 'drag' | 'scroll' = 'idle'
     let dragged = false
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let gone = false
+    const reduce = reducedMotion()
 
     const set = (x: number, ms = 0) => {
       el.style.transition = ms ? `transform ${ms}ms cubic-bezier(0.32,0.72,0,1), opacity ${ms}ms` : 'none'
@@ -82,6 +84,8 @@ export function useSwipeNav(ref: RefObject<HTMLElement | null>, opts: { onPrev: 
       }
       set(-dir * w, 160)
       setTimeout(() => {
+        // the screen closed meanwhile: its day, and maybe its account, is no longer open
+        if (gone) return
         if (dir === 1) cb.current.onNext()
         else cb.current.onPrev()
         set(dir * w * 0.6)
@@ -101,6 +105,7 @@ export function useSwipeNav(ref: RefObject<HTMLElement | null>, opts: { onPrev: 
     el.addEventListener('pointercancel', up)
     el.addEventListener('click', click, true)
     return () => {
+      gone = true
       el.removeEventListener('pointerdown', down)
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)

@@ -9,6 +9,7 @@
 // tinted button), reach 4.5:1 (WCAG AA for normal text). That is why a few inks are a shade lighter
 // (dark) or deeper (light) than their fill;
 // tests/unit/accent.test.ts measures it and checks that globals.css carries the same values.
+import { appRoot, embeddedHost, inPage } from '@/lib/client/host'
 export const ACCENT_IDS = ['lime', 'green', 'sky', 'orange', 'violet', 'pink', 'red', 'teal', 'gold'] as const
 export type AccentId = (typeof ACCENT_IDS)[number]
 export const DEFAULT_ACCENT: AccentId = 'lime'
@@ -58,9 +59,12 @@ export function contrast(a: string, b: string): number {
 /** Puts the accent on the page root (globals.css does the rest) and remembers it on this device. */
 export function applyAccent(value: unknown, doc: Document | undefined = typeof document === 'undefined' ? undefined : document) {
   const id = accentId(value)
-  if (!doc) return id
-  if (id === DEFAULT_ACCENT) doc.documentElement.removeAttribute('data-accent')
-  else doc.documentElement.setAttribute('data-accent', id)
+  if (!doc || (inPage() && !embeddedHost())) return id
+  // inside Gruntz's page <html> is Training's, whose own accent it carries: Nutrition marks its
+  // own root (where the frame's <html> was), and Gruntz's colours still win (mixitAppearance.ts)
+  const root = inPage() ? appRoot() : doc.documentElement
+  if (id === DEFAULT_ACCENT) root.removeAttribute('data-accent')
+  else root.setAttribute('data-accent', id)
   try {
     localStorage.setItem(ACCENT_STORAGE_KEY, id)
   } catch {

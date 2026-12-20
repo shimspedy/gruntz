@@ -1,4 +1,5 @@
 'use client'
+import { active as diaryActive, activeEl, appRoot, fromApp, portalTarget, scope, scrollLock, viewTop } from '@/lib/client/host'
 // Shared UI primitives in the openGym idiom.
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -177,7 +178,7 @@ export function NumberInput({
       // that gives the focus also places the caret when it ends, which would undo the selection, so it is made again on the
       // click that follows; Safari on iPhone also drops a select() made inside the focus event itself
       onPointerDown={(e) => {
-        pressed.current = document.activeElement !== e.currentTarget
+        pressed.current = activeEl() !== e.currentTarget
       }}
       onFocus={(e) => {
         const el = e.currentTarget
@@ -187,7 +188,7 @@ export function NumberInput({
         // unless something was typed in the meantime: selecting then would make the next digit replace that one
         const was = el.value
         window.setTimeout(() => {
-          if (document.activeElement === el && el.value === was) el.select()
+          if (activeEl() === el && el.value === was) el.select()
         }, 0)
       }}
       onClick={(e) => {
@@ -233,13 +234,17 @@ export function Sheet({ open, onClose, title, children, labelledBy, full }: { op
     // Escape closes and Tab stays inside, but only for the sheet on top: a drink sheet opened from
     // Track closes alone, and the keyboard cannot wander into the page behind the scrim
     const onKey = (e: KeyboardEvent) => {
+      if (!diaryActive()) return
+      // a key pressed in a dialog of the app around this one is that dialog's; Android Back's Escape
+      // (local/embed/navigation.ts) starts at the document
+      if (!fromApp(e) && e.target !== document && e.target !== document.body) return
       const el = ref.current
-      const sheets = document.querySelectorAll('.sheet[role=dialog]')
+      const sheets = scope().querySelectorAll('.sheet[role=dialog]')
       if (!el || sheets[sheets.length - 1] !== el) return
       if (e.key === 'Escape') return close.current()
       if (e.key !== 'Tab') return
       const items = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.getClientRects().length > 0)
-      const active = document.activeElement
+      const active = activeEl()
       if (!items.length) {
         e.preventDefault()
         return el.focus()
@@ -257,9 +262,9 @@ export function Sheet({ open, onClose, title, children, labelledBy, full }: { op
       }
     }
     document.addEventListener('keydown', onKey)
-    const prev = document.activeElement as HTMLElement | null
-    if (!ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true })
-    document.body.style.overflow = 'hidden'
+    const prev = activeEl() as HTMLElement | null
+    if (diaryActive() && !ref.current?.contains(activeEl())) ref.current?.focus({ preventScroll: true })
+    scrollLock().style.overflow = 'hidden'
 
     // keyboard: lift the sheet by the part of the layout viewport the keyboard hides
     const vv = window.visualViewport
@@ -268,7 +273,7 @@ export function Sheet({ open, onClose, title, children, labelledBy, full }: { op
       if (!el || !vv) return
       const kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
       el.style.setProperty('--kb', kb > 60 ? `${kb}px` : '0px')
-      el.style.setProperty('--vvh', `${vv.height}px`)
+      el.style.setProperty('--vvh', `${vv.height - viewTop()}px`)
       el.classList.toggle('kb', kb > 60)
     }
     fit()
@@ -311,7 +316,7 @@ export function Sheet({ open, onClose, title, children, labelledBy, full }: { op
         dragging = true
         el.classList.remove('settle')
         el.classList.add('dragging')
-        ;(document.activeElement as HTMLElement | null)?.blur?.()
+        ;(activeEl() as HTMLElement | null)?.blur?.()
       }
       e.preventDefault()
       dy = Math.max(0, d)
@@ -344,8 +349,8 @@ export function Sheet({ open, onClose, title, children, labelledBy, full }: { op
       el?.removeEventListener('touchmove', move)
       el?.removeEventListener('touchend', end)
       el?.removeEventListener('touchcancel', end)
-      document.body.style.overflow = ''
-      prev?.focus?.({ preventScroll: true })
+      scrollLock().style.overflow = ''
+      if (diaryActive()) prev?.focus?.({ preventScroll: true })
     }
   }, [open])
   if (!open || typeof document === 'undefined') return null
@@ -360,7 +365,7 @@ export function Sheet({ open, onClose, title, children, labelledBy, full }: { op
         {children}
       </div>
     </>,
-    document.body,
+    portalTarget(),
   )
 }
 
@@ -442,6 +447,13 @@ const toastSubs = new Set<() => void>()
 const toastTimers = new Map<number, { timer: number | undefined; ms: number }>()
 let tid = 0
 const emitToasts = () => toastSubs.forEach((f) => f())
+/** Drop every toast (Nutrition closing one Gruntz account to open another). */
+export function clearToasts() {
+  for (const t of toastTimers.values()) window.clearTimeout(t.timer)
+  toastTimers.clear()
+  toasts = []
+  emitToasts()
+}
 const removeToast = (id: number) => {
   window.clearTimeout(toastTimers.get(id)?.timer)
   toastTimers.delete(id)
@@ -520,7 +532,7 @@ export function Toaster() {
 
 // the toast is a module-level store with no context of its own: the page's language says which word
 function closeLabel() {
-  const lang = typeof document !== 'undefined' ? document.documentElement.lang : 'en'
+  const lang = typeof document !== 'undefined' ? appRoot().lang : 'en'
   return translator(lang)('common.close')
 }
 

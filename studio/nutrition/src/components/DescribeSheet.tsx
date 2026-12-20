@@ -1,4 +1,5 @@
 'use client'
+import { hostElement } from '@/lib/client/host'
 // "2 eggs, a banana and 200 g skyr": type it or say it, check what we found, log it all at once.
 // With an AI provider set up, the model reads the words (any wording, amounts guessed where none
 // are given) and the catalogue supplies the nutrients; a food the catalogue does not have is
@@ -155,7 +156,7 @@ function DescribeBody({ onClose, date, meal }: { onClose: () => void; date: stri
         <button className="btn tinted" disabled={busy || text.trim().length < 2} onClick={() => void find()}>{busy && !items ? t(aiOn ? 'describe.thinking' : 'common.loading') : t(aiOn ? 'describe.findAi' : 'describe.find')}</button>
       </div>
       <p className="small muted mt-2">{t(aiOn ? 'describe.hintAi' : 'describe.hint')}</p>
-      {status.data?.proRequired && <button className="btn plain" onClick={()=>window.frameElement?.dispatchEvent(new Event('gruntz-request-pro',{bubbles:true}))}>Explore Gruntz Pro meal estimates</button>}
+      {status.data?.proRequired && <button className="btn plain" onClick={()=>hostElement()?.dispatchEvent(new Event('gruntz-request-pro',{bubbles:true}))}>Explore Gruntz Pro meal estimates</button>}
       {!items && (
         <div className="flex items-center gap-2 mt-2">
           <span className="small muted flex-1">{t('describe.pasteHint')}</span>

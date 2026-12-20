@@ -6,6 +6,7 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 're
 import { nutritionProfileKey } from './lib/nutrition-scope.js'
 import ModeSwitch from './components/ModeSwitch.jsx'
 import Nutrition from './views/Nutrition.jsx'
+import { loadNutrition } from './lib/nutrition-embed.js'
 import { DEMO } from './lib/demo.js'
 import { useDailyWebdav } from './lib/use-daily-webdav.js'
 import { offlineBuild } from './lib/build-caps.js'
@@ -357,6 +358,19 @@ function Shell() {
   const modes = session.current
   if (inNutrition) { modes.visited = true; modes.nutrition = loc }
   else if (showModeSwitch) modes.train = loc
+  // Prepare only local code and styles. First diary entry still owns the worker,
+  // permission flows, offline queue and sync effects, as it did in the frame.
+  const hasDiary = useStore(st => {
+    const rows = st.S?.nutritionRecords
+    if (rows) for (const key in rows) if (Object.hasOwn(rows, key)) return true
+    return false
+  })
+  const visited = modes.visited
+  useEffect(() => {
+    if (!showModeSwitch || visited || !hasDiary) return
+    const id = setTimeout(() => { void loadNutrition().catch(() => {}) }, 2000)
+    return () => clearTimeout(id)
+  }, [profile, showModeSwitch, visited, hasDiary])
   const trainLoc = inNutrition ? modes.train || { pathname:'/home', search:'', hash:'', state:null, key:'train-home' } : loc
   const selectMode = food => {
     if (food === inNutrition) return
@@ -379,7 +393,7 @@ function Shell() {
     document.body.classList.toggle('mixit-has-modes',showModeSwitch)
     document.body.classList.toggle('nutrition-open',inNutrition)
     // The switch shows on Training home only; Nutrition reports its own Today screen
-    // (nutrition-home, set from the frame by public/mixit-dock.js).
+    // (nutrition-home, reported by the mounted diary).
     document.body.classList.toggle('mixit-home',showModeSwitch && !inNutrition && loc.pathname === '/home')
     if (!inNutrition) document.body.classList.remove('nutrition-home')
     return () => document.body.classList.remove('mixit-has-modes','nutrition-open','mixit-home','nutrition-home')

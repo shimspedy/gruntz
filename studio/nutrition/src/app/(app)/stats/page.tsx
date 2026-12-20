@@ -1,4 +1,5 @@
 'use client'
+import { hostElement } from '@/lib/client/host'
 // History from logged data only, laid out like openGym's Stats screen: stat tiles, the goal
 // heatmap of the last twelve months, then curves drawn by openGym's line chart. Averages count
 // logged days; incomplete days say so in the tooltip and the table.
@@ -63,14 +64,14 @@ const ms = (iso: string) => Date.parse(iso + 'T12:00:00Z')
 export default function StatsPage() {
   const [canView, setCanView] = useState(false)
   useEffect(() => {
-    const frame=window.frameElement
+    const frame=hostElement()
     if(!frame) return
     const read=()=>setCanView(frame.getAttribute('data-gruntz-pro')==='true')
     read();const observer=new MutationObserver(read);observer.observe(frame,{attributes:true,attributeFilter:['data-gruntz-pro']})
     return ()=>observer.disconnect()
   },[])
   if(canView)return <NutritionTrendCharts/>
-  return <section className="card"><h1>Nutrition trends</h1><p className="small">Explore patterns across your logged days with Gruntz Pro. Your daily totals and food diary are available in Today.</p><button className="btn primary" onClick={()=>window.frameElement?.dispatchEvent(new CustomEvent('gruntz-request-pro',{bubbles:true,detail:'trends'}))}>Explore Gruntz Pro</button><Link className="btn plain" href="/">Open Today</Link></section>
+  return <section className="card"><h1>Nutrition trends</h1><p className="small">Explore patterns across your logged days with Gruntz Pro. Your daily totals and food diary are available in Today.</p><button className="btn primary" onClick={()=>hostElement()?.dispatchEvent(new CustomEvent('gruntz-request-pro',{bubbles:true,detail:'trends'}))}>Explore Gruntz Pro</button><Link className="btn plain" href="/">Open Today</Link></section>
 }
 function NutritionTrendCharts() {
   const { t, fmt, user } = useApp()

@@ -1,4 +1,5 @@
 'use client'
+import { active, evTarget, fromApp, scrollY } from '@/lib/client/host'
 // Pull to refresh for the installed app (standalone PWAs have no browser reload): pull down at
 // the very top of a page and let go past the mark to reload everything on screen and send what
 // the offline queue holds. Not inside sheets, and not when the pull starts on a sideways swipe.
@@ -18,8 +19,8 @@ export function PullRefresh() {
 
   useEffect(() => {
     const down = (e: TouchEvent) => {
-      const t = e.target as HTMLElement | null
-      if (window.scrollY > 0 || e.touches.length !== 1 || t?.closest('.sheet, .scrim, input, textarea, select, [data-noswipe]')) return
+      const t = evTarget(e) as HTMLElement | null
+      if (!active() || !fromApp(e) || scrollY() > 0 || e.touches.length !== 1 || t?.closest('.sheet, .scrim, input, textarea, select, [data-noswipe]')) return
       start.current = { y: e.touches[0].clientY, x: e.touches[0].clientX, on: false }
     }
     const move = (e: TouchEvent) => {
@@ -29,7 +30,7 @@ export function PullRefresh() {
       const dx = Math.abs(e.touches[0].clientX - s.x)
       if (!s.on) {
         // decide once: clearly downward from the top, else leave the touch alone
-        if (dy > 10 && dy > dx * 1.5 && window.scrollY <= 0) s.on = true
+        if (dy > 10 && dy > dx * 1.5 && scrollY() <= 0) s.on = true
         else if (dx > 10 || dy < -4) {
           start.current = null
           return

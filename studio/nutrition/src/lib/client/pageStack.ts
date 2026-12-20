@@ -12,6 +12,8 @@
 // Next keeps any extra keys in history.state that it finds (it copies them on restore), and our
 // wrapper sees every write, Next's own included, because Next calls window.history at call time.
 
+import { navHistory, navWindow } from './nav'
+
 export type NavKind = 'push' | 'replace' | 'pop' | 'load'
 export type Snap = { path: string; node: HTMLElement; y: number }
 
@@ -75,6 +77,7 @@ export class SnapStore {
   get(path: string) {
     return this.m.get(path)
   }
+  clear() { this.m.clear() }
   get size() {
     return this.m.size
   }
@@ -208,12 +211,22 @@ export function createHistoryTracker(win: Win): HistoryTracker {
 
 /* ---------- the one tracker and store of this tab ---------- */
 
-let tracker: HistoryTracker | null = null
+const trackers = new WeakMap<Win, HistoryTracker>()
 export const snaps = new SnapStore()
+export function clearHistoryTracker() {
+  if (typeof window !== 'undefined') trackers.delete(navWindow() as unknown as Win)
+  snaps.clear()
+}
 
-/** Installed once per page load, the first time the app shell mounts; never removed. */
+/** Each profile has its own navigation window. Wrap each history only once. */
 export function historyTracker(): HistoryTracker | null {
-  if (!tracker && typeof window !== 'undefined') tracker = createHistoryTracker(window as unknown as Win)
+  if (typeof window === 'undefined') return null
+  const win = navWindow() as unknown as Win
+  let tracker = trackers.get(win)
+  if (!tracker) {
+    tracker = createHistoryTracker(win)
+    trackers.set(win, tracker)
+  }
   return tracker
 }
 
@@ -221,7 +234,7 @@ export function historyTracker(): HistoryTracker | null {
 export function canGoBack(): boolean {
   const t = historyTracker()
   if (t) return t.idx() > 0
-  return typeof window !== 'undefined' && window.history.length > 1
+  return typeof window !== 'undefined' && navHistory().length > 1
 }
 
 /** The page a back press lands on: the entry before this one, or `fallback` when there is none. */

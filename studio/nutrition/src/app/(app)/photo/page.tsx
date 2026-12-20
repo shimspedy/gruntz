@@ -1,4 +1,6 @@
 'use client'
+import { navHistory, navLocation } from '@/lib/client/nav'
+import { embeddedHost, hostElement } from '@/lib/client/host'
 // Meal photo -> AI suggestions -> the user corrects foods and amounts -> diary.
 // Nothing is saved without the explicit "Save" below. Nutrients come from the catalogue.
 import { uuid } from '@/lib/client/uuid'
@@ -124,10 +126,10 @@ export default function PhotoPage() {
     )
   }
   function remember(id: string | null) {
-    const u = new URL(window.location.href)
+    const u = new URL(navLocation().href)
     if (id) u.searchParams.set('a', id)
     else u.searchParams.delete('a')
-    window.history.replaceState(window.history.state, '', u)
+    navHistory().replaceState(navHistory().state, '', u)
   }
 
   useEffect(() => {
@@ -178,9 +180,13 @@ export default function PhotoPage() {
     setAnalysis(null)
     setPreview(URL.createObjectURL(file))
     setBusy(true)
+    const owner = embeddedHost()
     try {
+      const photo = await shrink(file)
+      // the account changed while the photo was made smaller: it is not the new account's to send
+      if (owner !== embeddedHost()) return
       const form = new FormData()
-      form.append('photo', await shrink(file), 'meal.jpg')
+      form.append('photo', photo, 'meal.jpg')
       const r = await api<{ analysis: Analysis }>('/api/v1/ai/analyze', { form })
       if (r.analysis.status === 'pending') {
         remember(r.analysis.id)
@@ -248,7 +254,7 @@ export default function PhotoPage() {
       {status.error && <ErrorBox error={status.error} onRetry={status.reload} t={t} stale={!!status.data} />}
       {s && !s.enabled && (
         <div className="card">
-          {s.proRequired && <button className="btn primary mb-2" onClick={()=>window.frameElement?.dispatchEvent(new Event('gruntz-request-pro',{bubbles:true}))}>Unlock AI meal estimates with Gruntz Pro</button>}
+          {s.proRequired && <button className="btn primary mb-2" onClick={()=>hostElement()?.dispatchEvent(new Event('gruntz-request-pro',{bubbles:true}))}>Unlock AI meal estimates with Gruntz Pro</button>}
           <p className="font-semibold mb-1">{s.proRequired?'You can still log foods manually.':t('photo.disabled')}</p>
           {!s.proRequired && <p className="small muted mb-3">{t('photo.disabledHint')}</p>}
           <div className="grid gap-2">

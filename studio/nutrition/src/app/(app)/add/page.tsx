@@ -1,4 +1,5 @@
 'use client'
+import { navHistory } from '@/lib/client/nav'
 // Add food to a meal: the food browser with the meal set. The meal and the day sit at the top
 // as pills, so logging lunch from the breakfast screen is one tap, not a trip back.
 import { useSearchParams } from 'next/navigation'
@@ -15,7 +16,7 @@ export default function AddPage() {
   const params = useSearchParams()
   const date = params.get('date') ?? localISO()
   const meal = params.get('meal') ?? defaultMeal(user.settings.mealSlots)
-  const set = (next: { date?: string; meal?: string }) => window.history.replaceState(null, '', `/nutrition-app/add/?date=${next.date ?? date}&meal=${next.meal ?? meal}`)
+  const set = (next: { date?: string; meal?: string }) => navHistory().replaceState(null, '', `/nutrition-app/add/?date=${next.date ?? date}&meal=${next.meal ?? meal}`)
   return (
     <>
       <Header title={t('add.title')} back={{ label: t('common.back'), to: '/' }} />

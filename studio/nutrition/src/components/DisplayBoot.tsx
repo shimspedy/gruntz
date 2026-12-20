@@ -5,8 +5,11 @@
 import { useEffect } from 'react'
 import { followHostAppearance } from '@/lib/client/mixitAppearance'
 import { applyDisplay, readDisplay, stopIosFocusZoom } from '@/lib/client/display'
+import { inPage } from '@/lib/client/host'
 
-if (typeof window !== 'undefined') {
+// Inside Gruntz's page the document is Training's: mount() applies Text size and Motion to
+// Nutrition's own root, and the viewport (pinch zoom) stays Training's, as it was for the frame.
+if (typeof window !== 'undefined' && !inPage()) {
   applyDisplay(readDisplay())
   stopIosFocusZoom()
 }

@@ -3,7 +3,8 @@
 // the write is stored here (per user, in localStorage), shown at once in the day it belongs to
 // (marked as pending), and sent when the connection is back. Every write carries an
 // Idempotency-Key from its first attempt, so a retry never logs anything twice.
-import { apiFetch } from './transport'
+import { apiFetch, timeoutSignal } from './transport'
+import { inPage } from './host'
 import { IS_LOCAL } from './local'
 import { parentBridge } from '@local/mixit-scope'
 import { nutrientsFor, sumNutrients } from '@/lib/nutrients/calc'
@@ -123,6 +124,11 @@ export function setOutboxUser(id: string | null) {
     id = scope + ':local'
   }
   if (id === user) return
+  generation++
+  syncing = false
+  lastError = null
+  retryAt = 0
+  backoff = 5000
   user = id
   ops = []
   ids = {}
@@ -340,6 +346,7 @@ function overlayStack(src: { items: StackItem[] }, date: string) {
 
 // -------------------------------------------------------------------- flush --
 
+let generation = 0
 let retryAt = 0
 let backoff = 5000
 let onSynced: (() => void) | null = null
@@ -349,6 +356,12 @@ export function onOutbox(synced: () => void, failed: (label: string, message: st
   onFailed = failed
 }
 
+// Detach the in-memory queue only. The user's durable operations stay under their original keys.
+export function detachOutbox() {
+  onSynced = onFailed = null
+  setOutboxUser(null)
+}
+
 /** Send what is waiting, oldest first. Stops at the first network problem and tries again later. */
 export async function flush(force = false): Promise<void> {
   if (syncing || !user) return
@@ -356,12 +369,15 @@ export async function flush(force = false): Promise<void> {
   if (!ops.length) return
   if (!force && Date.now() < retryAt) return
   if (!IS_LOCAL && typeof navigator !== 'undefined' && navigator.onLine === false) return
+  const owner = generation
   const locks = typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: LockManager }).locks : undefined
-  if (locks) await locks.request(`on-outbox:${user}`, { ifAvailable: true }, (lock) => (lock ? send() : undefined))
+  if (locks) await locks.request(`on-outbox:${user}`, { ifAvailable: true }, (lock) => (lock && generation === owner ? send() : undefined))
   else await send()
 }
 
 async function send(): Promise<void> {
+  if (syncing) return
+  const owner = generation
   syncing = true
   lastError = null
   publish()
@@ -369,7 +385,7 @@ async function send(): Promise<void> {
   const later = () => {
     retryAt = Date.now() + backoff
     // try again on its own once the wait is over, not only on the next 20 s tick
-    setTimeout(() => void flush(), backoff + 50)
+    setTimeout(() => { if (owner === generation) void flush() }, backoff + 50)
     backoff = Math.min(backoff * 2, 120_000)
   }
   const release = (id: string) => {
@@ -378,7 +394,7 @@ async function send(): Promise<void> {
     save()
   }
   try {
-    for (;;) {
+    while (owner === generation) {
       load()
       let op = ops[0]
       if (!op) break
@@ -401,14 +417,16 @@ async function send(): Promise<void> {
           headers: { accept: 'application/json', 'idempotency-key': op.id, 'x-outbox-user': (IS_LOCAL ? workerOwner : user) ?? '', ...(op.body !== undefined ? { 'content-type': 'application/json' } : {}) },
           body: op.body !== undefined ? JSON.stringify(op.body) : undefined,
           credentials: 'same-origin',
-          signal: AbortSignal.timeout(15000),
+          signal: typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(15000) : timeoutSignal(15000),
         })
       } catch {
+        if (owner !== generation) return
         release(op.id)
         later()
         return
       }
       const data = (await res.json().catch(() => null)) as { entry?: { id?: string }; error?: { code?: string; message?: string } } | null
+      if (owner !== generation) return
       const code = data?.error?.code
       // signed out, or signed in as someone else in another tab: keep it for its own account
       if (res.status === 401 || code === 'wrong_account') {
@@ -434,27 +452,43 @@ async function send(): Promise<void> {
       sent++
       save()
     }
-    backoff = 5000
+    if (owner === generation) backoff = 5000
   } finally {
-    syncing = false
-    publish()
-    if (sent) onSynced?.()
+    if (owner === generation) {
+      syncing = false
+      publish()
+      if (sent) onSynced?.()
+    }
   }
 }
 
-if (typeof window !== 'undefined') {
-  // another tab changed the queue: show it here too
-  window.addEventListener('storage', (e) => {
+// Importing the diary in Training only prepares code. Start replay at the same
+// point as the previous local document and release every listener with its owner.
+export function listenForOutbox() {
+  const storage = (e: StorageEvent) => {
     if (user && (e.key === key() || e.key === idsKey())) {
       load()
       publish()
     }
-  })
-  window.addEventListener('online', () => void flush(true))
-  window.addEventListener('focus', () => void flush())
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void flush())
-  setInterval(() => void flush(), 20_000)
+  }
+  const online = () => void flush(true)
+  const focus = () => void flush()
+  const visible = () => { if (document.visibilityState === 'visible') void flush() }
+  window.addEventListener('storage', storage)
+  window.addEventListener('online', online)
+  window.addEventListener('focus', focus)
+  document.addEventListener('visibilitychange', visible)
+  const tick = window.setInterval(focus, 20_000)
+  return () => {
+    window.clearInterval(tick)
+    window.removeEventListener('storage', storage)
+    window.removeEventListener('online', online)
+    window.removeEventListener('focus', focus)
+    document.removeEventListener('visibilitychange', visible)
+  }
 }
+
+if (typeof window !== 'undefined' && !inPage()) listenForOutbox()
 
 // -------------------------------------------------------------------- state --
 

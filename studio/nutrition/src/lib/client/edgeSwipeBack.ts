@@ -1,3 +1,5 @@
+import { reducedMotion } from './display'
+import { active, appRoot, fromApp, scope, viewWidth } from './host'
 // Swipe from the left edge to go back, the iPhone way. Ported from openGym
 // (frontend/src/lib/edge-swipe-back.js), with one difference: the page underneath is real here.
 //
@@ -76,14 +78,7 @@ export function backTarget(doc: Document = document): HTMLElement | null {
   return el
 }
 
-const reducedMotion = (win: Window) => {
-  try {
-    return !!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  } catch {
-    return false
-  }
-}
-const isRtl = (doc: Document) => (doc.documentElement.dir || '').toLowerCase() === 'rtl'
+const isRtl = (_doc: Document) => (appRoot().dir || '').toLowerCase() === 'rtl'
 
 /* ---------- the gesture ---------- */
 
@@ -129,6 +124,8 @@ export function installEdgeSwipeBack(win: Window, hooks: EdgeSwipeHooks, opts: {
   }
 
   let g: Gesture | null = null
+  // Released fingers can still have a Back tap scheduled after the slide.
+  const settling = new Map<number, Gesture>()
 
   // transform and opacity only, so the frames stay on the compositor
   const paint = (gs: Gesture, dx: number, ms = 0) => {
@@ -150,7 +147,7 @@ export function installEdgeSwipeBack(win: Window, hooks: EdgeSwipeHooks, opts: {
   }
   const startVisual = (gs: Gesture) => {
     if (reducedMotion(win)) return
-    const page = doc.querySelector<HTMLElement>('.app-stack > .page')
+    const page = scope().querySelector<HTMLElement>('.app-stack > .page')
     if (!page) return
     gs.page = page
     page.classList.add('edge-back-page')
@@ -180,9 +177,9 @@ export function installEdgeSwipeBack(win: Window, hooks: EdgeSwipeHooks, opts: {
   const onDown = (e: PointerEvent) => {
     if (!enabled || g || (e.pointerType && e.pointerType !== 'touch' && e.pointerType !== 'pen')) return
     const rtl = isRtl(doc)
-    const width = win.innerWidth || doc.documentElement.clientWidth
-    if (!startsAtEdge(e.clientX, width, rtl)) return
-    const target = backTarget(doc)
+    const width = viewWidth() || doc.documentElement.clientWidth
+    if (!startsAtEdge(e.clientX, width, rtl) || !fromApp(e)) return
+    const target = active() ? backTarget(scope() as unknown as Document) : null
     if (!target) return
     // claimed: nothing under the edge (a swipe row, the day pager) starts its own swipe from this touch
     e.stopPropagation()
@@ -223,7 +220,12 @@ export function installEdgeSwipeBack(win: Window, hooks: EdgeSwipeHooks, opts: {
     const go = releaseOf({ dx, width: done.width, vx: done.vx }) === 'back' && e.type !== 'pointercancel'
     if (!done.page) return go ? landed(done) : endVisual(done)
     paint(done, go ? done.width : 0, SETTLE_MS)
-    win.setTimeout(() => (go ? landed(done) : endVisual(done)), SETTLE_MS)
+    const timer = win.setTimeout(() => {
+      settling.delete(timer)
+      if (go) landed(done)
+      else endVisual(done)
+    }, SETTLE_MS)
+    settling.set(timer, done)
   }
   // A claimed touch must not scroll the page under it: pointer events alone do not stop a WebKit
   // scroll, and a scroll that starts in the slop cancels the pointer.
@@ -251,6 +253,11 @@ export function installEdgeSwipeBack(win: Window, hooks: EdgeSwipeHooks, opts: {
     win.removeEventListener('pointercancel', onUp, true)
     win.removeEventListener('click', onClick, true)
     doc.removeEventListener('touchmove', onTouchMove)
+    for (const [timer, done] of settling) {
+      win.clearTimeout(timer)
+      endVisual(done)
+    }
+    settling.clear()
     if (g) {
       endVisual(g)
       g = null

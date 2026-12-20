@@ -17,7 +17,7 @@ async function run() {
   assert(existsSync(resolve(root, 'index.html')), 'Build Gruntz Studio first')
   const browser = await chromium.launch({ channel: process.env.STUDIO_BROWSER || 'chrome', headless:true })
   try {
-    const ctx = await browser.newContext({ viewport:{ width:390,height:844 }, hasTouch:true, isMobile:true, serviceWorkers:'block' })
+    const ctx = await browser.newContext({ locale:'en-US', viewport:{ width:390,height:844 }, hasTouch:true, isMobile:true, serviceWorkers:'block' })
     const unexpected=[], errors=[]
     await ctx.route('**/*', route => {
       const url=new URL(route.request().url())
@@ -66,13 +66,13 @@ async function run() {
         await page.evaluate(next=>localStorage.setItem('test-profile',next),uid)
         await page.reload({waitUntil:'domcontentloaded'})
       } else await page.goto(origin + '/index.html#/nutrition',{waitUntil:'domcontentloaded'})
-      await page.locator('iframe.nutrition-frame').waitFor({state:'visible'})
-      await page.waitForFunction(()=>typeof document.querySelector('iframe.nutrition-frame')?.contentWindow.__onLocalFetch==='function')
-      const frame=page.frames().find(f=>f.url().includes('/nutrition-app/'))
-      assert(frame,'Nutrition screen missing')
-      return frame
+      const diary = page.locator('.mixit-nutrition-panel .nutrition-frame')
+      await diary.waitFor({state:'visible'})
+      await page.waitForFunction(() => document.querySelector('.nutrition-frame')?.shadowRoot
+        ?.querySelector('.nutrition-root') && typeof window.__onLocalFetch === 'function')
+      assert.equal(await page.locator('.mixit-nutrition-panel iframe').count(),0)
     }
-    const note=async (frame,text) => frame.evaluate(async text=>{
+    const note=async text => page.evaluate(async text=>{
       const path=location.origin + '/api/v1/diary/2026-12-11'
       const signal=AbortSignal.timeout(60000)
       const res=await window.__onLocalFetch(text?path+'/note':path,text?{
@@ -201,22 +201,64 @@ async function run() {
         await page.getByText(count+' routines',{exact:true}).waitFor({state:'visible'})
       }
       await page.evaluate(()=>localStorage.setItem('test-entry','nutrition'))
-      await page.reload({waitUntil:'domcontentloaded'})
       console.log('Library opened from native shortcut, with 8 free and 606 Pro plans.')
-      let frame=await open()
-      await note(frame,'guest offline note')
-      console.log('Nutrition frame loaded', (await frame.locator('body').innerText()).slice(0,235))
-      frame=await open('gruntz-guest')
-      assert.match(await note(frame), /guest offline note/)
-      frame=await open('gruntz-account')
-      assert.doesNotMatch(await note(frame), /guest offline note/)
-      await note(frame,'member offline note')
-      frame=await open('gruntz-guest')
-      const guest=await note(frame)
+      // Start directly in Nutrition, independent of the previous library sheet and route.
+      await page.goto('about:blank')
+      await open()
+      await note('guest offline note')
+      // The native session, the document and the mounted diary must survive both directions.
+      const switcher = page.getByRole('switch', { name:'Nutrition mode' })
+      const diary = page.locator('.nutrition-frame')
+      // The WebView receives the native entitlement; it never makes a purchase or
+      // persists a second copy of the subscription. Exercise both guest and member updates.
+      const setPro = async pro => {
+        await page.evaluate(value => {
+          window.__GRUNTZ_HOST__ = { ...window.__GRUNTZ_HOST__, pro:value }
+          window.dispatchEvent(new Event('gruntz-host'))
+        }, pro)
+        await page.waitForFunction(value => document.querySelector('.nutrition-frame')
+          ?.getAttribute('data-gruntz-pro') === String(value), pro)
+      }
+      await diary.getByRole('button', {name:/Add a note|Note /}).first().click()
+      const draft = diary.getByRole('textbox', { name:'Note', exact:true })
+      await draft.fill('unsaved meal fixture')
+      assert.equal(await page.evaluate(() => window.__GRUNTZ_HOST__.signedIn), false)
+      await setPro(true)
+      const scroll = diary.locator('.nutrition-scroller')
+      const y = await scroll.evaluate(el => el.scrollTop)
+      const prior = await page.evaluateHandle(() => document.querySelector('.nutrition-frame')?.shadowRoot)
+      await switcher.click()
+      await page.waitForURL('**#/home')
+      await switcher.click()
+      await page.waitForURL('**#/nutrition')
+      await draft.waitFor({state:'visible'})
+      assert.equal(await page.evaluate(old => !!old && old === document.querySelector('.nutrition-frame')?.shadowRoot, prior), true)
+      await prior.dispose()
+      assert.equal(await diary.getAttribute('data-gruntz-pro'), 'true')
+      assert.equal(await draft.inputValue(), 'unsaved meal fixture')
+      assert(Math.abs(await scroll.evaluate(el => el.scrollTop) - y) < 2)
+      await page.evaluate(() => window.dispatchEvent(new Event('gruntz-back')))
+      await draft.waitFor({state:'hidden'})
+      assert.equal(await page.evaluate(() => location.hash), '#/nutrition')
+      assert.match(await note(), /guest offline note/)
+      await open('gruntz-guest')
+      assert.match(await note(), /guest offline note/)
+      await setPro(true)
+      await open('gruntz-account')
+      assert.equal(await diary.getAttribute('data-gruntz-pro'), 'false')
+      assert.doesNotMatch(await note(), /guest offline note/)
+      await note('member offline note')
+      // Simulate an access update from the native shell without a store transaction.
+      for (const pro of [true, false]) {
+        await setPro(pro)
+        assert.match(await note(), /member offline note/)
+      }
+      await open('gruntz-guest')
+      const guest=await note()
       assert.match(guest,/guest offline note/)
       assert.doesNotMatch(guest,/member offline note/)
-      frame=await open('gruntz-account')
-      assert.match(await note(frame),/member offline note/)
+      await open('gruntz-account')
+      assert.match(await note(),/member offline note/)
       // A fresh dedicated WebView gets no normal native host. A hash alone
       // cannot wipe data. Simulate the separate native-only job injection.
       await page.goto('about:blank')
@@ -231,10 +273,10 @@ async function run() {
       assert.equal(await page.evaluate(()=>window.eraseReply), 'erased:'+nonce)
       assert.equal(await page.evaluate(()=>localStorage.getItem('gym_owner')), null)
       await page.goto('about:blank')
-      frame=await open()
-      assert.doesNotMatch(await note(frame),/member offline note|guest offline note/)
-      frame=await open('gruntz-guest')
-      assert.match(await note(frame),/guest offline note/)
+      await open()
+      assert.doesNotMatch(await note(),/member offline note|guest offline note/)
+      await open('gruntz-guest')
+      assert.match(await note(),/guest offline note/)
       console.log('Confirmed deletion cleared the selected account and preserved the guest diary.')
       assert.deepEqual(unexpected,[])
       assert.deepEqual([...new Set(errors)],[])

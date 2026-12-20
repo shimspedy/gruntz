@@ -4,8 +4,8 @@ import { hasGruntzPro } from './gruntz-pro.js'
 import { nutritionSharing } from './nutrition-sharing.js'
 import { diaryNative } from './nutrition-native.js'
 // A document-local bridge. The Nutrition screens and database worker are shipped in this app.
-// Access is revoked as soon as the iframe unmounts or Gruntz changes account/server.
-import { useMemo, useCallback, useRef } from 'react'
+// Access is revoked as soon as Nutrition unmounts or Gruntz changes account/server.
+import { useMemo } from 'react'
 import { useStore } from '../store/useStore.js'
 import { nutritionProfileKey,nutritionScope } from './nutrition-scope.js'
 export {nutritionProfileKey,nutritionScope} from './nutrition-scope.js'
@@ -79,7 +79,7 @@ export function makeNutritionBridge(identity, readState = useStore.getState, {su
     return st
   }
   // A write from the diary already invalidates its own views. Only signal
-  // changes from outside this frame, keeping its current screen and inputs.
+  // changes from outside this diary, keeping its current screen and inputs.
   let committing=false
   const stop=subscribe?.((st,prev)=>{
     if(!live || committing || !st.cloudSyncEnabled || !st.user?.gruntz ||
@@ -109,20 +109,4 @@ export function makeNutritionBridge(identity, readState = useStore.getState, {su
       }
     },
   }
-}
-export function useNutritionFrame() {
-  const identity = useStore(nutritionProfileKey)
-  const active = useRef(null)
-  const ref = useCallback(node => {
-    active.current?.close()
-    active.current = null
-    if (node) {
-      node.__mixitNutrition = makeNutritionBridge(identity,useStore.getState,{
-        subscribe:useStore.subscribe,
-        refresh:()=>node.dispatchEvent(new Event('gruntz-diary-update')),
-      })
-      active.current = node.__mixitNutrition
-    }
-  },[identity])
-  return { key:identity, src:'/nutrition-app/index.html', name:'mixit-nutrition-'+nutritionScope(identity), ref, error:null }
 }

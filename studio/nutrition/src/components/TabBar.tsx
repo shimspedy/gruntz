@@ -1,4 +1,7 @@
 'use client'
+import { reducedMotion } from '@/lib/client/display'
+import { scrollToY } from '@/lib/client/host'
+import { navLocation } from '@/lib/client/nav'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
@@ -22,9 +25,9 @@ export function TabBar() {
       className={cur === href ? 'on' : ''}
       aria-current={path === href ? 'page' : undefined}
       onClick={(e) => {
-        if (path !== href || window.location.search) return
+        if (path !== href || navLocation().search) return
         e.preventDefault()
-        window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+        scrollToY(0, reducedMotion() ? 'auto' : 'smooth')
       }}
     >
       <Icon name={icon} />

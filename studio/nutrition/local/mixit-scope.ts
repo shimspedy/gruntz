@@ -4,8 +4,9 @@ export function workerScope(url:string) {
   if (!s || !/^[a-f0-9]{64}$/.test(s)) throw new Error('Open Nutrition from your Gruntz profile.')
   return 'mixit-food-' + s
 }
+import { hostBridge } from '../src/lib/client/host'
 export function parentBridge() {
-  const bridge = (window.frameElement as (Element & {__mixitNutrition?: {scope:string,ai:(input:import('./protocol').AiRequest)=>Promise<import('./protocol').AiReply>,share:(action:string,input?:Record<string,unknown>)=>Promise<any>,read:(version:number)=>Snapshot|null,commit:(rows:Patch)=>void|Promise<void>}}) | null)?.__mixitNutrition
+  const bridge = hostBridge<{scope:string,ai:(input:import('./protocol').AiRequest)=>Promise<import('./protocol').AiReply>,share:(action:string,input?:Record<string,unknown>)=>Promise<any>,read:(version:number)=>Snapshot|null,commit:(rows:Patch)=>void|Promise<void>}>()
   if (!bridge || !/^[a-f0-9]{64}$/.test(bridge.scope)) throw new Error('Open Nutrition from your Gruntz profile.')
   return bridge
 }

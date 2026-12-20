@@ -1,4 +1,5 @@
 'use client'
+import { appRoot, hostElement } from '@/lib/client/host'
 // Session, preferences, translations and formatting for every signed-in screen.
 import { IS_LOCAL } from '@/lib/client/local'
 import { LocalBoot } from './LocalBoot'
@@ -25,7 +26,7 @@ interface AppCtx {
 const Ctx = createContext<AppCtx | null>(null)
 
 export function applyTheme(theme: string | undefined) {
-  const el = document.documentElement
+  const el = appRoot()
   if (!theme || theme === 'system') el.removeAttribute('data-theme')
   else el.setAttribute('data-theme', theme)
   try {
@@ -67,7 +68,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // The next local read hydrates the worker from the host's merged records.
   // Reload the mounted diary in place so a sync never discards a draft.
   useEffect(() => {
-    const frame = IS_LOCAL && window.frameElement
+    const frame = IS_LOCAL && hostElement()
     if (!frame) return
     let live = true
     const refresh = () => void load().then(() => { if (live) invalidate('/api/v1/') })
@@ -91,7 +92,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!user) return
     applyTheme(user.theme)
     applyAccent(user.settings.accent)
-    document.documentElement.lang = user.locale
+    appRoot().lang = user.locale
     return followHostAppearance()
   }, [user])
 

@@ -1,3 +1,5 @@
+import { reducedMotion } from './display'
+import { active, fromApp, activeEl, appRoot, evTarget, onScroll as onScrollOf, viewWidth } from './host'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { haptic as vibrate } from './haptics'
 
@@ -45,7 +47,7 @@ export const BAND = 14
 const PEEK = 32
 
 /** +1 in a left-to-right page, -1 in a right-to-left one: logical offset × this = pixels. */
-export const lineDir = (): number => (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? -1 : 1)
+export const lineDir = (): number => (typeof document !== 'undefined' && appRoot().dir === 'rtl' ? -1 : 1)
 
 /** Whether a touch at clientX starts in the screen's edge zone (back gestures live there). */
 export const inEdgeZone = (x: number, width: number) => x < EDGE || x > width - EDGE
@@ -101,9 +103,7 @@ export function velocityOf(samples: [number, number][]): number {
   return dt > 0 ? (b[1] - a[1]) / dt : 0
 }
 
-export const reducedMotion = () => {
-  try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false }
-}
+export { reducedMotion }
 
 // One open row at a time, and the click a swipe leaves behind. Shared by every row on the page.
 const shared: { open: { el: HTMLElement | null; close: (instant?: boolean) => void; dragging: () => boolean } | null; swallow: boolean; swallowTm: ReturnType<typeof setTimeout> | undefined; installed: boolean } = { open: null, swallow: false, swallowTm: undefined, installed: false }
@@ -118,21 +118,33 @@ export function closeOpenRow(instant = false) {
   shared.open = null
   o?.close(instant)
 }
+let dispose: (() => void) | undefined
+export function detachSwipeRows() {
+  dispose?.()
+  dispose = undefined
+  shared.open = null
+  shared.installed = false
+  shared.swallow = false
+  clearTimeout(shared.swallowTm)
+}
+
 function install() {
   if (shared.installed || typeof document === 'undefined') return
   shared.installed = true
   // Any touch elsewhere closes the open row. A tap that lands on another set only closes, so a
   // tick meant as "close that" does not tick (iOS Mail does the same).
-  document.addEventListener('pointerdown', (e: PointerEvent) => {
+  const down = (e: PointerEvent) => {
+    if (!active() || !fromApp(e)) return
     shared.swallow = false
     const o = shared.open
-    const tg = e.target as HTMLElement
+    const tg = evTarget(e) as HTMLElement
     if (o && !o.el?.contains(tg)) {
       closeOpenRow()
       if (tg.closest?.('.swrow')) swallowNextClick()
     }
-  }, true)
-  document.addEventListener('click', (e: MouseEvent) => {
+  }
+  const click = (e: MouseEvent) => {
+    if (!active() || !fromApp(e)) return
     if (shared.swallow) {
       shared.swallow = false
       e.stopPropagation(); e.preventDefault()
@@ -140,13 +152,22 @@ function install() {
     }
     // A tap on the open row itself (not its button) shuts it and does nothing else.
     const o = shared.open
-    const tg = e.target as HTMLElement
+    const tg = evTarget(e) as HTMLElement
     if (o && o.el?.contains(tg) && !tg.closest?.('.swpane')) {
       e.stopPropagation(); e.preventDefault()
       closeOpenRow()
     }
-  }, true)
-  window.addEventListener('scroll', () => { if (shared.open && !shared.open.dragging()) closeOpenRow() }, { passive: true, capture: true })
+  }
+  document.addEventListener('pointerdown', down, true)
+  document.addEventListener('click', click, true)
+  const offScroll = onScrollOf(() => {
+    if (active() && shared.open && !shared.open.dragging()) closeOpenRow()
+  }, { passive: true, capture: true })
+  dispose = () => {
+    offScroll()
+    document.removeEventListener('pointerdown', down, true)
+    document.removeEventListener('click', click, true)
+  }
 }
 
 /**
@@ -335,7 +356,7 @@ export function useSwipeRow({ canDelete = true, canCopy = true, canSwipe, onComm
     if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return
     if ((e.target as HTMLElement).closest?.('.subrow,.swpane,input,select,textarea')) return
     if (props.current.canSwipe && !props.current.canSwipe()) return
-    const width = typeof window !== 'undefined' ? window.innerWidth : 0
+    const width = typeof window !== 'undefined' ? viewWidth() : 0
     if (width && inEdgeZone(e.clientX, width)) return
     // A real touch beats the first-use hint: it stops where it is and the row is the finger's
     // (QA 10-06: a swipe in the hint's first two seconds used to be swallowed).
@@ -355,7 +376,7 @@ export function useSwipeRow({ canDelete = true, canCopy = true, canSwipe, onComm
       d.w = outerRef.current?.clientWidth || 1
       try { outerRef.current?.setPointerCapture?.(e.pointerId) } catch { /* the gesture still tracks */ }
       swallowNextClick()
-      const a = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null
+      const a = typeof document !== 'undefined' ? (activeEl() as HTMLElement | null) : null
       if (a && a !== document.body && outerRef.current?.contains(a)) a.blur?.()
       if (shared.open && shared.open.el !== outerRef.current) closeOpenRow()
       outerRef.current?.classList.add('dragging')

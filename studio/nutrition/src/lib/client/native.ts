@@ -1,3 +1,4 @@
+import { hostBridge, inGruntz } from './host'
 // The iPhone app (mobile/): openNutrition's own pages, loaded from this server inside the app's web
 // view, reach the native side through the bridge Capacitor puts into every page (window.Capacitor).
 // No Capacitor package is bundled here; the server's pages stay the same for every browser, and
@@ -22,9 +23,9 @@ type NutritionNative = {
 }
 function bridge(): Bridge | undefined {
   if (typeof window === 'undefined') return
-  if (window.parent !== window) {
+  if (inGruntz()) {
     try {
-      const native = (window.frameElement as (Element & {__mixitNutrition?: { native?: NutritionNative }}) | null)?.__mixitNutrition?.native
+      const native = hostBridge<{ native?: NutritionNative }>()?.native
       if (!native) return
       return {
         isNativePlatform: () => native.platform() !== 'web', getPlatform: () => native.platform(),

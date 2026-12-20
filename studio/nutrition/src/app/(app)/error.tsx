@@ -1,4 +1,5 @@
 'use client'
+import { isEmbedded } from '@/lib/client/nav'
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
@@ -29,7 +30,7 @@ export default function ScreenError({ error, reset }: { error: Error; reset: () 
       <b style={{ fontSize: '1.25rem' }}>{t(offline ? 'error.screen.offlineTitle' : 'error.screen.title')}</b>
       <div className="small" style={{ maxWidth: 300, margin: '6px auto 0' }}>{t(offline ? 'error.screen.offlineBody' : 'error.screen.body')}</div>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 18 }}>
-        <button className="btn sm" onClick={() => (offline ? reset() : window.location.reload())}>
+        <button className="btn sm" onClick={() => (offline || isEmbedded() ? reset() : window.location.reload())}>
           <Icon name="repeat" /> {t('common.retry')}
         </button>
         <Link href="/" className="btn primary sm">

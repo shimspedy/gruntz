@@ -13,16 +13,21 @@ let bootError: string | null = null
 
 function start(): Worker {
   if (worker) return worker
-  const w = new Worker('/nutrition-app/local/w/worker.js?scope='+parentBridge().scope, { type: 'module', name: 'Gruntz Nutrition' })
+  // The worker serves the account it was started for, and answers only through that account's
+  // bridge: inside Gruntz's page that bridge is closed when the account changes (stopLocal), so a
+  // late answer can never be committed into the next account's records.
+  const bridge = parentBridge()
+  const w = new Worker('/nutrition-app/local/w/worker.js?scope='+bridge.scope, { type: 'module', name: 'Gruntz Nutrition' })
   w.addEventListener('message', async (ev: MessageEvent<FromWorker>) => {
+    if (worker !== w) return
     const m = ev.data
     if (m.type === 'managed-ai') {
       // This bridge is bound to the frame's current signed-in account, never to a user ID from the worker.
       try {
-        const reply = await parentBridge().ai(m.input)
-        w.postMessage({type:'managed-ai-reply',id:m.id,reply} satisfies ToWorker)
+        const reply = await bridge.ai(m.input)
+        if (worker === w) w.postMessage({type:'managed-ai-reply',id:m.id,reply} satisfies ToWorker)
       } catch {
-        w.postMessage({type:'managed-ai-reply',id:m.id,reply:{status:503,body:{}}} satisfies ToWorker)
+        if (worker === w) w.postMessage({type:'managed-ai-reply',id:m.id,reply:{status:503,body:{}}} satisfies ToWorker)
       }
     } else if (m.type === 'boot') {
       bootStep = m.step
@@ -39,12 +44,14 @@ function start(): Worker {
       waiting.delete(m.res.id)
       // a body is not allowed on these statuses
       const empty = m.res.status === 204 || m.res.status === 205 || m.res.status === 304
-      try { if(m.res.patch) await parentBridge().commit(m.res.patch) } catch(e) {p.reject(e); return}
+      try { if(m.res.patch) await bridge.commit(m.res.patch) } catch(e) {p.reject(e); return}
+      if (worker !== w) { p.reject(new DOMException("Aborted", "AbortError")); return }
       if(m.res.status >= 500) profileVersion=0
       p.resolve(new Response(empty ? null : m.res.body, { status: m.res.status, headers: m.res.headers }))
     }
   })
   w.addEventListener('error', (ev) => {
+    if (worker !== w) return
     bootError = ev.message || 'The app could not start its database'
     bootListeners.forEach((fn) => fn('error'))
     for (const p of waiting.values()) p.reject(new TypeError('local server failed'))
@@ -52,6 +59,21 @@ function start(): Worker {
   })
   worker = w
   return w
+}
+
+/**
+ * Ends this account's database (Gruntz: sign-out or another account, nutrition/local/embed):
+ * the worker stops, requests still waiting fail, and the next account starts its own.
+ */
+export function stopLocal() {
+  worker?.terminate()
+  bootListeners.clear()
+  worker = null
+  for (const p of waiting.values()) p.reject(new DOMException('Aborted', 'AbortError'))
+  waiting.clear()
+  profileVersion = 0
+  bootStep = 'opening'
+  bootError = null
 }
 
 /** Start the database before the first screen asks for anything. */
@@ -71,8 +93,10 @@ export function onBoot(fn: (step: string) => void): () => void {
 export function isLocalApi(input: RequestInfo | URL): boolean {
   const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   try {
-    const u = new URL(raw, window.location.origin)
-    return u.origin === window.location.origin && u.pathname.startsWith('/api/')
+    // WebKit may report an opaque origin for a local app scheme.
+    const base = new URL(window.location.href)
+    const u = new URL(raw, base)
+    return u.protocol === base.protocol && u.host === base.host && u.pathname.startsWith('/api/')
   } catch {
     return false
   }
@@ -81,13 +105,15 @@ export function isLocalApi(input: RequestInfo | URL): boolean {
 export async function localFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   if (!isLocalApi(input)) return fetch(input, init)
   // a Request does the encoding for us: JSON, or a form with a photo and its boundary header
-  const req = new Request(input, init)
-  const signal = init?.signal ?? null
+  const owner = parentBridge()
+  const req = new Request(typeof input === 'string' ? new URL(input, window.location.href) : input, init)
+  const signal = init?.signal ?? req.signal
   if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
   const url = new URL(req.url)
   const body = ['GET', 'HEAD'].includes(req.method) ? null : await req.arrayBuffer()
   const id = nextId++
-  const snapshot = parentBridge().read(profileVersion)
+  if (signal?.aborted || owner !== parentBridge()) throw new DOMException('Aborted', 'AbortError')
+  const snapshot = owner.read(profileVersion)
   if(snapshot) profileVersion = snapshot.version
   const msg: LocalRequest = { snapshot, id, method: req.method, url: url.pathname + url.search, headers: [...req.headers.entries()], body: body && body.byteLength ? body : null }
   const w = start()

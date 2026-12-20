@@ -1,3 +1,4 @@
+import { embeddedHost } from './host'
 // Saving a file the app made (an export, a backup). In a browser that is a download; inside the
 // Android app the file goes to the share sheet (the OnFiles plugin), because a web view has no
 // downloads of its own.
@@ -13,6 +14,16 @@ function base64(bytes: Uint8Array): string {
 
 /** GET one of the app's own addresses and hand the answer over as a file. */
 export async function saveFromApi(path: string, fallbackName: string): Promise<void> {
+  const owner = embeddedHost()
+  try {
+    await save(path, fallbackName, owner)
+  } catch (e) {
+    // the profile closed meanwhile: nobody is waiting for this file
+    if (owner === embeddedHost()) throw e
+  }
+}
+
+async function save(path: string, fallbackName: string, owner: ReturnType<typeof embeddedHost>): Promise<void> {
   const res = await apiFetch(path, { credentials: 'same-origin' })
   if (!res.ok) throw new ApiError(res.status, 'http_' + res.status, res.statusText)
   const name = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName
@@ -20,8 +31,10 @@ export async function saveFromApi(path: string, fallbackName: string): Promise<v
   const blob = await res.blob()
   // The host uses its existing OS share sheet for files on both native platforms.
   const host = window.parent as Window & { mixitShareNutritionFile?: (blob: Blob, name: string) => Promise<void> }
-  if (host !== window && typeof host.mixitShareNutritionFile === 'function') {
-    await host.mixitShareNutritionFile(blob, name.replace(/[\\/]/g, '-'))
+  if (owner !== embeddedHost()) return
+  const share = owner?.shareFile ?? (host !== window ? host.mixitShareNutritionFile : undefined)
+  if (typeof share === 'function') {
+    await share(blob, name.replace(/[\\/]/g, '-'))
     return
   }
   if (hasPlugin('OnFiles')) {

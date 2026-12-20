@@ -1,3 +1,4 @@
+import { appRoot, scope } from './host'
 // Takes the boot screen (lib/bootScreen.ts) away once the first real screen can draw. Never
 // mid-move: the kiwi first finishes building, and once the seeds are going round it leaves at the
 // end of a turn, so the hand-over is calm. While the on-phone app unpacks its catalogue (first
@@ -15,7 +16,7 @@ export function bootWait(t: number, reduced: boolean): number {
   return left <= 600 ? left % BOOT_WAVE_MS : 0
 }
 
-const el = () => (typeof document === 'undefined' ? null : document.getElementById('boot'))
+const el = () => (typeof document === 'undefined' ? null : scope().getElementById('boot'))
 
 export function hideBoot(now = false): void {
   const b = el()
@@ -24,7 +25,7 @@ export function hideBoot(now = false): void {
   let wait = 0
   if (!now) {
     try {
-      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion')
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || appRoot().classList.contains('reduce-motion')
       const t = Number(document.timeline?.currentTime)
       wait = bootWait(t, reduced)
     } catch {
@@ -42,7 +43,7 @@ export function holdBoot(text: string): void {
   const b = el()
   if (!b || b.dataset.leaving) return
   b.dataset.hold = '1'
-  const p = document.getElementById('boot-text')
+  const p = scope().getElementById('boot-text')
   if (p) p.textContent = text
 }
 

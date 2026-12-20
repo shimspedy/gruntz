@@ -6,6 +6,7 @@ import { useApp } from '@/components/AppProvider'
 import { Row, Section, toast, errorText } from '@/components/ui'
 import { ApiError } from '@/lib/client/api'
 import { saveFromApi } from '@/lib/client/saveFile'
+import { embeddedHost } from '@/lib/client/host'
 import { apiFetch } from '@/lib/client/transport'
 
 export function PhoneBackup() {
@@ -26,14 +27,21 @@ export function PhoneBackup() {
 
   async function restore(file: File) {
     if (!window.confirm(t('local.restoreConfirm'))) return
+    const owner = embeddedHost()
     setBusy('restore')
     try {
       const res = await apiFetch('/api/local/restore', { method: 'POST', body: file, headers: { 'content-type': 'application/gzip' } })
+      if (owner !== embeddedHost()) return
       if (!res.ok) throw new ApiError(res.status, res.status === 400 ? 'not_a_backup' : 'internal', '')
       toast(t('local.restored'))
       // every screen reads from the restored database: start over
-      setTimeout(() => window.location.replace('/nutrition-app/'), 900)
+      setTimeout(() => {
+        if (owner) {
+          if (owner === embeddedHost()) owner.restart?.()
+        } else window.location.replace('/nutrition-app/')
+      }, 900)
     } catch (e) {
+      if (owner !== embeddedHost()) return
       toast(e instanceof ApiError && e.code === 'not_a_backup' ? t('local.notABackup') : errorText(e, t), true)
       setBusy(null)
     }

@@ -2,3 +2,4 @@ node_modules/
 .local-out/
 .next/
 *.tsbuildinfo
+local/embed/generated/

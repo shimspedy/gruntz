@@ -1,4 +1,5 @@
 'use client'
+import { navHistory } from '@/lib/client/nav'
 // Calendar in the Apple Calendar manner: week, month and year, swipe sideways to move, tap a
 // month in the year to open it. Every day carries its three rings (energy, protein, carbs)
 // against that day's targets, so closed rings show at a glance which days hit the goals.
@@ -54,7 +55,7 @@ export default function CalendarPage() {
   const locale = intlLocale(user.locale)
 
   // view state lives in the URL, changed in place (no server round trip per tap)
-  const go = (v: View, d: string, sel?: string | null) => window.history.replaceState(null, '', `/nutrition-app/calendar/?view=${v}&d=${d}${sel ? `&sel=${sel}` : ''}`)
+  const go = (v: View, d: string, sel?: string | null) => navHistory().replaceState(null, '', `/nutrition-app/calendar/?view=${v}&d=${d}${sel ? `&sel=${sel}` : ''}`)
   const step = (n: number) => go(view, view === 'week' ? addDays(anchor, 7 * n) : view === 'month' ? addMonths(anchor, n) : `${Number(anchor.slice(0, 4)) + n}-01-01`, null)
   const nextStart = view === 'week' ? addDays(weekStart(anchor), 7) : view === 'month' ? addMonths(anchor, 1) : `${Number(anchor.slice(0, 4)) + 1}-01-01`
   useSwipeNav(pager, { onPrev: () => step(-1), onNext: () => step(1), canNext: nextStart <= today })

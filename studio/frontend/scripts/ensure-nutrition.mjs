@@ -24,6 +24,7 @@ export function nutritionFingerprint() {
   function walk(dir) {
     for (const entry of readdirSync(join(nutrition,dir), {withFileTypes:true}).sort((a,b)=>a.name<b.name?-1:a.name>b.name?1:0)) {
       if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name.endsWith('.gen.ts')) continue
+      if (join(dir, entry.name) === join('local', 'embed', 'generated')) continue // embed-css output
       const rel = join(dir,entry.name)
       if (entry.isDirectory()) walk(rel)
       else if (entry.isFile()) add(nutrition, rel)
@@ -46,8 +47,12 @@ function run(cmd,args,cwd) {
   if (r.status !== 0) throw Error('Nutrition build failed ('+cmd+' '+args.join(' ')+')')
 }
 export function ensureNutrition() {
-  try { checkNutritionBundle(); if (JSON.parse(readFileSync(stamp)).source === nutritionFingerprint()) return } catch { /* missing or stale build */ }
+  // Nutrition's screens are part of Gruntz's own bundle (nutrition/local/embed), built from
+  // ../nutrition with its packages, and styled by a sheet made from its Tailwind source.
   if (!existsSync(join(nutrition, 'node_modules/next/package.json'))) run('npm',['ci','--no-audit','--no-fund'], nutrition)
+  run(process.execPath, ['scripts/local/embed-css.mjs'], nutrition)
+  // The export still provides the database worker, its assets and the public coach-share page.
+  try { checkNutritionBundle(); if (JSON.parse(readFileSync(stamp)).source === nutritionFingerprint()) return } catch { /* missing or stale build */ }
   run(process.execPath, ['scripts/build-mixit.mjs'], nutrition)
   stampNutritionBundle()
 }

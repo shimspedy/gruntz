@@ -1,4 +1,6 @@
 'use client'
+import { navHistory } from '@/lib/client/nav'
+import { embeddedHost } from '@/lib/client/host'
 // Today: energy and macros against the user's own targets, the meal timeline, quick actions
 // and today's supplements. Tracked, estimated and missing values are always told apart.
 import { unitWord } from '@/components/units'
@@ -82,7 +84,7 @@ export default function TodayPage() {
   const [editing, setEditing] = useState<Entry | null>(null)
   const [mealMenu, setMealMenu] = useState<string | null>(null)
 
-  const setDate = (d: string) => window.history.replaceState(null, '', d === today ? '/nutrition-app/' : `/nutrition-app/?date=${d}`)
+  const setDate = (d: string) => navHistory().replaceState(null, '', d === today ? '/nutrition-app/' : `/nutrition-app/?date=${d}`)
   const relative = date === today || date === addDays(today, -1) || date === addDays(today, 1)
   const planned = date > today
   const [planOpen, setPlanOpen] = useState(false)
@@ -503,7 +505,11 @@ function formatAmount(e: Entry, fmt: ReturnType<typeof useApp>['fmt'], t: Return
  *  app, which reaches these nutrition settings from its Nutrition row. Standalone, keep our own. */
 function openSharedSettings(e: { preventDefault(): void }) {
   try {
-    if (window.parent !== window && window.parent.location.origin === window.location.origin) {
+    const host = embeddedHost()
+    if (host) {
+      e.preventDefault()
+      host.openSettings()
+    } else if (window.parent !== window && window.parent.location.origin === window.location.origin) {
       e.preventDefault()
       window.parent.location.hash = '#/settings'
     }

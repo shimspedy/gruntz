@@ -1,3 +1,4 @@
+import { appRoot, embeddedHost, inPage } from './host'
 // Settings, Look: Text size and Motion, the app's own switches on top of the phone's. Ported from
 // openGym's lib/display-prefs.js. Kept per device (localStorage), since a phone and a laptop want
 // different sizes, and applied before the first paint (the script in app/layout.tsx does the same
@@ -97,6 +98,28 @@ export function followsSystemText(win: Window | undefined = typeof window === 'u
   return supportsAppleBody(win)
 }
 
+/**
+ * The browser's own default text size in px, whatever Training set the page's root to: what the
+ * frame's rems started from. A ratio of two probes, so a text zoom on the whole web view (Android)
+ * cancels out here and is applied once, by the web view. 16 when it cannot be measured.
+ */
+function browserTextSize(win: Window): number {
+  try {
+    const [base, fixed] = ['medium', '16px'].map((size) => {
+      const probe = win.document.createElement('span')
+      probe.style.cssText = `position:absolute;visibility:hidden;font-family:sans-serif;font-size:${size}`
+      win.document.documentElement.appendChild(probe)
+      const px = parseFloat(win.getComputedStyle(probe).fontSize)
+      probe.remove()
+      return px
+    })
+    const px = (16 * base) / fixed
+    return Number.isFinite(px) && px > 0 ? px : 16
+  } catch {
+    return 16
+  }
+}
+
 /** The factor a choice comes to on this device. */
 export function textScaleFor(text: TextSize, win?: Window): number {
   return text === 'default' ? systemTextScale(win) : TEXT_SIZES[text]
@@ -173,13 +196,20 @@ function patchMatchMedia(win: Window) {
 /** Applies a display choice to the page (and remembers it when `save`). */
 export function applyDisplay(d: Display = readDisplay(), { save = false, win = typeof window === 'undefined' ? undefined : window }: { save?: boolean; win?: Window } = {}): Display {
   less = d.motion === 'less'
-  if (win) {
-    patchMatchMedia(win)
-    const root = win.document?.documentElement
+  // Inside Gruntz's page the document is Training's too: its root size and matchMedia stay
+  // Training's; Nutrition's Text size and Motion "Less" apply to Nutrition's own root only.
+  const embedded = inPage()
+  // in Gruntz's page before mount() (or after it) there is no Nutrition root to mark yet
+  if (win && !(embedded && !embeddedHost())) {
+    if (!embedded) patchMatchMedia(win)
+    const root = embedded ? appRoot() : win.document?.documentElement
     if (root) {
       root.classList.toggle('reduce-motion', less)
       const k = textScaleFor(d.text, win)
-      if (k === 1) root.style.removeProperty('font-size')
+      // the frame's root was the browser's default times this; inside the page Nutrition's rems read --nrem instead
+      // (scripts/local/embed-css.mjs), so Training's own root size stays as Training set it
+      if (embedded) root.style.setProperty('--nrem', browserTextSize(win) * k + 'px')
+      else if (k === 1) root.style.removeProperty('font-size')
       else root.style.fontSize = Math.round(k * 100) + '%'
       // for the few things that size themselves in px (the charts): the same factor
       root.style.setProperty('--text-k', String(k))

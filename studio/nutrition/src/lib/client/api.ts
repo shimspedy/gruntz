@@ -1,8 +1,9 @@
 'use client'
 // Browser-side API client: typed errors, offline detection, a tiny cache with revalidation.
+import { hostElement } from './host'
 import { uuid } from '@/lib/client/uuid'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import { apiFetch } from './transport'
+import { apiFetch, timeoutSignal } from './transport'
 import { IS_LOCAL } from './local'
 import type { NutrientMap } from '@/lib/nutrients/registry'
 import { enqueue, entryPreview, outboxReady, overlay, PENDING, pendingOps, queueable, subscribeOutbox, type Preview } from './outbox'
@@ -65,7 +66,12 @@ async function queued(method: string, path: string, opts: Opts) {
   }
 }
 
+// A closed profile's screens are gone. Leave their requests unanswered, so a late failure cannot
+// put a message on the next profile's screens.
+const unanswered = () => new Promise<never>(() => {})
+
 async function send<T>(path: string, opts: Opts & { key?: string; timeout?: number }): Promise<T> {
+  const owner = generation
   const headers: Record<string, string> = { accept: 'application/json' }
   if (opts.key) headers['idempotency-key'] = opts.key
   let body: BodyInit | undefined
@@ -76,13 +82,15 @@ async function send<T>(path: string, opts: Opts & { key?: string; timeout?: numb
   }
   let res: Response
   try {
-    res = await apiFetch(path, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, credentials: 'same-origin', signal: opts.timeout ? AbortSignal.any([AbortSignal.timeout(opts.timeout), ...(opts.signal ? [opts.signal] : [])]) : opts.signal })
+    res = await apiFetch(path, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body, credentials: 'same-origin', signal: opts.timeout ? timeoutSignal(opts.timeout, opts.signal) : opts.signal })
   } catch (e) {
+    if (generation !== owner) return unanswered()
     // the caller cancelled; anything else (no network, our own timeout) counts as offline
     if (opts.signal?.aborted) throw e
     throw new ApiError(0, 'offline', 'offline')
   }
   const text = await res.text()
+  if (generation !== owner) return unanswered()
   let data: unknown = null
   try {
     data = text ? JSON.parse(text) : null
@@ -113,11 +121,17 @@ const mounted = new Map<string, number>()
 const subs = new Set<() => void>()
 const notify = () => subs.forEach((f) => f())
 
+// which account's answers the cache holds (resetApiCache): a late answer for the last one is dropped
+let generation = 0
+
 async function fetchPath(path: string) {
+  const gen = generation
   try {
     const raw = await api(path)
+    if (gen !== generation) return
     entries.set(path, { raw, data: overlay(path, raw), error: null })
   } catch (e) {
+    if (gen !== generation) return
     const err = e instanceof ApiError ? e : new ApiError(0, 'offline', String(e))
     const prev = entries.get(path)
     entries.set(path, { raw: prev?.raw, data: prev?.data, error: err })
@@ -131,6 +145,14 @@ if (typeof window !== 'undefined')
     for (const [path, e] of entries) if (e.raw !== undefined) entries.set(path, { ...e, data: overlay(path, e.raw) })
     notify()
   })
+
+/** Forget every cached answer: Nutrition inside Gruntz's page closes one account to open another. */
+export function resetApiCache() {
+  generation++
+  entries.clear()
+  mounted.clear()
+  notify()
+}
 
 /** Refetch every mounted path that starts with one of the prefixes; drop the others from the cache. */
 export function invalidate(...prefixes: string[]) {
@@ -170,7 +192,7 @@ export function useApi<T>(path: string | null): ApiState<T> {
     void fetchPath(path)
     // Buying, restoring or losing Pro in the parent does not reload the diary.
     // Refresh just the estimate controls, preserving any unsaved food entries.
-    const frame = path === '/api/v1/ai/status' && window.frameElement
+    const frame = path === '/api/v1/ai/status' && hostElement()
     const access = frame ? new MutationObserver(() => void fetchPath(path)) : null
     if (frame) access?.observe(frame, { attributes: true, attributeFilter: ['data-gruntz-pro'] })
     return () => {
