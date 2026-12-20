@@ -25,8 +25,8 @@ function services(url: string, key: string): Services {
       ) return null;
       return { id: user.id, createdAt: user.created_at };
     },
-    async reserve(uid, feature) {
-      const { data } = await db.rpc('gruntz_studio_reserve', { p_user: uid, p_feature: feature })
+    async reserve(uid, feature, included = false) {
+      const { data } = await db.rpc('gruntz_studio_reserve', { p_user: uid, p_feature: feature, p_included: included })
         .throwOnError();
       return data === true;
     },

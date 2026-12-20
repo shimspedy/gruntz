@@ -5,7 +5,8 @@ import { allowed, fail, limit, readObject, record, respond } from './http.ts';
 type Member = { id: string; createdAt: string };
 export type Services = {
   member: (token: string) => Promise<Member | null>;
-  reserve: (uid: string, feature: 'request' | 'link' | 'coach' | 'nutrition') => Promise<boolean>;
+  /** `included` marks an AI call from an account in its included days, which draws on a smaller site share. */
+  reserve: (uid: string, feature: 'request' | 'link' | 'coach' | 'nutrition', included?: boolean) => Promise<boolean>;
   trial: (uid: string, earliest: string) => Promise<boolean>;
   billingId: (uid: string, deviceHash: string, create: boolean) => Promise<string | null>;
   cloud: Cloud;
@@ -95,13 +96,25 @@ export async function handle(request: Request, deps: Services): Promise<Response
     const local = typeof trialStartedAt === 'string' ? Date.parse(trialStartedAt) : account;
     const start = Math.min(account, local, Date.now());
     if (!Number.isFinite(start)) return fail(400, 'invalid_date');
-    if (!await deps.trial(uid, new Date(start).toISOString())) {
+    const subscribed = async () => {
       const id = hash && await deps.billingId(uid, hash, false);
-      if (!id || !await paid(id, deps)) return fail(402, 'entitlement_required');
+      return !!id && await paid(id, deps);
+    };
+    let included = true;
+    if (!await deps.trial(uid, new Date(start).toISOString())) {
+      if (!await subscribed()) return fail(402, 'entitlement_required');
+      included = false;
     }
     if (action === 'cloud') return await cloud(uid, route, payload.body, deps.cloud);
     if (JSON.stringify(payload).length > 3_500_000) return fail(413, 'too_large');
-    return await coach(uid, payload, deps);
+    // Included-day accounts share a smaller part of the site's daily AI calls, so they cannot use
+    // up a subscriber's. A member who subscribed during those days is counted as a subscriber.
+    return await coach(uid, payload, {
+      ...deps,
+      reserve: async (id, feature) =>
+        await deps.reserve(id, feature, included) ||
+        (included && await subscribed() && await deps.reserve(id, feature, false)),
+    });
   } catch {
     return fail(503, 'unavailable');
   }

@@ -333,3 +333,38 @@ Deno.test('Gruntz store receipts unlock sync while active or in grace and are re
     assert.equal((await h.send(request)).status, 402);
   }
 });
+
+Deno.test('included-day accounts draw on their own share of AI calls; subscribers never do', async () => {
+  const coachCall = { action: 'coach', payload: ask, device };
+  const seen: (boolean | undefined)[] = [];
+  const track = (allow: (included?: boolean) => boolean): Partial<Services> => ({
+    reserve: async (_id, feature, included) => {
+      if (feature === 'request' || feature === 'link') return true;
+      seen.push(included);
+      return allow(included);
+    },
+  });
+
+  // In its included days, with room in the share.
+  const early = harness(track(() => true));
+  assert.equal((await early.send(coachCall)).status, 200);
+  assert.deepEqual(seen.splice(0), [true]);
+
+  // The included share is used up: refused, and no provider call is made.
+  const full = harness(track((included) => !included));
+  assert.equal((await full.send(coachCall)).status, 429);
+  assert.deepEqual(seen.splice(0), [true]);
+  assert.equal(full.sent.length, 0);
+
+  // Same moment, but this account subscribed during its included days: counted as a subscriber.
+  const payer = harness(track((included) => !included));
+  await payer.send({ action: 'link', device });
+  assert.equal((await payer.send(coachCall)).status, 200);
+  assert.deepEqual(seen.splice(0), [true, false]);
+
+  // Past the included days and subscribed: only the subscriber share is ever asked.
+  const member = harness({ ...track(() => false), trial: async () => false });
+  await member.send({ action: 'link', device });
+  assert.equal((await member.send(coachCall)).status, 429);
+  assert.deepEqual(seen.splice(0), [false]);
+});
