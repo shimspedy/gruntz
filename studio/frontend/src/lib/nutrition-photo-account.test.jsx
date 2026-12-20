@@ -11,8 +11,8 @@ const stub = vi.hoisted(() => ({ api: vi.fn() }))
 vi.mock('../../../nutrition/src/components/AppProvider.tsx', () => ({
   useApp: () => ({ t: key => key, fmt: { num: String, date: String }, user: { settings: { mealSlots: [{ id: 'lunch', name: 'Lunch' }] } } }),
 }))
-vi.mock('../../../nutrition/src/components/ui.tsx', () => ({
-  DatePill: () => null, ErrorBox: () => null, Header: () => null, NumberInput: () => null, Skeleton: () => null, toast: () => {}, errorText: () => '',
+vi.mock('../../../nutrition/src/components/ui.tsx', async actual => ({
+  ...await actual(), DatePill: () => null, ErrorBox: () => null, Header: () => null, NumberInput: () => null, Skeleton: () => null, toast: () => {}, errorText: () => '',
 }))
 vi.mock('../../../nutrition/src/lib/client/api.ts', async actual => ({
   ...await actual(), api: stub.api,
