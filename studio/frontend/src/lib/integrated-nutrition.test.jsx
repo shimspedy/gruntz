@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import {describe,expect,it} from 'vitest'
-import {makeNutritionBridge,nutritionProfileKey,nutritionScope} from './integrated-nutrition.js'
+import {makeNutritionBridge,nutritionProfileKey,nutritionScope,NUTRITION_READING} from './integrated-nutrition.js'
+import { readingsOf } from './weigh-ins.js'
 const date='2026-12-11'
 const meal=(name,energy,protein)=>({date,name,nutrients:{energy,protein}})
 const mine={user:{id:'same'},sync:{server:'https://one.test'},S:{workouts:[],unit:'lb',_ts:1}}
@@ -22,7 +23,7 @@ describe('built-in Nutrition',()=>{
     st.sync.server='https://one.test';a.close()
     expect(()=>a.read(0)).toThrow()
   })
-  it('awaits durable diary saves and keeps Nutrition weight edits out of Training', async () => {
+  it('awaits durable diary saves and adds a Nutrition weigh-in beside the one from Training', async () => {
     const st = account()
     st.S.bodyweight = [{ d:date, w:170 }]
     let release
@@ -31,7 +32,9 @@ describe('built-in Nutrition',()=>{
     const key = 'body_weights/' + date
     const pending = bridge.commit({ [key]:{ date, weight_kg:81, source:'manual' } })
     expect(st.S.nutritionRecords[key].value.weight_kg).toBe(81)
-    expect(st.S.bodyweight).toEqual([{ d:date, w:170 }])
+    const day = st.S.bodyweight.find(b => b.d === date)
+    expect(readingsOf(day).map(r => [r.id === NUTRITION_READING, r.w])).toEqual(expect.arrayContaining([[false, 170], [true, st.S.unit === 'lb' ? 178.6 : 81]]))
+    expect(readingsOf(day)).toHaveLength(2)
     release('saved')
     await expect(pending).resolves.toBe('saved')
     bridge.close()

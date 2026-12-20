@@ -10,6 +10,7 @@ import { useStore } from '../store/useStore.js'
 import { nutritionProfileKey,nutritionScope } from './nutrition-scope.js'
 export {nutritionProfileKey,nutritionScope} from './nutrition-scope.js'
 import { cleanDay, cleanFasting } from './sister-nutrition.js'
+import { addWeighIn, readingsOf, removeWeighIn, timeOf } from './weigh-ins.js'
 
 const EMPTY = Object.freeze({})
 const dateIsValid = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
@@ -70,6 +71,32 @@ export function useIntegratedNutrition() {
   return useMemo(() => nutritionView(records), [records])
 }
 const nutritionInputKeys = ['workouts','customEx','routines','week','dayPlan','bodyweight','unit','targetW','lang','theme','name']
+// One body weight for both modes. Gruntz's weigh-ins already reach Nutrition (its 'opengym' rows,
+// nutrition/local/mixit-records.ts); a weigh-in made in Nutrition becomes a reading of that day in
+// S.bodyweight too, so Training's chart, trend, goal and Coach see it. One reading per day with a
+// fixed id: editing the weight in Nutrition corrects it, deleting it there removes it. Nutrition
+// keeps its own row for that day (its import never overwrites a manual row), so nothing loops.
+export const NUTRITION_READING = 'nutrition'
+const KG_PER_LB = 0.45359237
+export function mirrorNutritionWeights(state, patch, time = Date.now()) {
+  let changed = false
+  for (const [key, value] of Object.entries(patch || EMPTY)) {
+    if (!key.startsWith('body_weights/')) continue
+    const date = decodeURIComponent(key.slice('body_weights/'.length))
+    if (!dateIsValid(date)) continue
+    const kg = Number(value?.weight_kg)
+    if (value && value.source !== 'opengym' && kg > 0) {
+      const w = state.unit === 'lb' ? kg / KG_PER_LB : kg
+      const had = readingsOf((state.bodyweight || []).find(b => b?.d === date)).find(r => r.id === NUTRITION_READING)
+      if (had && Math.round(had.w * 10) === Math.round(w * 10)) continue
+      changed = !!addWeighIn(state, { d:date, at:had?.at || timeOf(time), w, t:time, id:NUTRITION_READING, src:'nutrition' }) || changed
+    } else if (value === null) {
+      changed = !!removeWeighIn(state, date, NUTRITION_READING, time) || changed
+    }
+  }
+  return changed
+}
+
 export function makeNutritionBridge(identity, readState = useStore.getState, {subscribe,refresh} = {}) {
   const scope = nutritionScope(identity)
   let live = true, records, projected = {}, hostData, version = 0
@@ -103,7 +130,7 @@ export function makeNutritionBridge(identity, readState = useStore.getState, {su
       const st = check()
       if (patch && Object.keys(patch).length) {
         committing=true
-        try { st.update(s => commitNutrition(s,patch,Date.now(),st.user?.gruntz)) } finally { committing=false }
+        try { st.update(s => { commitNutrition(s,patch,Date.now(),st.user?.gruntz); mirrorNutritionWeights(s,patch) }) } finally { committing=false }
         check()
         return st.flushNutrition?.()
       }

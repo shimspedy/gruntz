@@ -6,7 +6,6 @@ import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 're
 import { nutritionProfileKey } from './lib/nutrition-scope.js'
 import ModeSwitch from './components/ModeSwitch.jsx'
 import Nutrition from './views/Nutrition.jsx'
-import { loadNutrition } from './lib/nutrition-embed.js'
 import { DEMO } from './lib/demo.js'
 import { useDailyWebdav } from './lib/use-daily-webdav.js'
 import { offlineBuild } from './lib/build-caps.js'
@@ -358,19 +357,21 @@ function Shell() {
   const modes = session.current
   if (inNutrition) { modes.visited = true; modes.nutrition = loc }
   else if (showModeSwitch) modes.train = loc
-  // Prepare only local code and styles. First diary entry still owns the worker,
-  // permission flows, offline queue and sync effects, as it did in the frame.
+  // For someone with a diary, Nutrition starts in the background a moment after launch, as in
+  // FitVete, so switching to it is instant and keeps its place. One account's start is its own.
   const hasDiary = useStore(st => {
     const rows = st.S?.nutritionRecords
     if (rows) for (const key in rows) if (Object.hasOwn(rows, key)) return true
     return false
   })
   const visited = modes.visited
+  const [warmed, setWarmed] = useState(null)
+  const warm = warmed !== null && warmed === profile
   useEffect(() => {
-    if (!showModeSwitch || visited || !hasDiary) return
-    const id = setTimeout(() => { void loadNutrition().catch(() => {}) }, 2000)
+    if (!showModeSwitch || visited || warm || !hasDiary) return
+    const id = setTimeout(() => setWarmed(profile), 2000)
     return () => clearTimeout(id)
-  }, [profile, showModeSwitch, visited, hasDiary])
+  }, [profile, showModeSwitch, visited, warm, hasDiary])
   const trainLoc = inNutrition ? modes.train || { pathname:'/home', search:'', hash:'', state:null, key:'train-home' } : loc
   const selectMode = food => {
     if (food === inNutrition) return
@@ -497,7 +498,7 @@ function Shell() {
         <Page key={trainLoc.pathname} loc={trainLoc} render={view} motion={pageMotion(pathRef.current, loc.pathname, navType)} />
         {!inNutrition && showPreview && <Page key={preview} loc={previewLoc(preview)} render={view} under scrollY={scrollPositions.get(preview) || 0} />}
       </div>
-      {showModeSwitch && modes.visited && <div key={profile} className="mixit-nutrition-panel" hidden={!inNutrition}>
+      {showModeSwitch && (modes.visited || warm) && <div key={profile} className="mixit-nutrition-panel" hidden={!inNutrition}>
         <Nutrition active={inNutrition} location={modes.nutrition} />
       </div>}
       {/* Outside #app: the view's fade-in animates a transform, and a fixed element inside it
