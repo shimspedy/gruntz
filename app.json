@@ -13,7 +13,7 @@
       "bundleIdentifier": "com.gruntz.fitness",
       "appleTeamId": "YY96MFYC96",
       "usesAppleSignIn": true,
-      "buildNumber": "88",
+      "buildNumber": "89",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSMotionUsageDescription": "Gruntz uses motion sensors to count workout reps and steps during runs, rucks, hikes and indoor walks.",
