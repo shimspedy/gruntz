@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import Animated, { FadeIn, FadeInDown, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { GRUNTZ_PRIVACY_POLICY_URL, GRUNTZ_TERMS_OF_USE_URL } from '../config/legal';
 import { GRUNTZ_PRO_LABEL, GRUNTZ_TRIAL_DAYS, getDisplayedMonthlyPrice } from '../config/monetization';
 import { getAccessState, getTrialDaysRemaining, useSubscriptionStore } from '../store/useSubscriptionStore';
 import { useUserStore } from '../store/useUserStore';
 import { Button } from '../ui/Button';
+import { ComicHero } from '../ui/ComicHero';
 import { Icon } from '../ui/Icon';
 import { Tap } from '../ui/Pressable';
 import { Text } from '../ui/Text';
@@ -181,24 +181,10 @@ export default function PaywallScreen() {
 
   return (
     <View style={styles.screen}>
-      <Svg style={StyleSheet.absoluteFill} width={width} height="100%">
-        <Defs>
-          <RadialGradient id="glow" cx="50%" cy="0%" rx="95%" ry="55%">
-            <Stop offset="0" stopColor="#1F3A66" stopOpacity={0.95} />
-            <Stop offset="0.55" stopColor="#0D1729" stopOpacity={0.6} />
-            <Stop offset="1" stopColor="#000000" stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#glow)" />
-      </Svg>
-
-      <View style={[styles.top, { paddingTop: insets.top + 6 }]}>
-        <Tap feedback="opacity" hitSlop={12} onPress={dismiss} accessibilityLabel="Close" style={styles.close}>
-          <Icon name="close" size={24} color={color.text} weight="medium" />
-        </Tap>
-      </View>
-
-      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 200 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.body, { paddingTop: insets.top, paddingBottom: insets.bottom + 200 }]} showsVerticalScrollIndicator={false}>
+        <View style={styles.hero}>
+          <ComicHero width={width} />
+        </View>
         <Animated.View entering={FadeInDown.duration(420).easing(motion.easeOut)}>
           <Text style={styles.title} align="center">
             {inOnboarding ? 'Unlock your custom plan' : access === 'subscriber' ? 'You’re on Gruntz Pro' : 'Unlock Gruntz Pro'}
@@ -251,23 +237,6 @@ export default function PaywallScreen() {
           ) : null}
         </Animated.View>
 
-        {timeline.length ? (
-          <Animated.View entering={FadeIn.delay(120).duration(360)} style={styles.timeline} accessible accessibilityLabel={`Your included days: ${timeline.map((step) => `${step.when}, ${step.what}`).join('. ')}`}>
-            {timeline.map((step, i) => (
-              <View key={step.when} style={styles.step}>
-                <View style={styles.rail}>
-                  <View style={[styles.dot, step.now && styles.dotNow]} />
-                  {i < timeline.length - 1 ? <View style={styles.line} /> : null}
-                </View>
-                <View style={styles.stepBody}>
-                  <Text variant="subhead" tabular style={{ color: step.now ? color.text : color.textSecondary }}>{step.when}</Text>
-                  <Text variant="footnote" tone="secondary" style={{ marginTop: 2 }}>{step.what}</Text>
-                </View>
-              </View>
-            ))}
-          </Animated.View>
-        ) : null}
-
         {access !== 'subscriber' ? (
           <Animated.View entering={FadeIn.delay(160).duration(360)} style={{ marginTop: space.xl, gap: space.md }}>
             {annual ? (
@@ -286,6 +255,23 @@ export default function PaywallScreen() {
             {monthly ? (
               <PlanCard selected={selectedPlan === 'monthly'} onPress={() => setPlan('monthly')} title="Monthly" right={perMonth(monthly)} />
             ) : null}
+          </Animated.View>
+        ) : null}
+
+        {timeline.length ? (
+          <Animated.View entering={FadeIn.delay(120).duration(360)} style={styles.timeline} accessible accessibilityLabel={`Your included days: ${timeline.map((step) => `${step.when}, ${step.what}`).join('. ')}`}>
+            {timeline.map((step, i) => (
+              <View key={step.when} style={styles.step}>
+                <View style={styles.rail}>
+                  <View style={[styles.dot, step.now && styles.dotNow]} />
+                  {i < timeline.length - 1 ? <View style={styles.line} /> : null}
+                </View>
+                <View style={styles.stepBody}>
+                  <Text variant="subhead" tabular style={{ color: step.now ? color.text : color.textSecondary }}>{step.when}</Text>
+                  <Text variant="footnote" tone="secondary" style={{ marginTop: 2 }}>{step.what}</Text>
+                </View>
+              </View>
+            ))}
           </Animated.View>
         ) : null}
 
@@ -313,6 +299,14 @@ export default function PaywallScreen() {
             : `${GRUNTZ_PRO_LABEL} is an auto-renewing ${selectedPlan === 'annual' ? 'yearly' : 'monthly'} subscription at ${selectedPrice}.${introDisclosure ? ` ${introDisclosure}` : ''} Payment is charged to your ${store} account at confirmation and renews unless cancelled at least 24 hours before the period ends. Manage or cancel anytime in account settings.`}
         </Text>
       </ScrollView>
+
+      {/* Same black as the burst's ground: scrolled text never runs under the clock. */}
+      <View pointerEvents="none" style={[styles.statusStrip, { height: insets.top }]} />
+      <Tap feedback="opacity" hitSlop={8} onPress={dismiss} accessibilityLabel="Close" style={[styles.close, { top: insets.top + 4 }]}>
+        <View style={styles.closeDisc}>
+          <Icon name="close" size={18} color="#000000" weight="bold" />
+        </View>
+      </Tap>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.xs }]}>
         <Button
@@ -431,9 +425,11 @@ function PlanCard({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
-  top: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: space.md },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  body: { paddingHorizontal: space.gutter, paddingTop: space.sm },
+  statusStrip: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: color.bg },
+  close: { position: 'absolute', right: space.sm, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  closeDisc: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  body: { paddingHorizontal: space.gutter },
+  hero: { marginHorizontal: -space.gutter, marginBottom: space.md, alignItems: 'center' },
   title: { fontFamily: font.semibold, fontSize: 28, lineHeight: 34, color: color.text, letterSpacing: -0.6 },
   benefits: {
     marginTop: space.lg,
