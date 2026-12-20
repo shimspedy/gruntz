@@ -75,6 +75,56 @@ function all(node, predicate) {
 const find = (node, type) => all(node, child => child.type === type)[0];
 const styles = node => Object.assign({}, ...[node.props.style].flat().filter(Boolean));
 
+for (const os of ['ios', 'android']) {
+  for (const onboarding of [true, false]) {
+    test(os + (onboarding ? ' restore' : ' account') + ' offers the right providers and accepts a pasted email code', async () => {
+      let finish;
+      const h = harness({
+        '@react-navigation/native': {
+          useNavigation: () => ({}), useRoute: () => ({ params: { onboarding } }), useFocusEffect() {},
+        },
+        'expo-constants': { expoConfig: { extra: { googleWebClientId: 'web-test', googleIosClientId: 'ios-test' } } },
+        'expo-apple-authentication': {
+          isAvailableAsync: async () => true, AppleAuthenticationButton: 'AppleButton',
+          AppleAuthenticationButtonType: { CONTINUE: 1 }, AppleAuthenticationButtonStyle: { WHITE: 1 },
+        },
+        '../store/useUserStore': { useUserStore: selector => selector({ isOnboarded: !onboarding }) },
+        '../store/useReadinessStore': { useReadinessStore: selector => selector({}) },
+        '../services/backup': {
+          isBackupPaused: () => false,
+          requestSignInCode: () => new Promise(resolve => { finish = () => resolve('sent'); }),
+        },
+      });
+      h.native.Platform.OS = os;
+      h.react.useSyncExternalStore = (_, read) => read();
+      h.react.useEffect = fn => { fn(); h.react.useEffect = () => {}; };
+      h.mocks['../config/backup'] = { ...h.load('src/config/backup.ts'), isBackupAvailable: () => true };
+      h.mocks['../services/googleSignIn'] = h.load('src/services/googleSignIn.ts');
+      h.mocks['../services/appleSignIn'] = h.load('src/services/appleSignIn.ts');
+      const screen = h.load('src/screens/BackupScreen.tsx').default;
+      const button = title => all(h.render(screen), node => node.type === 'Button' && node.props.title === title)[0];
+      const input = () => find(h.render(screen), 'TextInput').props;
+      const tick = () => new Promise(resolve => setImmediate(resolve));
+      h.render(screen);
+      await tick();
+      assert.equal(!!find(h.render(screen), 'AppleButton'), os === 'ios');
+      assert.ok(button('Continue with Google'));
+      input().onChangeText('test@example.com');
+      button('Email me a code').props.onPress();
+      assert.equal(input().editable, false);
+      finish(); await tick();
+      assert.equal(input().textContentType, 'oneTimeCode');
+      const paste = '0123 4567';
+      input().onChangeText(paste.slice(0, input().maxLength));
+      assert.equal(input().value, '01234567');
+      button('Send another code').props.onPress();
+      assert.equal(input().editable, false);
+      finish(); await tick();
+      assert.equal(input().value, '');
+    });
+  }
+}
+
 test('run tracker shows saved-draft recovery only for a failed draft read, preserving active and ended controls', () => {
   let snapshot = {
     ready: true, isTracking: false, isPaused: false, sessionId: null, activityType: 'run',
@@ -248,6 +298,24 @@ test('restored detail routes without params reach recovery surfaces instead of c
   }
 });
 
+test('Android keeps the training WebView attached when returning from a military test', () => {
+  for (const os of ['android', 'ios']) {
+    const h = harness({
+      './initialLink': { createInitialLinkResolver: () => async () => null },
+      '@react-navigation/native': { DarkTheme: { colors: {} } },
+      '@react-navigation/native-stack': { createNativeStackNavigator: () => ({}) },
+      '@react-navigation/bottom-tabs': { createBottomTabNavigator: () => ({ Navigator: 'Tabs', Screen: 'Tab' }) },
+    });
+    h.native.Platform.OS = os;
+    const { MainTabs } = h.load('src/navigation/RootNavigator.tsx', ['MainTabs']);
+    const { props } = h.render(MainTabs);
+    assert.equal(props.initialRouteName, 'Train');
+    assert.equal(props.backBehavior, 'initialRoute');
+    assert.equal(props.detachInactiveScreens, os !== 'android');
+    assert.ok(props.children.some(tab => tab.props.name === 'Test'));
+  }
+});
+
 test('cold-start public links retain Train underneath every non-tab destination', async () => {
   const { pathToFileURL } = require('node:url');
   const core = path.dirname(require.resolve('@react-navigation/core/package.json'));
@@ -284,4 +352,98 @@ test('cold-start public links retain Train underneath every non-tab destination'
   }
   const recap = getStateFromPath('weekly-debrief?weekStart=2026-10-19', config);
   assert.equal(recap.routes.at(-1).params.weekStart, '2026-10-19');
+});
+
+function missionHarness() {
+  const load = require('./workout-test-utils.cjs').createLoader();
+  const user = { profile: { goals: [] }, progress: {} };
+  const plans = { activePlanId: null, progressByPlan: {} };
+  const routines = { routines: [] };
+  const ui = { setCreateMenu(open) { this.open = open; }, setChallenge(open) { this.challenge = open; } };
+  const events = [];
+  const navigation = { navigate: (...args) => events.push(args), dispatch: action => events.push(action) };
+  const h = harness({
+    '@react-navigation/native': {
+      useNavigation: () => navigation,
+      StackActions: { popTo: (name, params) => ({ type: 'POP_TO', name, params }) },
+    },
+    '../data/workoutPlans': load('src/data/workoutPlans.ts'),
+    '../data/gruntzPlans': load('src/data/gruntzPlans.ts'),
+    '../features/serviceAudience': load('src/features/serviceAudience.ts'),
+    '../store/useUserStore': { useUserStore: select => select(user) },
+    '../store/usePlanLibraryStore': { usePlanLibraryStore: select => select(plans) },
+    '../store/useRoutineStore': { useRoutineStore: select => select(routines) },
+    '../store/useUiStore': { useUiStore: { getState: () => ui } },
+    '../store/useProgramStore': { useProgramStore: select => select({}) },
+    '../store/useSessionStore': { useSessionStore: select => select({ active: false }) },
+    '../store/useHealthStore': { useHealthStore: select => select({}) },
+    '../store/useReadinessStore': {
+      useReadinessStore: select => select({ trackedSessions: [], teamCount: 1 }),
+      getTodaysCheckIn: () => null, calculateDailyReadiness: () => 0,
+    },
+    '../hooks/useRunTracker': { useActivityStatus: () => ({}) },
+    '../hooks/useSignedIn': { useSignedIn: () => true },
+    '../config/backup': { isBackupAvailable: () => true },
+  });
+  h.native.SectionList = 'SectionList';
+  h.react.useSyncExternalStore = () => false;
+  return { h, user, plans, routines, ui, events };
+}
+
+test('mission discovery shows only Gruntz plans and retains the athlete’s existing plan progress', () => {
+  const { h, user, plans, events } = missionHarness();
+  const Screen = h.load('src/screens/PlanBrowseScreen.tsx').default;
+  const render = () => find(h.render(Screen), 'SectionList').props;
+  const ids = () => render().sections.flatMap(section => section.data.map(plan => plan.id));
+  const originals = h.mocks['../data/gruntzPlans'].GRUNTZ_PLANS;
+  assert.deepEqual(ids(), originals.filter(plan => !plan.audience).map(plan => plan.id));
+  assert.equal(ids().length, 3);
+  user.profile.goals.push('Military Prep');
+  assert.equal(ids().length, 16);
+  assert.deepEqual(ids(), originals.map(plan => plan.id));
+
+  const [current, parked] = require('../src/data/workoutPlans.json').plans;
+  plans.activePlanId = current.id;
+  plans.progressByPlan = { [current.id]: {}, [parked.id]: {}, [originals[0].id]: {}, absent: {} };
+  assert.deepEqual(ids(), [current.id, ...originals.map(plan => plan.id), parked.id]);
+  const list = render();
+  const row = list.renderItem({ item: current, index: 0, section: list.sections[0] });
+  row.props.onOpen(row.props.plan);
+  assert.deepEqual(events.pop(), ['LibraryPlanDetail', { planId: current.id }]);
+  all(list.ListHeaderComponent, node => node.props?.title === 'Routine library')[0].props.onPress();
+  assert.deepEqual(events.pop(), { type: 'POP_TO', name: 'Tabs', params: { screen: 'Train', params: { entry: 'plans' } } });
+  find(list.ListHeaderComponent, 'TextInput').props.onChangeText('pool');
+  assert.ok(ids().includes('gz-navy-pst-prep'));
+  assert.ok(!ids().includes('gz-couch-to-5k'));
+});
+
+test('new routines use the shared editor while saved mission workouts still open by ID', () => {
+  const { h, routines, ui, events } = missionHarness();
+  const { MyWorkouts } = h.load('src/components/MyWorkouts.tsx');
+  assert.equal(h.render(MyWorkouts), null);
+  routines.routines.push({ id: 'saved' });
+  const saved = h.render(MyWorkouts);
+  all(saved, node => node.props?.routine?.id === 'saved')[0].props.onPress();
+  assert.deepEqual(events.pop(), ['RoutineDetail', { routineId: 'saved' }]);
+  const editor = ['Tabs', { screen: 'Train', params: { entry: 'routines' } }];
+  find(saved, 'SectionTitle').props.onAction();
+  assert.deepEqual(events.pop(), editor);
+  const actions = h.load('src/navigation/createActions.ts').useCreateActions();
+  actions.find(action => action.title === 'New routine').onPress();
+  assert.equal(ui.open, false);
+  assert.deepEqual(events.pop(), editor);
+  actions.find(action => action.title === 'Daily challenge').onPress();
+  assert.equal(ui.challenge, true);
+});
+
+test('weekly plan links return to the mounted training view and Profile opens its Stats', () => {
+  const { h, events } = missionHarness();
+  const week = h.render(h.load('src/screens/PlanScreen.tsx').default);
+  for (const [title, entry] of [['Routine library', 'plans'], ['Exercise library', 'library'], ['New routine', 'routines']]) {
+    all(week, node => node.props?.title === title)[0].props.onPress();
+    assert.deepEqual(events.pop(), { type: 'POP_TO', name: 'Tabs', params: { screen: 'Train', params: { entry } } });
+  }
+  const profile = h.render(h.load('src/screens/ProfileScreen.tsx').default);
+  all(profile, node => node.props?.label === 'Stats')[0].props.onPress();
+  assert.deepEqual(events.pop(), ['Tabs', { screen: 'Train', params: { entry: 'stats' } }]);
 });

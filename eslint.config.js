@@ -26,6 +26,7 @@ module.exports = defineConfig([
   },
   {
     ignores: [
+      'studio/*',
       'website/*',
       'vendor/*',
       'node_modules/*',
@@ -35,6 +36,7 @@ module.exports = defineConfig([
       'marketing/*',
       'scripts/data/*',
       'dist/*',
+      'build/**', // Signed archives contain generated copies of the bundled app.
       'web-build/*',
       '.expo/*',
       '.claude/*',

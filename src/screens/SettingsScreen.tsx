@@ -40,7 +40,6 @@ import { maybeRequestReview } from '../utils/socialActions';
 import { resetLocalData } from '../services/resetLocalData';
 import { disableMetaInstallTracking, enableMetaInstallTracking, getMetaInstallTrackingState, subscribeMetaInstallTracking } from '../services/metaInstallTracking';
 import { useSignedIn } from '../hooks/useSignedIn';
-import { setDiscoverable } from '../services/athletes';
 import { disableTeamNotifications, enableTeamNotifications } from '../services/teamPush';
 import { isMilitaryProfile } from '../features/serviceAudience';
 import { localTestShare, syncTeamTest } from '../services/teams';
@@ -77,19 +76,13 @@ export default function SettingsScreen() {
   const setField = useReadinessStore((s) => s.setFieldPreference);
   const shareWorkouts = useReadinessStore((s) => s.shareWorkoutsWithTeams);
   const teamNotifications = useReadinessStore((s) => s.teamNotifications);
-  const discoverable = useReadinessStore((s) => s.discoverable);
   const toggleTeamNotifications = async (on: boolean) => {
     if (!on) { await disableTeamNotifications(); return; }
     const result = await enableTeamNotifications();
     if (result === 'denied') toast('Allow notifications for Gruntz in your device Settings, then switch this on.', { tone: 'info', icon: 'bell' });
     else if (result === 'unavailable') toast('Couldn’t turn on team notifications on this device. Try again later.', { tone: 'error', icon: 'alert' });
   };
-  const toggleDiscoverable = async (on: boolean) => {
-    const result = await setDiscoverable(on);
-    if (!result.ok) toast('Couldn’t save that. Check your connection and try again.', { tone: 'error', icon: 'alert' });
-  };
   const teamCount = useReadinessStore((s) => s.teamCount);
-  // Social settings exist only for someone signed in and in a team.
   const signedIn = useSignedIn();
   const restSoundOff = useChromePrefs((s) => s.restSoundOff);
   const setRestSoundOff = useChromePrefs((s) => s.setRestSoundOff);
@@ -163,7 +156,7 @@ export default function SettingsScreen() {
     haptic.warning();
     Alert.alert(
       'Delete all data?',
-      'This erases your profile, workouts, streaks, challenges and achievements on this device. It can’t be undone. Your cloud backup is kept and automatic backups are paused. Your subscription and original trial are unchanged; cancel subscriptions separately in the store.',
+      'This erases your profile, workouts, nutrition diary, streaks, challenges and achievements on this device. It can’t be undone. Your cloud backup is kept and automatic backups are paused. Your subscription and original trial are unchanged. Cancel subscriptions separately in the store.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -208,7 +201,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={styles.screen}>
-      <NavHeader title="Settings" />
+      <NavHeader title="Mission settings" />
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space.xxl }]} showsVerticalScrollIndicator={false}>
         <Group label="Profile and training">
           <Row icon="dumbbell" title="Training preferences" subtitle="Goals, days, session length, equipment" onPress={() => navigation.navigate('TrainingPreferences')} />
@@ -304,25 +297,18 @@ export default function SettingsScreen() {
         ) : null}
 
         {signedIn ? (
-          <Group label="Teams and athletes" style={styles.group}>
+          <Group label="Group training" style={styles.group}>
             <Row
               icon="bell"
-              title="Social notifications"
-              subtitle="Off by default. A push when a teammate posts or nudges you, someone follows you, or someone comments on or reacts to your post."
+              title="Team notifications"
+              subtitle="Get a notification when a teammate messages your private team or nudges you."
               toggle={teamNotifications}
               onToggle={(v) => void toggleTeamNotifications(v)}
-            />
-            <Row
-              icon="eye"
-              title="Let athletes find me"
-              subtitle="Off by default. Anyone signed in can find you by name and see your photo, level, rank, sessions and streak. Turning it off removes your followers."
-              toggle={discoverable}
-              onToggle={(v) => void toggleDiscoverable(v)}
             />
             {teamCount > 0 ? (
               <Row
                 icon="flag"
-                title="Post finished workouts"
+                title="Share workouts in team chat"
                 subtitle="Off by default. Sends the workout name, time and set count to your private teams' chat when you finish. Weights and reps are not sent."
                 toggle={shareWorkouts}
                 onToggle={(v) => setField('shareWorkoutsWithTeams', v)}
@@ -332,7 +318,7 @@ export default function SettingsScreen() {
               <Row
                 icon="chart"
                 title="Share test readiness"
-                subtitle="Off by default. Every team you are in, communities included, sees your test name, estimated chart points and whether you are passing. Event scores, measurements, age and sex are not sent."
+                subtitle="Off by default. Every team you are in sees your test name, estimated chart points and whether you are passing. Event scores, measurements, age and sex are not sent."
                 toggle={shareTest}
                 onToggle={(v) => {
                   setField('shareTestWithTeams', v);

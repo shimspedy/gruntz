@@ -63,44 +63,35 @@ function getRevenueCatApiKey() {
   return '';
 }
 
-/**
- * The monthly package, and only the monthly package.
- *
- * This used to fall back to `availablePackages[0]`, which on an offering with no
- * monthly product was the ANNUAL one — and everything downstream then treated it
- * as monthly: the card showed the yearly price with "/month" appended, the binding
- * disclosure read "auto-renewing monthly subscription at $39.99", and
- * `buildAnnualSnapshot` compared the annual price against itself and rendered
- * "Save 92%". Someone tapping Monthly would have been charged a year up front at a
- * price labelled per-month. Returning null instead means the monthly card simply
- * does not offer a price, which is the truthful outcome.
- */
-function choosePackage(offering: PurchasesOffering | null): PurchasesPackage | null {
-  if (!offering) {
-    return null;
-  }
-  // `offering.monthly` is only populated for the predefined `$rc_monthly`
-  // identifier, so an offering that uses a custom identifier for its monthly
-  // product leaves it null while the package sits in `availablePackages` with
-  // `packageType: MONTHLY`. Falling back on the type covers that, and still refuses
-  // to hand back the annual package — which is what `availablePackages[0]` used to
-  // do, charging a year up front under a "/month" label at "Save 92%".
-  const monthly = offering.monthly
-    ?? offering.availablePackages.find((pkg) => pkg.packageType === 'MONTHLY')
+// RevenueCat's package label can be custom or attached to the wrong store
+// product. Require a matching store renewal period before displaying or buying.
+function choosePackage(
+  offering: PurchasesOffering | null,
+  type: 'MONTHLY' | 'ANNUAL',
+): PurchasesPackage | null {
+  if (!offering) return null;
+  const monthly = type === 'MONTHLY';
+  const matchesPeriod = ({ product }: PurchasesPackage) => monthly
+    ? product.subscriptionPeriod === 'P1M'
+    : product.subscriptionPeriod === 'P1Y' || product.subscriptionPeriod === 'P12M';
+  const preferred = monthly ? offering.monthly : offering.annual;
+  if (preferred && matchesPeriod(preferred)) return preferred;
+
+  const matching = offering.availablePackages.filter(matchesPeriod);
+  // A custom package can contain any product. Recognize only Gruntz Pro
+  // products mapped to this entitlement, including legacy Play identifiers.
+  const products = monthly
+    ? ['monthly', 'gruntz_pro:monthly', 'gruntz_pro']
+    : ['com.gruntz.fitness.pro.annual', 'gruntz_pro:annual', 'gruntz_pro'];
+  return matching.find((pkg) => pkg.packageType === type)
+    ?? matching.find((pkg) => pkg.packageType === 'CUSTOM' && products.includes(pkg.product.identifier))
     ?? null;
-  if (!monthly && __DEV__) {
-    console.warn('[subscription] offering has no monthly package; the monthly card will show no price');
-  }
-  return monthly;
 }
 
-function chooseAnnualPackage(offering: PurchasesOffering | null): PurchasesPackage | null {
-  if (!offering) {
-    return null;
-  }
-  return offering.annual
-    ?? offering.availablePackages.find((pkg) => pkg.packageType === 'ANNUAL')
-    ?? null;
+function clearOffering() {
+  cachedOffering = null;
+  cachedPackage = null;
+  cachedAnnualPackage = null;
 }
 
 function buildAnnualSnapshot(
@@ -183,9 +174,7 @@ export async function configureRevenueCat() {
       // into a button handler as an unhandled rejection.
       purchasesModulePromise = null;
       didConfigurePurchases = false;
-      cachedPackage = null;
-      cachedAnnualPackage = null;
-      cachedOffering = null;
+      clearOffering();
       return false;
     } finally {
       configurationPromise = null;
@@ -280,9 +269,7 @@ export async function loadRevenueCatState(options?: {
   const configured = await configureRevenueCat();
   if (!configured) {
     if (includeOfferings) {
-      cachedPackage = null;
-      cachedAnnualPackage = null;
-      cachedOffering = null;
+      clearOffering();
     }
     return { currentOffering: null, customerInfo: null, customerInfoKnown: false, configured: false };
   }
@@ -290,9 +277,7 @@ export async function loadRevenueCatState(options?: {
   const purchasesModule = await getPurchasesModule();
   if (!purchasesModule) {
     if (includeOfferings) {
-      cachedPackage = null;
-      cachedAnnualPackage = null;
-      cachedOffering = null;
+      clearOffering();
     }
     return { currentOffering: null, customerInfo: null, customerInfoKnown: false, configured: false };
   }
@@ -324,10 +309,12 @@ export async function loadRevenueCatState(options?: {
   if (offeringsResult.status === 'fulfilled') {
     const currentOffering = chooseOffering(offeringsResult.value);
     cachedOffering = currentOffering;
-    cachedPackage = choosePackage(currentOffering);
-    cachedAnnualPackage = chooseAnnualPackage(currentOffering);
-  } else if (__DEV__) {
-    console.warn('[subscription] getOfferings failed', offeringsResult.reason);
+    cachedPackage = choosePackage(currentOffering, 'MONTHLY');
+    cachedAnnualPackage = choosePackage(currentOffering, 'ANNUAL');
+  } else {
+    // Never let a retry start checkout with a plan from an older price list.
+    clearOffering();
+    if (__DEV__) console.warn('[subscription] getOfferings failed', offeringsResult.reason);
   }
 
   if (customerInfoResult.status === 'rejected' && __DEV__) {

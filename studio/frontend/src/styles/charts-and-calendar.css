@@ -1,0 +1,730 @@
+/* --------------------------------------------------------------- charts -- */
+.chart{width:100%;overflow:hidden}
+.chart svg{display:block;width:100%;height:auto}
+.chart-i{position:relative;touch-action:pan-y}
+/* left/top are written by LineChart after measuring the label, so it can never be
+   pushed under the `.chart` clip at either edge — hence no offset here. */
+.ctip{
+  position:absolute;left:0;top:0;background:var(--surface-raised);
+  border-radius:8px;padding:4px 10px;font-size:var(--fs-caption);font-weight:500;white-space:nowrap;
+  max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;
+  pointer-events:none;box-shadow:inset 0 0 0 var(--hair) var(--raised-line),0 6px 18px -4px rgba(0,0,0,.4);
+}
+
+/* --- activity heatmap --- */
+.hm-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:2px}
+.hm-wrap::-webkit-scrollbar{display:none}
+.hm-months{display:flex;margin-inline-start:28px;margin-bottom:5px}
+/* Month names and the legend are read, not decoration: --label-3 was 1.7:1 on a light card (QA 1.4.5). */
+.hm-months span{flex:none;width:14px;font-size:var(--fs-caption2);color:var(--label-2);white-space:nowrap;overflow:visible}
+.hm-body{display:flex}
+.hm-days{display:flex;flex-direction:column;gap:3px;flex:none;width:28px}
+.hm-days span{height:11px;font-size:.625rem;color:var(--label-2);line-height:11px}
+.hm-grid{display:flex;gap:3px}
+.hm-col{display:flex;flex-direction:column;gap:3px}
+.hm-c{width:11px;height:11px;border-radius:3px;background:var(--surface-2);flex:none}
+.hm-c.l1{background:linear-gradient(var(--acc-line),var(--acc-line)),var(--surface-2);background:color-mix(in srgb,var(--acc) 30%,var(--surface-2))}
+.hm-c.l2{background:var(--acc);background:color-mix(in srgb,var(--acc) 55%,var(--surface-2))}
+.hm-c.l3{background:var(--acc);background:color-mix(in srgb,var(--acc) 78%,var(--surface-2))}
+.hm-c.l4{background:var(--acc)}
+.hm-c.today{box-shadow:0 0 0 1.5px var(--acc)}
+.hm-c.future{opacity:.3}
+.hm-c.noted{box-shadow:inset 0 0 0 1.5px var(--indigo)}
+.hm-legend{
+  display:flex;align-items:center;gap:4px;justify-content:flex-end;margin-top:9px;
+  font-size:var(--fs-caption2);color:var(--label-2);
+}
+.hm-legend .hm-c{width:10px;height:10px}
+
+/* "Share as image" (#453): the card as it will be sent, at the sheet's width. The placeholder
+   holds a portrait card's shape so nothing below it jumps when the picture lands. */
+.share-card{margin:0 auto 14px;max-width:420px}
+.share-card img{display:block;width:100%;max-height:56vh;object-fit:contain;border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.28)}
+.share-card-ph{aspect-ratio:4/5;max-height:56vh;margin:0 auto;border-radius:16px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;text-align:center;padding:16px}
+.share-card.share-story .share-card-ph{aspect-ratio:9/16;max-height:52vh}
+.share-card.share-square .share-card-ph{aspect-ratio:1/1;max-height:52vh}
+.share-card img{max-height:52vh}
+.share-opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.share-opts .seg{flex:1 1 140px;min-width:0}
+/* The workout share sheet (components/ShareWorkout.jsx, 1.4.5): the card is a live canvas, scaled
+   to the sheet. A sticker sits on a checkerboard, the usual way to say "this part is see-through".
+   With a photo behind it the canvas takes the finger (drag, pinch), so the sheet must not scroll. */
+.sharew-stage{display:flex;justify-content:center;margin:0 auto 14px;max-width:420px}
+.sharew-canvas{display:block;max-width:100%;max-height:52vh;width:auto;height:auto;border-radius:18px;
+  box-shadow:0 10px 30px rgba(0,0,0,.30),0 0 0 .5px var(--sep);background:var(--surface-2)}
+.sharew-stage.is-sticker .sharew-canvas{width:100%;max-height:40vh;object-fit:contain;
+  background:repeating-conic-gradient(var(--surface-2) 0 25%,var(--surface) 0 50%) 0 0/20px 20px}
+.sharew-stage.can-move .sharew-canvas{touch-action:none;cursor:grab}
+.sharew-stage.can-move .sharew-canvas:active{cursor:grabbing}
+.sharew-tpl{margin-bottom:10px}
+.sharew-hint{margin:2px 2px 12px;text-wrap:pretty}
+.sharew-photo{margin-bottom:4px}
+.sharew-pick{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:none;overscroll-behavior-x:contain}
+.sharew-pick::-webkit-scrollbar{display:none}
+.sharew-thumb,.sharew-add{flex:none;width:72px;height:72px;border-radius:14px;overflow:hidden;background:var(--surface-2);
+  transition:transform var(--fast) var(--ease),box-shadow var(--fast)}
+.sharew-thumb:active,.sharew-add:active{transform:scale(var(--press-scale-card))}
+.sharew-thumb .thumb{width:100%;height:100%;object-fit:cover;border-radius:0}
+.sharew-thumb.on{box-shadow:0 0 0 3px var(--acc) inset}
+.sharew-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px;
+  font-size:var(--fs-caption2);color:var(--label-2);line-height:1.15;text-align:center}
+.sharew-add .icn{width:24px;height:24px;color:var(--acc-ink)}
+.sharew-add:disabled,.sharew-thumb:disabled{opacity:.5}
+.sharew-zoom{display:flex;align-items:center;gap:6px;margin:2px 0 0}
+.sharew-zoom .sld{flex:1;min-width:0}
+.sharew-zoom .btn{flex:none;width:44px;height:44px;padding:0;justify-content:center}
+.sharew .share-opts{flex-direction:column}
+.sharew .share-opts .seg{flex:none}
+.sharew-h{margin:2px 2px 8px}
+.sharew-actions{display:flex;gap:10px}
+.sharew-actions .btn{flex:1;min-width:0;justify-content:center}
+.sharew-colors{display:flex;flex-direction:column;gap:10px;margin:2px 0 14px}
+.sharew-swatches{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 4px}
+.sharew-swatches::-webkit-scrollbar{display:none}
+.sharew-sw{flex:none;position:relative;display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px 0 8px;border-radius:999px;
+  background:var(--surface-2);color:var(--label-2);font-size:var(--fs-footnote);white-space:nowrap;
+  transition:transform var(--fast) var(--ease),box-shadow var(--fast)}
+.sharew-sw:active{transform:scale(var(--press-scale-sm))}
+.sharew-sw.on{box-shadow:0 0 0 2px var(--acc) inset;color:var(--label);font-weight:500}
+.sharew-dot{width:20px;height:20px;border-radius:50%;flex:none;box-shadow:0 0 0 1px var(--raised-line) inset;background:var(--surface-3)}
+.sharew-dot.is-auto{background:linear-gradient(135deg,var(--label) 0 50%,var(--bg) 50% 100%)}
+.sharew-dot.is-clear{background:repeating-conic-gradient(#8e8e93 0 25%,#d1d1d6 0 50%) 0 0/10px 10px}
+.sharew-stage.is-clear .sharew-canvas{background:repeating-conic-gradient(var(--surface-2) 0 25%,var(--surface) 0 50%) 0 0/20px 20px}
+.sharew-dot.is-custom:not([style]){background:conic-gradient(#ff453a,#ffd60a,#30d158,#64d2ff,#bf5af2,#ff453a)}
+.sharew-cpick{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.sharew-fit{margin-top:-8px}
+.sharew-fit.warn{color:var(--orange)}
+.sharew-els .chip.cut{display:inline-flex;align-items:center;box-shadow:0 0 0 1px var(--orange) inset;color:var(--orange);gap:6px}
+.sharew-els .chip.cut .icn{width:15px;height:15px}
+.sharew-els,.folder-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.folder-chips{margin-top:10px}
+/* On reads as a quiet tint of the accent, off as plain and dimmed: eleven solid green pills
+   shouted louder than the card they configure. */
+.sharew-els .chip,.folder-chips .chip{background:var(--surface-2);color:var(--label-2);text-transform:none;min-height:36px}
+.sharew-els .chip.on,.folder-chips .chip.on{background:var(--surface-3);background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc-ink);font-weight:500}
+@media (prefers-reduced-motion:reduce){.sharew-thumb,.sharew-add{transition:none}}
+/* The finish summary's way out and its Share, side by side right under the numbers. */
+.fin-actions{display:flex;gap:10px}
+.fin-actions .btn{width:auto;flex:none}
+.fin-actions .btn:first-child{flex:1 1 auto;min-width:0}
+/* --- muscle map --- */
+/* Reuses the .hm-c level ramp above, so one accent scale means one thing app-wide. */
+/* An untrained muscle is derived from the text colour rather than a fixed surface, so
+   the body keeps the same contrast in both themes — pinned to --surface-2 it was all
+   but invisible on a white card. */
+.bodymap{
+  display:flex;gap:6px;justify-content:center;align-items:flex-start;
+  --bm-base:color-mix(in srgb,var(--label) 11%,var(--surface));
+}
+.bm-v{flex:1;min-width:0;height:auto;max-height:min(46vh,340px)}
+.bm-ph{height:200px}                       /* holds the space while the geometry loads */
+/* The thumbnail beside a routine's name (components/MiniBodyMap.jsx): front and back, row height. */
+.bm-mini-wrap{flex:none;display:flex}
+.bodymap.bm-mini{gap:2px;--bm-base:color-mix(in srgb,var(--label) 26%,var(--surface))}
+.bodymap.bm-mini .bm-v{flex:none;height:46px;width:auto;max-height:none}
+.bodymap.bm-mini .bm-ph{height:46px;width:44px}
+.bodymap.bm-mini .bm-sil{fill:color-mix(in srgb,var(--label) 34%,var(--surface))}
+.bodymap.bm-mini .bm-v path{stroke-width:3}
+/* The live session's body (#670, components/SessionMuscles.jsx): at the end of the exercise
+   chips, and no taller than their 37px row, so it moves nothing in any layout. */
+.iconbtn.whdr-map{width:auto;height:32px;padding:0 2px;border-radius:10px}
+.wchips-row{display:flex;align-items:center;gap:4px}
+.wchips-row>.wchips{flex:1;min-width:0}
+.whdr-map .bodymap.bm-mini{gap:1px}
+.whdr-map .bodymap.bm-mini .bm-v{height:30px}
+.whdr-map .bodymap.bm-mini .bm-ph{height:30px;width:29px}
+/* Still to come is a whisper of the accent, so the worked muscles (l3, l4) stand out from it. */
+.bm-session .bm-m.l1{fill:color-mix(in srgb,var(--acc) 20%,var(--bm-base))}
+.sm-legend .hm-c.l1{background:linear-gradient(var(--acc-soft),var(--acc-soft)),var(--surface-2);background:color-mix(in srgb,var(--acc) 20%,var(--surface-2))}
+.mrow .v.sess{min-width:64px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sm-legend{justify-content:center;gap:6px;margin:10px 0 6px}
+.sm-legend .hm-c:not(:first-child){margin-inline-start:8px}
+.bm-sil{fill:color-mix(in srgb,var(--label) 18%,var(--surface))}
+.bm-m{fill:var(--bm-base);transition:fill var(--med) var(--ease)}
+.bm-m.l1{fill:color-mix(in srgb,var(--acc) 32%,var(--bm-base))}
+.bm-m.l2{fill:color-mix(in srgb,var(--acc) 56%,var(--bm-base))}
+.bm-m.l3{fill:color-mix(in srgb,var(--acc) 78%,var(--bm-base))}
+.bm-m.l4{fill:var(--acc)}
+/* Fatigue view: attention ramp - fatigued muscles highlighted (owner tweak 2026-08-06) */
+.hm-fatigue .bm-m.l4{fill:var(--red)}
+.hm-fatigue .bm-m.l3{fill:var(--orange)}
+.hm-fatigue .bm-m.l2{fill:var(--yellow)}
+.hm-fatigue .bm-m.l1{fill:color-mix(in srgb,var(--yellow) 32%,var(--bm-base))}
+/* Safari before 16.2 (the iOS app goes back to 15.5) has no color-mix(). Most declarations that
+   mix have a plain one in front of them for it (color-mix-fallback.test.js keeps it that way), but
+   two kinds cannot: a custom property (the mixed one parses, then fails where it is used) and a
+   fill or a color, whose plain twin the CSS minifier drops as a duplicate. Those get their
+   stand-ins here, after the rules they stand in for; lib/accent.js sets the accent's tints exactly. */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  .bodymap{--bm-base:var(--surface-2)}
+  .bodymap.bm-mini{--bm-base:var(--surface-3)}
+  .bodymap.bm-mini .bm-sil{fill:var(--surface-3)}
+  .bm-session .bm-m.l1{fill:var(--acc-soft)}
+  .bm-sil{fill:var(--surface-3)}
+  .bm-m.l1{fill:var(--acc-line)}
+  .bm-m.l2{fill:var(--acc)}
+  .bm-m.l3{fill:var(--acc)}
+  .hm-fatigue .bm-m.l1{fill:rgba(255,214,10,0.32)}
+}
+.hm-fatigue .hm-c.l4{background:var(--red)}
+.hm-fatigue .hm-c.l3{background:var(--orange)}
+.hm-fatigue .hm-c.l2{background:var(--yellow)}
+/* Strength view: top band pops gold (owner tweak 2026-08-06) */
+.hm-strength .bm-m.l4{fill:var(--yellow);filter:drop-shadow(0 0 1.5px var(--yellow))}
+.hm-strength .hm-c.l4{background:var(--yellow)}
+
+.bm-m.sel{stroke:var(--label);stroke-width:7}
+.bodymap.tappable .bm-m{cursor:pointer}
+.bodymap.tappable .bm-m:focus-visible{outline:none;stroke:var(--label);stroke-width:7;filter:drop-shadow(0 0 2px var(--surface))}
+/* A hairline in the surface colour separates neighbouring muscles; the artwork has no
+   outline path of its own, so without this the body reads as one flat blob. */
+.bm-v path{stroke:var(--surface);stroke-width:2.5;stroke-linejoin:round}
+
+.mrow{display:flex;align-items:center;gap:9px;padding:5px 0}
+.mrow .nm{flex:1;min-width:0;font-size:.875rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .bar{width:74px;height:5px;border-radius:3px;background:var(--surface-2);flex:none;overflow:hidden}
+.mrow .bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.mrow .v{font-size:var(--fs-caption);color:var(--label-2);min-width:52px;text-align: end;flex:none}
+/* The Week view's "done/planned · %" (#573): wider than a set count, and as wide on every row, so
+   the bars line up the way they do in 30d, 90d and All. coach.css has a `.cmp` of its own (the
+   Coach's comparison rows) with a rule line and padding, loaded on every page: reset both here. */
+.mrow .v.cmp{min-width:92px;font-variant-numeric:tabular-nums;white-space:nowrap;border-top:none;padding:0}
+/* Selected-muscle fatigue detail: the legend's three bands as one bar, the value above
+   its marker, the 0–100% endpoints under it and each zone named beneath itself. Ready is
+   the map's unshaded base, so the left zone stays neutral; margins leave room for the
+   value bubble above the bar. */
+.fname{font-size:.875rem;padding:5px 0 0}
+.fbarwrap{position:relative;height:8px;margin-top:20px}
+.fbar{position:relative;display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--surface-2)}
+.fbar .zone{height:100%}
+.fbar .zone.ready{width:25%;background:var(--surface-3);background:color-mix(in srgb,var(--label) 14%,var(--surface-2))}
+.fbar .zone.recovering{width:25%;background:var(--yellow)}
+.fbar .zone.fatigued{width:50%;background:var(--red)}
+.fbarwrap .knob{position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:2px;background:var(--label);box-shadow:0 0 0 1.5px var(--surface);pointer-events:none}
+.fbarwrap .fval{position:absolute;bottom:100%;margin-bottom:3px;transform:translateX(-50%);font-size:var(--fs-caption2);font-weight:600;color:var(--label);white-space:nowrap;pointer-events:none}
+[dir="rtl"] .fbarwrap .fval{transform:translateX(50%)}
+.fends{display:flex;justify-content:space-between;font-size:.625rem;color:var(--label-3);margin-top:3px}
+.fzones{display:flex;font-size:.625rem;color:var(--label-3);line-height:1.2}
+/* A zone is a quarter of the bar, 64px on a 320px phone: "Восстанавливается" or "En
+   recuperación" don't fit and were cut to "Восстанав…". A name may spill past its zone instead,
+   centred on it, and Ready starts at the bar's start so the middle one has room on both sides. */
+.fzones .z{display:flex;justify-content:center;white-space:nowrap}
+.fzones .z.ready{justify-content:flex-start}
+.fzones .z.ready{width:25%}
+.fzones .z.recovering{width:25%}
+.fzones .z.fatigued{width:50%}
+/* A headline number inside a card — tile weight without a tile around it, for the pair of
+   readings at the top of the effort card. */
+.stat-v{font-size:1.625rem;font-weight:600;letter-spacing:-.026em;line-height:1.1}
+.mchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+/* The import summary's "Check and choose" (components/ImportChoices.jsx, #931 #849). Closed it is
+   one row like a menu item; open, the dates, two switches and one row per exercise name. */
+.imp-choices{margin:4px 0 14px}
+.imp-choices-h{color:var(--label)}
+.imp-choices-h .tt,.imp-choices-h .ss{display:block}
+.imp-choices-b{padding:0 2px}
+.imp-dates{gap:8px;flex-wrap:wrap;justify-content:flex-start}
+.imp-dates .timef.datef{margin:0;min-height:44px}
+.imp-switches{margin-top:14px}
+.imp-switch{gap:12px;padding:8px 2px;font-size:var(--fs-callout)}
+.imp-names{gap:6px}
+.imp-name{min-height:56px}
+.imp-name.is-off .item-open{opacity:.5}
+.imp-name .imp-sets{flex:none;font-variant-numeric:tabular-nums}
+.imp-pick{margin-inline-start:6px;vertical-align:1px}
+.mchip{font-size:var(--fs-caption);padding:4px 9px;border-radius:99px;background:var(--surface-2);color:var(--label-2)}
+/* Untrained muscles are an invitation, not an alarm (stats redesign): the chip in the quiet fill
+   with the full ink, as any other chip; the words say what it is. */
+.mchip.miss{background:var(--surface-2);color:var(--label)}
+button.mchip{border:none;font:inherit;font-size:var(--fs-caption);cursor:pointer}
+/* "Exercises ›" on an untrained muscle picked on the map (#553), at the end of its row. On a
+   narrow phone the row has no room for it (the name shrank to nothing at 320 and 360px, and the
+   Russian chip poked out of the card), so it wraps to a line of its own, still at the end; the
+   name keeps enough width to be read. The ::after stretches the tap area to 33px without making
+   the chip look any bigger. */
+.mchip.mfind{flex:none;display:inline-flex;align-items:center;gap:2px;padding-inline-end:6px;position:relative}
+.mchip.mfind::after{content:"";position:absolute;inset:-5px 0}
+.mrow.has-find{flex-wrap:wrap;row-gap:4px}
+.mrow.has-find .nm{flex-basis:0;min-width:64px}
+.mrow.has-find .mfind{margin-inline-start:auto}
+
+/* --- stat tiles --- */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.tile{background:var(--surface);border-radius:var(--r-card);padding:14px}
+.tile .l{
+  color:var(--label-2);font-size:var(--fs-footnote);font-weight:400;letter-spacing:-.004em;
+  text-transform:none;display:flex;align-items:center;gap:5px;
+}
+.tile .l .icn{font-size:.875rem;color:var(--label)}
+.tile .v{font-size:1.625rem;font-weight:600;letter-spacing:-.026em;margin-top:5px;line-height:1.1}
+/* a tile that holds a count beside other counts (import summaries, the finish sheet, admin): the body size, not the headline figure */
+.tile .v.v-sm{font-size:var(--fs-body);letter-spacing:var(--ls-body)}
+.tile.tappable:active{background:var(--press-fill)}
+/* The week streak (components/Streak.jsx): the flame, best + freezes, the medals, the parties.
+   Colours that carry meaning get a darker ink in the light theme, so a bar or a snowflake keeps
+   3:1 against white where the system orange, green and cyan do not. --gold-ink is also every
+   yellow that is text or a thin line elsewhere (the weight goal, effort, PR badges, warnings,
+   favourites): the system yellow is 1.6:1 on white, so in the light theme those read as blank
+   space (design review 1.4.5). Fills and tints keep --yellow. */
+:root{
+  --streak-ink:var(--orange); --win-ink:var(--green); --frost:#64d2ff; --frost-soft:rgba(100,210,255,.16);
+  --flame-soft:rgba(255,159,10,.14); --flame-glow:rgba(255,138,31,.3);
+  --gold-ink:var(--yellow);
+  /* The status greens and oranges as text, a glyph or a thin bar (the set-vs-last arrows, the
+     weekly-sets status, a level's steps): the system colours in the dark theme, a darker shade of
+     the same hue in the light one, where #34c759 and #ff9500 are 2:1 on white (1.4.5 features
+     pass). 4.5:1 on the page and on a card. Fills and tints keep --green / --orange. */
+  --green-ink:var(--green); --orange-ink:var(--orange);
+  /* Red as words (a form's problem line, Integrations pass): the system red in the dark theme;
+     in the light one #ff3b30 is 3.3:1 on the sheet, so the red preset's readable shade. */
+  --red-ink:var(--red);
+  /* Teal as words (a gym pin, a recovery row's glyph): #30b0c7 is 2.4:1 on white in the light theme. */
+  --teal-ink:var(--teal);
+  /* Blue as words (an activity row's glyph, gm-hooks): #0a84ff is 3.6:1 on white in the light theme. */
+  --blue-ink:var(--blue);
+}
+:root[data-theme="light"]{
+  --streak-ink:#e06a00; --win-ink:#1a7f37; --frost:#0a7fc4; --frost-soft:rgba(10,127,196,.12);
+  --flame-soft:rgba(255,149,0,.12); --flame-glow:rgba(224,106,0,.22);
+  --gold-ink:#8f5e00;
+  --green-ink:#1a7f37; --orange-ink:#a85200;
+  --red-ink:#d70015;
+  --teal-ink:#0e7490;
+  --blue-ink:#0058c4;
+}
+/* The flame: a warm gradient with a light core; three gentle flickers when it appears, then still. */
+.flame{display:inline-block;flex:none;overflow:visible;vertical-align:-.12em}
+.flame-s1{stop-color:#ff4d1a} .flame-s2{stop-color:#ff8a1f} .flame-s3{stop-color:#ffc23d}
+.flame-s4{stop-color:#ffd76a} .flame-s5{stop-color:#fff4cf}
+.flame.out .flame-s1{stop-color:#8e8e93} .flame.out .flame-s2{stop-color:#a1a1a6} .flame.out .flame-s3{stop-color:#b8b8bd}
+.flame.out .flame-s4{stop-color:#d1d1d6} .flame.out .flame-s5{stop-color:#e5e5ea}
+.flame-o,.flame-i{transform-box:fill-box;transform-origin:50% 100%}
+/* Your own flame or freeze (Settings → Icons, lib/streak-icons.js): an Gruntz icon in its own
+   colour or the emoji itself, in the same 1em box. The tints around it come from its colour
+   (App.jsx writes --streak-ink, --flame-soft, --frost, --frost-soft per theme). */
+.flame-own,.frz-own{display:inline-grid;place-items:center;width:1em;height:1em;line-height:1;flex:none;vertical-align:-.12em}
+.flame-own .icn,.frz-own .icn{width:1em;height:1em;--icon-stroke:2}
+.flame-own.own-icon{color:var(--streak-ink)}
+.flame-own.lit.own-icon .icn{filter:drop-shadow(0 0 .18em var(--flame-glow))}
+.flame-own.out{color:var(--label-3)}
+.flame-own.out .own-e{filter:grayscale(1);opacity:.5}
+.own-e{font-size:.92em;font-style:normal}
+.frz-own.own-icon{color:var(--frost)}
+.frz-g{display:inline-grid;place-items:center}
+.flame.lit .flame-o{animation:flame-sway 1.5s ease-in-out .2s 3}
+.flame.lit .flame-i{animation:flame-core 1s ease-in-out .2s 4}
+@keyframes flame-sway{0%,100%{transform:none}35%{transform:skewX(-3deg) scaleY(1.04)}70%{transform:skewX(2deg) scaleY(.97)}}
+@keyframes flame-core{0%,100%{transform:none}50%{transform:scale(.9,1.1)}}
+.streak-num{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:2.125rem;font-weight:700;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
+.streak-num .flame{font-size:.92em;vertical-align:0}
+.streak-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:end}
+
+/* Freezes: a snowflake in a round chip, filled when banked, outlined while still to earn. */
+.streak-meta{display:inline-flex;align-items:center;gap:8px}
+.streak-freezes{display:inline-flex;gap:3px;vertical-align:middle;font-size:var(--fs-caption2)}
+.frz{display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;color:var(--label-3);box-shadow:inset 0 0 0 1px var(--label-4)}
+.frz .icn{font-size:1.05em}
+.frz.on{color:var(--frost);background:var(--frost-soft);box-shadow:none;--icon-stroke:2}
+.streak-freezes.big{font-size:.875rem;gap:4px}
+.tile-freezes{margin-inline-start:8px;font-size:var(--fs-caption2)}
+
+/* The medals: one per milestone, tiers bronze to legend; one still to earn is a dashed outline. */
+.medal{display:inline-block;flex:none;overflow:visible}
+.medal-ring{fill:none;stroke-width:1}
+.medal-bronze .medal-rib{fill:#9a4f22} .medal-bronze .medal-disc{fill:#cd7f3e} .medal-bronze .medal-ring{stroke:#f2b27a} .medal-bronze .medal-star{fill:#f7cba3}
+.medal-silver .medal-rib{fill:#6f7a88} .medal-silver .medal-disc{fill:#a9b3bf} .medal-silver .medal-ring{stroke:#eef2f6} .medal-silver .medal-star{fill:#f4f7fa}
+.medal-gold .medal-rib{fill:#b06f12} .medal-gold .medal-disc{fill:#f2b81c} .medal-gold .medal-ring{stroke:#ffe58a} .medal-gold .medal-star{fill:#fff1b8}
+.medal-platinum .medal-rib{fill:#2f6f86} .medal-platinum .medal-disc{fill:#78c9df} .medal-platinum .medal-ring{stroke:#dff6ff} .medal-platinum .medal-star{fill:#effbff}
+.medal-legend .medal-rib{fill:#a82a0b} .medal-legend .medal-disc{fill:#ff6a2b} .medal-legend .medal-ring{stroke:#ffd36b} .medal-legend .medal-star{fill:#ffe9a8}
+.medal-bronze .medal-rib-back{fill:#7a3c17} .medal-silver .medal-rib-back{fill:#566070} .medal-gold .medal-rib-back{fill:#8a560b}
+.medal-platinum .medal-rib-back{fill:#235668} .medal-legend .medal-rib-back{fill:#821f07} .medal-locked .medal-rib-back{fill:var(--label-4);opacity:.7}
+.medal-locked .medal-rib{fill:var(--label-4)}
+.medal-locked .medal-disc{fill:none;stroke:var(--label-3);stroke-width:1.3;stroke-dasharray:2.4 2}
+.medal-locked .medal-ring,.medal-locked .medal-star{display:none}
+.streak-badges{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:14px}
+.streak-badge{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:10px 0 8px;border-radius:12px;background:var(--surface-2);color:var(--label-2)}
+.streak-badge-art{position:relative;display:inline-flex;font-size:1.75rem}
+.streak-badge .lk{position:absolute;inset-inline-end:-4px;bottom:-1px;font-size:.875rem;padding:2px;border-radius:50%;background:var(--surface-2);color:var(--label-2);--icon-stroke:2}
+.streak-badge .n{font-size:var(--fs-footnote);font-weight:600;font-variant-numeric:tabular-nums}
+.streak-badge.got{color:var(--label)}
+.streak-next{margin-top:14px}
+/* Your level (lib/levels.js) on the streak card: the number in a soft tile, the bar to the next
+   one beside it; the whole row opens the badges sheet. Pinned badges sit beside the profile
+   picture, small and in a row, like pins on a jacket. */
+.level-bar{display:flex;align-items:center;gap:12px;width:100%;margin-top:14px;padding:10px 12px;border:0;border-radius:var(--r);background:var(--surface);color:var(--label);font:inherit;text-align:start;cursor:pointer;touch-action:manipulation;transition:background var(--fast)}
+.level-bar:active{background:var(--press-fill)}
+.level-n{flex:none;display:grid;justify-items:center;min-width:44px;line-height:1}
+.level-k{font-size:var(--fs-caption);color:var(--label-2)}
+.level-n b{font-size:var(--fs-title2);font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;color:var(--streak-ink)}
+.level-m{flex:1;min-width:0;display:grid}
+.level-bar .chev{flex:none;color:var(--label-3)}
+.lv-parts{display:flex;flex-wrap:wrap;gap:6px 14px}
+.badge-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.badge-opt{position:relative;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:0;border-radius:var(--r);background:var(--surface);color:var(--label);font:inherit;font-size:var(--fs-footnote);text-align:start;cursor:pointer;touch-action:manipulation;transition:background var(--fast),box-shadow var(--fast)}
+.badge-opt:active{background:var(--press-fill)}
+.badge-opt.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.badge-opt-art{flex:none;font-size:1.625rem;display:inline-grid;place-items:center}
+.badge-opt-t{min-width:0;line-height:var(--lh-small);text-wrap:pretty}
+.badge-opt-pin{position:absolute;top:6px;inset-inline-end:6px;font-size:var(--fs-caption);color:var(--acc-ink)}
+.badge-crown{display:inline-grid;place-items:center;color:var(--gold-ink)}
+.pinned-badges{flex:none;display:inline-flex;gap:2px;font-size:var(--fs-title3);margin-inline-end:4px}
+.streak-hint{margin-top:10px}
+.streak-what{margin-top:2px}
+.streak-how{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;margin-top:8px;margin-bottom:-6px;padding:0;border:0;background:none;color:var(--acc-ink);font:inherit;font-size:var(--fs-subhead);text-align:start;cursor:pointer}
+.streak-how .chev{margin-inline-start:auto;color:var(--label-3);font-size:.875rem}
+.streak-how:active{opacity:.6}
+.streak-frozen{display:flex;align-items:flex-start;gap:6px;margin-top:6px}
+.streak-frozen .frz-g{flex:none;margin-top:2px;color:var(--frost)}
+
+/* A progress bar (streak card, challenges): 8px, fully rounded, the fill clipped to the true ratio
+   (no stub at zero) and sliding to a new value, from empty when it first appears. */
+.pbar-t{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px;color:var(--label-2)}
+.pbar-n{flex:none;font-variant-numeric:tabular-nums}
+.pbar{display:block;height:8px;border-radius:99px;background:var(--surface-2);overflow:hidden}
+:root[data-theme="light"] .pbar{background:var(--surface-3)}
+.pbar i{display:block;height:100%;border-radius:inherit;background:var(--streak-ink);
+  clip-path:inset(0 calc((1 - var(--p, 0)) * 100%) 0 0 round 99px);transition:clip-path .7s cubic-bezier(.23,1,.32,1)}
+@starting-style{.pbar i{clip-path:inset(0 100% 0 0 round 99px)}}
+[dir="rtl"] .pbar i{clip-path:inset(0 0 0 calc((1 - var(--p, 0)) * 100%) round 99px)}
+@starting-style{[dir="rtl"] .pbar i{clip-path:inset(0 0 0 100% round 99px)}}
+
+/* The party: a warm banner in the card, its icon popping in on a burst of confetti (under 1.2 s). */
+.streak-party{position:relative;display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:8px 14px 8px 8px;border:0;border-radius:16px;
+  background:rgba(255,159,10,.14);color:var(--label);font:inherit;font-size:var(--fs-subhead);font-weight:600;line-height:1.3;letter-spacing:-.01em;text-align:start;cursor:pointer;
+  animation:party-in .42s cubic-bezier(.23,1,.32,1) both;touch-action:manipulation}
+[dir="rtl"] .streak-party{padding:8px 8px 8px 14px}
+@media (hover:hover) and (pointer:fine){.streak-party:hover{background:rgba(255,159,10,.2)}.streak-party.gold:hover{background:rgba(255,214,10,.24)}}
+.streak-party:active{transform:scale(var(--press-scale-card));transition:transform var(--fast) var(--ease)}
+.streak-party.gold{background:rgba(255,214,10,.18)}
+.streak-party.is-week{background:var(--flame-soft)}
+.streak-party-icon{position:relative;flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--surface);font-size:1.875rem}
+.streak-party-art{display:inline-flex;animation:party-pop .55s cubic-bezier(.34,1.56,.64,1) .08s both}
+.streak-party-text{min-width:0;text-wrap:pretty}
+.streak-party.still,.streak-party.still .streak-party-art{animation:none}
+.streak-party .sparks,.burst{position:absolute;inset:50% auto auto 50%;pointer-events:none}
+.burst i{position:absolute;width:4px;height:8px;margin:-4px -2px;border-radius:1.5px;background:var(--orange);opacity:0;animation:burst .9s cubic-bezier(.23,1,.32,1) .12s both}
+.burst i:nth-child(3n+1){background:var(--acc)}
+.burst i:nth-child(3n+2){background:var(--yellow)}
+.burst i:nth-child(4n){width:5px;height:5px;margin:-2.5px;border-radius:50%}
+.ch-party.gold .burst i:nth-child(3n+1){background:var(--yellow)}
+@keyframes party-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes party-pop{from{opacity:0;transform:scale(.6) rotate(-14deg)}to{opacity:1;transform:none}}
+@keyframes burst{0%{opacity:1;transform:translate(0,0) rotate(0) scale(.5)}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(1)}}
+@media (prefers-reduced-motion: reduce){
+  .flame.lit .flame-o,.flame.lit .flame-i,.streak-party,.streak-party-art,.burst i{animation:none}
+  .pbar i{transition:none}
+  .burst{display:none}
+}
+
+/* Monthly challenges (components/Challenges.jsx): Home's card, Stats' trophy shelf. */
+.ch-head{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.ch-head-t{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+/* wraps rather than cut: on a 320px phone the fold and × left "This month's chall…" */
+.ch-head .ttl{font-size:var(--fs-callout);font-weight:600;letter-spacing:-.01em;line-height:1.25;overflow-wrap:break-word;text-wrap:balance}
+.ch-sub{display:block;font-size:var(--fs-footnote);color:var(--label-2);font-variant-numeric:tabular-nums}
+.challenges-stats .ch-sub{margin:-4px 0 2px}
+.ch-list{display:flex;flex-direction:column;gap:14px;margin-top:14px}
+.ch-row{display:flex;align-items:center;gap:12px}
+.ch-ic{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:10px;background:var(--surface-2);color:var(--label-2);font-size:var(--fs-body)}
+.ch-row.done .ch-ic{background:rgba(48,209,88,0.18);background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--win-ink)}
+.ch-body{flex:1;min-width:0}
+.ch-t{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:var(--fs-subhead);font-weight:500;letter-spacing:-.01em;line-height:1.3}
+.ch-name{min-width:0;text-wrap:pretty}
+.ch-n{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-footnote);font-weight:500;color:var(--label-2)}
+.ch-row.done .ch-n{color:var(--win-ink)}
+.ch-ok{font-size:var(--fs-caption);--icon-stroke:2.6}
+.ch-bar{margin-top:7px}
+.ch-row.done .pbar i,.ch-mini .done i{background:var(--win-ink)}
+.ch-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.ch-mini .pbar{height:5px}
+.ch-note{display:flex;align-items:center;gap:6px;margin-top:14px}
+.ch-crown{color:var(--gold-ink)}
+.challenges.gold{background:rgba(255,214,10,.08);background:color-mix(in srgb,var(--yellow) 8%,var(--surface))}
+.ch-party .streak-party-icon .ch-crown{font-size:1.5rem;--icon-stroke:2}
+.ch-shelf-h{margin:20px 0 8px;font-size:var(--fs-footnote);font-weight:600;letter-spacing:-.004em;color:var(--label)}
+.ch-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;padding-top:6px}
+.ch-month{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:13px 4px 9px;border-radius:12px;background:var(--surface-2)}
+.ch-medals{display:inline-flex;align-items:center;gap:1px;min-height:22px;font-size:1.3125rem}
+.ch-slot{width:11px;height:11px;margin:0 4px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--label-3)}
+.ch-m{font-size:var(--fs-caption);font-weight:600;color:var(--label-2);white-space:nowrap}
+.ch-month.gold{background:rgba(255,214,10,0.12);background:color-mix(in srgb,var(--yellow) 12%,var(--surface-2))}
+.ch-month.gold .ch-m{color:var(--label)}
+.ch-month.gold>.ch-crown{position:absolute;top:-9px;left:50%;transform:translateX(-50%);padding:2px 5px;border-radius:9px;background:var(--surface);font-size:var(--fs-body);box-sizing:content-box;--icon-stroke:2}
+.ch-shelf-empty{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--surface-2)}
+.ch-shelf-empty .ch-medals{font-size:var(--fs-title2);gap:2px}
+/* the workout summary: time and volume share the first row, sets get the wider cell of the second
+   because "15 sets · 15 work" does not fit a half */
+.center .tiles.fin{grid-template-columns:repeat(6,1fr)}
+.tiles.fin .tile{grid-column:span 3;min-width:0}
+.tiles.fin .tile.wide{grid-column:span 4}
+.tiles.fin .tile.narrow{grid-column:span 2}
+
+/* Stats → exercise progress, one row per workout: the date on one line in its own column, the sets
+   flush to the end. With both spans free to wrap, "Fri 16 / Oct" broke in two and every set column
+   started at a different x (design review 1.4.5, app-screen rule: figures line up). */
+.ex-hist{align-items:baseline;gap:12px;padding:6px 0;border-bottom:var(--hair) solid var(--sep)}
+.ex-hist-d{flex:none;white-space:nowrap}
+.ex-hist-s{min-width:0;text-align:end;text-wrap:pretty}
+
+.ex-best{margin-bottom:6px;line-height:1.4}
+.ex-best>.icn{display:inline-block;vertical-align:-2px;margin-inline-end:5px}
+
+/* --- PR badge --- */
+.pr{
+  display:inline-flex;align-items:center;gap:4px;
+  background:rgba(255,214,10,0.18);background:color-mix(in srgb,var(--yellow) 18%,transparent);color:var(--gold-ink);
+  border-radius:6px;padding:3px 8px;font-size:var(--fs-caption);font-weight:500;
+}
+.pr .icn{font-size:var(--fs-footnote)}
+
+/* --- toast --- */
+#toast{
+  position:fixed;left:50%;transform:translateX(-50%) translateY(6px);
+  bottom:calc(96px + var(--sab));z-index:200;
+  background:var(--surface-2);background:color-mix(in srgb,var(--surface-2) 88%,transparent);
+  -webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);
+  /* 22px, not a pill radius: one line (about 41px high) still reads as a pill, and a toast that
+     wraps to four lines is a rounded box instead of a circle over the page. */
+  border-radius:var(--r-xl);padding:11px 20px;font-size:var(--fs-subhead);font-weight:500;
+  box-shadow:0 10px 30px -6px rgba(0,0,0,.5);
+  opacity:0;pointer-events:none;transition:opacity var(--med),transform var(--med) var(--ease);
+  /* As wide as its text up to 88vw. Without a width, left:50% left it half the screen to wrap
+     in, so a long message stood as a narrow column. */
+  width:max-content;max-width:88vw;text-align:center;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* With an action (Undo): the message, then the button at the end, and the toast takes taps. */
+#toast.has-action{pointer-events:auto;display:flex;align-items:center;gap:6px;padding:4px 6px 4px 6px;text-align:start}
+#toast.has-action .toast-msg{flex:1;min-width:0;padding:7px 0}
+#toast .toast-act{flex:none;display:inline-flex;align-items:center;gap:5px;color:var(--acc-ink);font-weight:700;padding:8px 12px;border-radius:14px;min-height:36px}
+#toast .toast-act:active{background:var(--label-4);background:color-mix(in srgb,var(--label) 10%,transparent)}
+#toast .toast-act .icn{font-size:var(--fs-callout)}
+#toast .toast-x{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;color:var(--label-2)}
+#toast .toast-x:active{background:var(--label-4);background:color-mix(in srgb,var(--label) 10%,transparent)}
+#toast .toast-x .icn{font-size:var(--fs-subhead)}
+body.no-tabbar #toast{bottom:calc(24px + var(--sab))}
+body.no-tabbar.resting #toast{bottom:calc(100px + var(--sab))}
+
+/* --- back to top (components/ScrollTopButton.jsx) --- */
+/* Above the tab bar, at the end of the 560px column on a computer, and up over the rest bar while
+   it is there. Only transform and opacity move: it pops in with a small overshoot and eases out
+   without one. Visibility goes last on the way out, so a hidden button takes no taps or focus.
+   The Halloween decorations live at the top of the screen and on the cards, never down here. */
+#totop{
+  position:fixed;inset-inline-end:max(16px,calc(50vw - 264px));bottom:calc(80px + var(--sab));z-index:45;
+  width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
+  background:var(--surface-raised);color:var(--acc-ink);border:var(--hair) solid var(--raised-line);
+  box-shadow:0 8px 22px -8px rgba(0,0,0,.5);
+  opacity:0;transform:translateY(10px) scale(.6);visibility:hidden;pointer-events:none;
+  transition:opacity var(--fast),transform var(--med) var(--ease),visibility 0s linear var(--med);
+}
+#totop.on{
+  opacity:1;transform:none;visibility:visible;pointer-events:auto;
+  transition:opacity var(--fast),transform 380ms cubic-bezier(.3,1.5,.5,1),visibility 0s;
+}
+:root[data-theme="light"] #totop{background:var(--surface)}
+#totop:active{transform:scale(var(--press-scale-sm))}
+#totop:focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px}
+#totop .icn{font-size:1.3125rem;--icon-stroke:2.1}
+body.resting #totop{bottom:calc(172px + var(--sab))}
+/* While it shows, the page ends a button's height further up, so the last row's controls scroll
+   out from under it rather than sitting beneath it. */
+body.totop-on #app{padding-bottom:calc(144px + var(--sab))}
+body.totop-on.resting #app{padding-bottom:calc(232px + var(--sab))}
+
+/* ---------------------------------------------------------------- misc --- */
+.empty{text-align:center;color:var(--label-2);padding:44px 20px;font-size:var(--fs-subhead);line-height:1.45}
+.empty .ico{font-size:2.125rem;color:var(--label-2);margin-bottom:12px;display:flex;justify-content:center}
+/* An empty list with its first action in place (components/EmptyState.jsx, P9): the sentence and
+   the button together, centred in a quiet frame where the rows will appear. */
+.empty-state{background:var(--surface);border-radius:var(--r-card);padding:28px 20px 22px;margin-block:4px 16px}
+.empty-state.in-sect{background:none;margin:0;padding:22px 16px 18px}
+.empty-state .ico{font-size:1.875rem;margin-bottom:10px}
+.empty-t{font-size:var(--fs-body);font-weight:600;color:var(--label);margin-bottom:4px}
+.empty-x{text-wrap:pretty}
+.empty-acts{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:16px}
+.empty-acts>.btn{width:auto;min-width:min(240px,100%);padding-inline:20px}
+.steps-list{
+  padding-inline-start:18px;color:var(--label-2);font-size:var(--fs-subhead);line-height:1.5;
+  display:flex;flex-direction:column;gap:9px;
+}
+.steps-list::marker{color:var(--label-3)}
+
+/* --- month calendar --- */
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px}
+.cal-h{text-align:center;font-size:var(--fs-caption);color:var(--label-2);font-weight:500;padding:2px 0}
+.cal-d{
+  aspect-ratio:1;border-radius:10px;background:var(--surface);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  font-weight:400;font-size:var(--fs-subhead);color:var(--label);transition:background var(--fast);
+}
+.cal-d:active{background:var(--press-fill)}
+.cal-d.has{background:var(--acc-soft);color:var(--acc-ink)}
+.cal-d.today{box-shadow:inset 0 0 0 1.8px var(--acc)}
+.cal-d i{width:5px;height:5px;border-radius:50%;background:transparent}
+.cal-d i.done{background:var(--acc)}
+.cal-d i.plan{background:var(--label-3)}
+.cal-d i.ovr{background:var(--orange)}
+.cal-d i.noted{background:var(--indigo)}
+.cal-d i.recov{background:var(--teal)}
+/* A day with a run or a match (lib/activities.js). */
+.cal-d i.sport{background:var(--blue)}
+/* A note pinned at the active gym (lib/journal.js): the gym's map pin, in teal. */
+.exnote.gym-pin{color:var(--teal-ink)}
+.wk-gym-pin{margin:0 2px 10px}
+/* A recovery session's row (components/RecoverySheet.jsx): the teal of its calendar dot. */
+.rec-i{background:color-mix(in srgb,var(--teal) 16%,transparent);color:var(--teal-ink)}
+@supports not (color: color-mix(in srgb, red 50%, blue)){.rec-i{background:var(--surface-3)}}
+/* An activity's row (components/ActivitySheet.jsx): the blue of its calendar dot. */
+.act-i{background:color-mix(in srgb,var(--blue) 16%,transparent);color:var(--blue-ink)}
+@supports not (color: color-mix(in srgb, red 50%, blue)){.act-i{background:var(--surface-3)}}
+/* A planned day gone by without a workout: a hollow ring, not the plan's grey dot (that one is a
+   day still to come). A trained day that was moved: the trained dot with an orange ring round it. */
+.cal-d i.miss,.cal-legend i.miss{background:transparent;box-shadow:inset 0 0 0 1.3px var(--label-2)}
+.cal-d i.moved{outline:1.4px solid var(--orange-ink);outline-offset:1.4px}
+.cal-d.sel-day{box-shadow:inset 0 0 0 1.5px var(--label-3)}
+.wk-ring.miss{width:.5em;height:.5em;box-shadow:inset 0 0 0 1.5px var(--label-2)}
+.wk-note-a{display:block;margin-top:6px;padding:0;border:0;background:none;color:var(--acc-ink);font:inherit;font-weight:500;cursor:pointer;min-height:24px}
+.cal-legend{display:flex;gap:14px;justify-content:center;margin-top:12px;font-size:var(--fs-caption);color:var(--label-3)}
+.cal-legend i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-inline-end:5px}
+/* The streak in the calendar (components/StreakCalendar.jsx): an eighth column with each week's
+   mark, a frozen week washed in the freeze's colour, one line on the tapped week. The marks are
+   shapes as well as colours (flame, freeze, ring, dashed ring), so they read without colour. */
+.cal-grid.with-wk{grid-template-columns:repeat(7,1fr) 26px}
+.cal-wk{grid-column:8;align-self:stretch;display:grid;place-items:center;min-height:24px;padding:0;border:0;border-radius:9px;background:none;color:inherit;font-size:var(--fs-subhead);cursor:pointer;touch-action:manipulation;transition:background var(--fast)}
+button.cal-wk:active{background:var(--press-fill)}
+.cal-wk.sel{background:var(--surface-2);box-shadow:inset 0 0 0 1.5px var(--label-3)}
+.cal-d.wk-frozen{background:var(--frost-soft)}
+.wk-ring{display:inline-block;width:.62em;height:.62em;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--label-3)}
+.wk-ring.open{box-shadow:none;border:1.5px dashed var(--streak-ink);width:.72em;height:.72em;box-sizing:border-box}
+.wk-frz{display:inline-grid;place-items:center;color:var(--frost);--icon-stroke:2}
+/* A sick or travel week (1.4.5): the day note's icon, washed like a frozen week but in the plain
+   surface tint, so it reads as "carried, not earned" without borrowing the freeze's colour. */
+.wk-exc{display:inline-grid;place-items:center;color:var(--label-2);--icon-stroke:2;font-size:.92em}
+.cal-d.wk-excused{background:var(--surface-2)}
+.streak-excused{display:flex;align-items:flex-start;gap:6px;margin-top:6px}
+.streak-excused .wk-exc{flex:none;margin-top:2px}
+.wk-legend{flex-wrap:wrap;row-gap:6px;margin-top:8px}
+.wk-legend > span{display:inline-flex;align-items:center;gap:5px}
+.wk-legend-g{display:inline-grid;place-items:center;flex:none;width:18px;font-size:.875rem}
+.wk-note{display:flex;align-items:flex-start;gap:8px;min-height:2.8em;margin-top:12px;padding:10px 12px;border-radius:var(--r);background:var(--surface);line-height:var(--lh-small);text-wrap:pretty}
+.wk-note b{font-weight:600}
+.wk-note-g{flex:none;display:inline-grid;place-items:center;width:1.2em;margin-top:1px;font-size:var(--fs-subhead)}
+/* The streak's freeze rule (components/StreakRule.jsx): three choices as rows, a check on the
+   picked one, and the line on what saving means. */
+.rule-opts{display:grid;gap:8px}
+.rule-opt{display:flex;align-items:flex-start;gap:12px;width:100%;padding:12px 14px;border:0;border-radius:var(--r);background:var(--surface);color:var(--label);font:inherit;text-align:start;cursor:pointer;touch-action:manipulation;transition:background var(--fast),box-shadow var(--fast)}
+.rule-opt:active{background:var(--press-fill)}
+.rule-opt.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.rule-dot{flex:none;display:grid;place-items:center;width:22px;height:22px;margin-top:1px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--label-3);font-size:var(--fs-footnote);color:var(--on-acc);--icon-stroke:2.4}
+.rule-opt.on .rule-dot{background:var(--acc);box-shadow:none}
+.rule-txt{display:grid;gap:2px;min-width:0}
+.rule-t{font-weight:600;font-size:var(--fs-callout)}
+.rule-d{font-size:var(--fs-footnote);color:var(--label-2);line-height:var(--lh-small);text-wrap:pretty}
+.rule-note{display:flex;align-items:flex-start;gap:8px;margin-top:12px;padding:10px 12px;border-radius:var(--r);background:var(--acc-soft);color:var(--label);line-height:var(--lh-small)}
+.rule-note .icn{flex:none;margin-top:1px;color:var(--acc-ink)}
+.rule-welcome .rule-opt{background:var(--surface-2)}
+.rule-welcome-t{font-weight:600;font-size:var(--fs-title3);letter-spacing:var(--ls-title)}
+.wk-note-r{color:var(--label-2)}
+/* The calendar's head: the streak, what it counts, the freezes, the how-to the first time. */
+.streak-sum{margin-bottom:14px}
+.streak-sum-top{display:flex;align-items:center;gap:10px}
+.streak-sum-flame{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--flame-soft);font-size:1.5rem;flex:none}
+.streak-sum-n{font-size:var(--fs-title3);font-weight:700;letter-spacing:var(--ls-title);line-height:var(--lh-title);font-variant-numeric:tabular-nums}
+.streak-sum-i{flex:none;color:var(--label-2)}
+.streak-sum-frz{display:flex;align-items:center;gap:8px;margin-top:10px;padding-inline-start:50px;line-height:var(--lh-small)}
+.streak-sum-frz .streak-freezes{font-size:var(--fs-caption);flex:none}
+.streak-howto{margin-top:12px;padding:12px 14px 14px;border-radius:var(--r-lg);background:var(--surface);animation:howto-in var(--med) var(--ease) both}
+.streak-howto-t{font-weight:600;font-size:var(--fs-subhead);margin-bottom:6px}
+.streak-howto ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px;font-size:var(--fs-footnote);line-height:var(--lh-small);color:var(--label-2)}
+.streak-howto li{display:flex;align-items:flex-start;gap:8px}
+.streak-howto li .wk-legend-g{margin-top:1px}
+@keyframes howto-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion: reduce){.streak-howto{animation:none}}
+/* --- Gruntz date field + picker (#809, components/DateField.jsx) ---
+   The field is a button dressed as the field or row value it replaces; the picker reuses the
+   calendar's cells above. Cells are at least 44px tall: at 320px seven columns cannot also be
+   44px wide, so the grid gives up gap before it gives up height. */
+.datef{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:start;cursor:pointer;
+  min-width:0;max-width:100%;color:var(--label)}
+.datef time,.datef .datef-ph{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.datef .datef-ph{color:var(--label-3)}
+.datef>.icn{flex:none;color:var(--label-3);font-size:1.125rem}
+.field.datef:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--acc)}
+.timef.datef{display:inline-flex;min-height:32px;margin-inline-start:auto}
+.datep-label{text-align:center;margin-bottom:2px}
+.datep-head{margin-bottom:2px;gap:6px}
+.datep-title{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 8px;border-radius:10px;min-width:0}
+.datep-title .datep-t{font-size:var(--fs-title3);font-weight:600;letter-spacing:-.021em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.datep-title>.icn{flex:none;font-size:.875rem;color:var(--label-3)}
+.datep-title:active{background:var(--surface)}
+.datep-grid{gap:4px}
+.datep-grid .cal-d,.datep-m{aspect-ratio:auto;min-height:44px;font-variant-numeric:tabular-nums}
+.datep .cal-d.sel{background:var(--acc);color:var(--on-acc);font-weight:600}
+.datep .cal-d:disabled{opacity:.3;cursor:default}
+.datep-months{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.datep-m{min-height:52px;font-size:var(--fs-callout)}
+.datep-today{margin-top:12px;width:100%}
+
+/* --- accent swatches --- */
+.swatches{display:flex;gap:12px;flex-wrap:wrap}
+.swatch{width:32px;height:32px;border-radius:50%;flex:none;position:relative;transition:transform var(--fast)}
+.swatch:active{transform:scale(var(--press-scale-sm))}
+/* A 44 px tap around the 32 px dot; the 12 px gap means neighbours meet but never overlap. */
+.swatch::before{content:'';position:absolute;inset:-6px;border-radius:50%}
+/* The ring takes no taps: over the own colour it lay on the colour input, so the picker never opened. */
+.swatch.on::after{content:'';position:absolute;inset:-4px;border-radius:50%;box-shadow:0 0 0 2px var(--label);pointer-events:none}
+/* The user's own colour (Settings → Accent color): a rainbow ring until there is one, then filled
+   with it. The native colour input lies over it, invisible, so the tap lands on the input itself.
+   A colour input keeps its own size under inset alone, so its width and height are set too. */
+.swatch-own{display:inline-flex;align-items:center;justify-content:center;font-size:var(--fs-subhead);--icon-stroke:2.4}
+.swatch-own.unset{
+  background:radial-gradient(circle,var(--surface) 0 52%,transparent 54%),
+    conic-gradient(#ff453a,#ff9f0a,#ffd60a,#30d158,#40c8e0,#0a84ff,#bf5af2,#ff375f,#ff453a);
+  color:var(--label-2);
+}
+.swatch-input{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);opacity:0;border:0;padding:0;margin:0;border-radius:50%;cursor:pointer;-webkit-appearance:none;appearance:none}
+.swatch-note{margin-top:-4px}
+/* Settings → App icon: the previews in the shape of a home-screen icon, the chosen one ringed like a swatch. */
+.app-icons{flex-basis:100%;padding-inline-start:41px;display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:12px}
+.app-icon{position:relative;aspect-ratio:1;max-width:60px;border-radius:23%;padding:0;transition:transform var(--fast)}
+.app-icon img{width:100%;height:100%;display:block;border-radius:inherit;box-shadow:0 0 0 .5px var(--sep)}
+.app-icon:active{transform:scale(var(--press-scale-sm))}
+.app-icon:disabled{opacity:1}
+.app-icon.on::after{content:'';position:absolute;inset:-4px;border-radius:27%;box-shadow:0 0 0 2px var(--acc);pointer-events:none}
+/* Settings → Apple Watch and → Wear OS watch: the status pill (components/WatchPill.jsx). Green tint when all is
+   well, orange on trouble (with the next step under it), plain while it waits. Text stays --label/--label-2 on the
+   tints; green and orange as glyphs use the -ink shades. The marks wrap under the words at large text sizes. */
+.wpill-w{margin-bottom:22px}
+.wpill{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:60px;padding:10px 14px 10px 10px;border-radius:32px;background:var(--surface)}
+.wpill.ok{background:rgba(48,209,88,.14);background:color-mix(in srgb,var(--green) 14%,var(--surface))}
+.wpill.warn{background:rgba(255,159,10,.16);background:color-mix(in srgb,var(--orange) 16%,var(--surface))}
+.wpill-sign{flex:none;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-2);color:var(--label-2);box-shadow:0 0 0 1.5px var(--label-3)}
+.wpill-sign svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.wpill-sign .lit{fill:currentColor;stroke:none;opacity:.9}
+.wpill.ok .wpill-sign{background:rgba(48,209,88,.16);background:color-mix(in srgb,var(--green) 16%,var(--surface-2));color:var(--green-ink);box-shadow:0 0 0 1.5px var(--green),0 0 14px rgba(48,209,88,.35)}
+.wpill.busy .wpill-sign{color:var(--blue-ink);box-shadow:0 0 0 1.5px var(--blue)}
+.wpill.warn .wpill-sign{background:rgba(255,159,10,.16);background:color-mix(in srgb,var(--orange) 16%,var(--surface-2));color:var(--orange-ink);box-shadow:0 0 0 2px var(--orange)}
+.wpill-tx{flex:1 1 9em;min-width:0}
+.wpill-tx b{display:block;font-size:var(--fs-body);font-weight:600;line-height:1.2}
+.wpill-tx span{display:block;font-size:var(--fs-footnote);color:var(--label-2);margin-top:1px;line-height:1.25}
+.wpill-tx i{font-style:normal;display:inline-block}   /* breaks between the parts; inside "Last heard 5 minutes ago" only when it is wider than the pill */
+.wpill.warn .wpill-tx span{color:var(--label)}
+.wpill-marks{display:flex;gap:8px;flex:none;margin-inline-start:auto}
+.wpill-m{position:relative;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--surface-2);color:var(--label-2)}
+.wpill-m.ok{color:var(--green-ink)}.wpill-m.sync{color:var(--blue-ink)}
+.wpill-m.warn{color:var(--orange-ink);outline:1.5px dashed var(--orange-ink);outline-offset:1px}   /* the one that broke, as a broken link */
+.wpill-m i{position:absolute;inset-inline-end:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid var(--surface);background:var(--label-3);color:var(--surface)}
+.wpill-m.ok i{background:var(--green);color:#000}.wpill-m.warn i{background:var(--orange);color:#000}.wpill-m.sync i{background:var(--blue);color:#fff}
+.wpill-m i svg{fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+.wpill-todo{font-size:var(--fs-footnote);color:var(--label);padding:8px 4px 0;line-height:1.38}
+/* Settings → Apple Watch → Rest timer: two watch screens side by side, the chosen one ticked (like Display & Brightness). */
+.looks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:12px;padding:16px}
+.look{display:flex;flex-direction:column;align-items:center;gap:8px;min-height:44px;padding:0;text-align:center}
+.look img{width:110px;max-width:100%;height:auto;display:block;border-radius:14px;box-shadow:0 0 0 .5px var(--sep)}
+.look-t{font-size:var(--fs-subhead);color:var(--label-2);overflow-wrap:anywhere}
+.look.on .look-t{color:var(--label)}
+.look-k{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--label-2);display:flex;align-items:center;justify-content:center;font-size:14px;--icon-stroke:3}
+.look.on .look-k{background:var(--acc);color:var(--on-acc);box-shadow:none}
+.look:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:14px}
+

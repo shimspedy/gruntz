@@ -64,7 +64,7 @@ export default function MockTestScreen() {
     return (
       <View style={styles.screen}>
         <NavHeader title="Mock test" />
-        <Text variant="callout" tone="secondary" align="center" style={{ marginTop: space.xxl, paddingHorizontal: space.gutter }}>Choose your test on the Test tab first.</Text>
+        <Text variant="callout" tone="secondary" align="center" style={{ marginTop: space.xxl, paddingHorizontal: space.gutter }}>Choose your test in Fitness test first.</Text>
       </View>
     );
   }

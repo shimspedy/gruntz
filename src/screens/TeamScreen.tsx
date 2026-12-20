@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActionSheetIOS, Alert, Platform, RefreshControl, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Alert, Platform, RefreshControl, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useReadinessStore } from '../store/useReadinessStore';
 import { useSignedIn } from '../hooks/useSignedIn';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { fetchMyTeams, leaveTeam, nudgeTeammate, removeTeamMember, rotateInviteCode, setTeamPtPlan, setTeamVisibility, syncTeamStatus, type Team, type TeamFailure, type TeamMember } from '../services/teams';
-import { getWorkoutPlan } from '../data/workoutPlans';
-import { usePlanLibraryStore } from '../store/usePlanLibraryStore';
+import { fetchMyTeams, leaveTeam, nudgeTeammate, removeTeamMember, rotateInviteCode, setTeamPtPlan, makeTeamPrivate, syncTeamStatus, type Team, type TeamFailure, type TeamMember } from '../services/teams';
+import { TeamTraining } from '../components/TeamTraining';
 import { loadProfilePhotoLocation } from '../services/profilePhoto';
 import { useChromePrefs } from '../store/useUiStore';
 import type { RootStackParamList } from '../types/navigation';
@@ -17,7 +16,6 @@ import { Icon } from '../ui/Icon';
 import { IconButton, NavHeader } from '../ui/Layout';
 import { Tap } from '../ui/Pressable';
 import { Segmented } from '../ui/Segmented';
-import { Sheet } from '../ui/Sheet';
 import { Text } from '../ui/Text';
 import { haptic } from '../ui/haptics';
 import { toast } from '../ui/Toast';
@@ -32,25 +30,24 @@ const canNudge = (team: Team, member: TeamMember) => !team.isPublic && !member.i
 export const teamInviteLink = (code: string) => `https://gruntzfit.com/join/#${code}`;
 
 type State = { kind: 'loading' } | { kind: 'team'; team: Team } | { kind: 'gone' } | { kind: 'error' };
-type Tab = 'chat' | 'leaderboard' | 'members';
-const TABS: { id: Tab; label: string }[] = [{ id: 'chat', label: 'Chat' }, { id: 'leaderboard', label: 'Leaderboard' }, { id: 'members', label: 'Members' }];
+type Tab = NonNullable<RootStackParamList['Team']['tab']>;
+const TABS: { id: Tab; label: string }[] = [{ id: 'training', label: 'Train' }, { id: 'chat', label: 'Chat' }, { id: 'leaderboard', label: 'Ranks' }, { id: 'members', label: 'Team' }];
 
-/** One team: its chat, who is ahead, and who is in it. */
+/** The shared session opens first. Message links open chat directly. */
 export default function TeamScreen() {
   const insets = useSafeAreaInsets();
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList, 'Team'>>();
   const params = useRoute<RouteProp<RootStackParamList, 'Team'>>().params;
   const teamId = params?.teamId ?? '';
   const initialTab = params?.tab;
   const [state, setState] = useState<State>(teamId ? { kind: 'loading' } : { kind: 'gone' });
-  // The tab can arrive in a link; anything but the three known ones opens Chat.
-  const [tab, setTab] = useState<Tab>(TABS.some((item) => item.id === initialTab) ? initialTab as Tab : 'chat');
+  const tab = TABS.find((item) => item.id === initialTab)?.id ?? 'training';
+  const setTab = (next: Tab) => navigation.setParams({ tab: next });
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const alive = useRef(true);
   const privacyDismissed = useChromePrefs((s) => s.leaderPrivacyDismissed);
   const setPrivacyDismissed = useChromePrefs((s) => s.setLeaderPrivacyDismissed);
-  const [visibility, setVisibility] = useState<{ team: Team; description: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!teamId) {
@@ -68,7 +65,10 @@ export default function TeamScreen() {
       result = await fetchMyTeams();
     }
     if (!alive.current) return;
-    if (!result.ok) { setState((current) => (current.kind === 'team' ? current : { kind: 'error' })); return; }
+    if (!result.ok) {
+      setState((current) => current.kind === 'team' && current.team.id === teamId && result.reason === 'error' ? current : { kind: 'error' });
+      return;
+    }
     const team = result.value.find((item) => item.id === teamId);
     setState(team ? { kind: 'team', team } : { kind: 'gone' });
   }, [teamId]);
@@ -110,7 +110,7 @@ export default function TeamScreen() {
 
   const invite = (team: Team) => {
     haptic.light();
-    void Share.share({ message: `Join ${team.name} on Gruntz: ${teamInviteLink(team.inviteCode)}\nOr open Profile, then Teams, and enter the code ${team.inviteCode}.` }).catch(() => undefined);
+    void Share.share({ message: `Join ${team.name} on Gruntz: ${teamInviteLink(team.inviteCode)}\nOr open Groups, choose Join with code and enter ${team.inviteCode}.` }).catch(() => undefined);
   };
 
   const confirmLeave = (team: Team) => {
@@ -140,10 +140,8 @@ export default function TeamScreen() {
   const teamOptions = (team: Team) => {
     haptic.light();
     const actions: { label: string; run: () => void; destructive?: boolean }[] = [
-      { label: 'Share invite code', run: () => invite(team) },
+      ...(Platform.OS === 'ios' ? [{ label: 'Share invite code', run: () => invite(team) }] : []),
       ...(team.isLeader ? [{ label: 'Reset invite code', run: () => confirmResetCode(team) }] : []),
-      ...(team.isLeader ? [{ label: team.isPublic ? 'Edit community listing' : 'Open to everyone', run: () => setVisibility({ team, description: team.description }) }] : []),
-      ...(privacyDismissed ? [{ label: 'What a team sees', run: () => { setPrivacyDismissed(false); navigation.navigate('LeaderTools'); } }] : []),
       { label: team.members.length === 1 ? 'Delete team' : 'Leave team', run: () => confirmLeave(team), destructive: true },
     ];
     if (Platform.OS === 'ios') {
@@ -184,7 +182,7 @@ export default function TeamScreen() {
     ]);
   };
 
-  const team = state.kind === 'team' ? state.team : null;
+  const team = state.kind === 'team' && state.team.id === teamId ? state.team : null;
   const refresh = <RefreshControl refreshing={refreshing} tintColor={color.textSecondary} onRefresh={() => { setRefreshing(true); void load().finally(() => alive.current && setRefreshing(false)); }} />;
 
   return (
@@ -197,7 +195,7 @@ export default function TeamScreen() {
             const selected = item.id === tab;
             return (
               <Tap key={item.id} feedback="opacity" onPress={() => { if (!selected) { haptic.selection(); setTab(item.id); } }} style={[styles.tab, selected && styles.tabSelected]} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={item.label}>
-                <Text variant="subhead" style={{ fontFamily: font.semibold, color: selected ? '#000' : color.textSecondary }}>{item.label}</Text>
+                <Text variant="subhead" numberOfLines={1} adjustsFontSizeToFit style={{ fontFamily: font.semibold, color: selected ? '#000' : color.textSecondary }}>{item.label}</Text>
               </Tap>
             );
           })}
@@ -212,7 +210,7 @@ export default function TeamScreen() {
           <Icon name="people" size={22} color={color.textSecondary} />
           <Text variant="headline" style={{ marginTop: space.sm }}>You’re no longer in this team</Text>
           <Text variant="subhead" tone="secondary" style={{ marginTop: 4 }}>It was removed, or its leader removed you. Ask for the invite code to join again.</Text>
-          <Button title="Back to Teams" variant="secondary" size="md" onPress={() => navigation.goBack()} style={{ marginTop: space.md }} />
+          <Button title="Back" variant="secondary" size="md" onPress={() => navigation.goBack()} style={{ marginTop: space.md }} />
         </View>
       ) : null}
       {state.kind === 'error' ? (
@@ -226,7 +224,19 @@ export default function TeamScreen() {
         </View>
       ) : null}
 
-      {team && tab === 'chat' ? <TeamChatView team={team} /> : null}
+      {team && tab === 'training' ? (
+        <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space.xxl }]} showsVerticalScrollIndicator={false} refreshControl={refresh}>
+          <TeamTraining
+            team={team}
+            busy={busy}
+            onClear={() => void run(() => setTeamPtPlan(team.id, null), 'Team workout removed')}
+            onMembers={() => setTab('members')}
+            onChat={() => setTab('chat')}
+          />
+        </ScrollView>
+      ) : null}
+
+      {team && tab === 'chat' ? <TeamChatView key={team.id} team={team} /> : null}
 
       {team && tab === 'leaderboard' ? (
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + space.xxl }]} showsVerticalScrollIndicator={false} refreshControl={refresh}>
@@ -245,10 +255,17 @@ export default function TeamScreen() {
           </View>
           {team.isPublic ? (
             <Text variant="footnote" tone="tertiary" style={{ marginTop: space.sm, paddingHorizontal: 6 }}>
-              Listed under Communities: anyone can find and join it.{team.description ? ` “${team.description}”` : ''}
+              This team is public. People using older versions can still find and join it.{team.description ? ` “${team.description}”` : ''}
             </Text>
           ) : null}
-          <TeamPlanCard team={team} onChanged={load} />
+          {team.isPublic && team.isLeader ? (
+            <Button title="Make invite-only" size="md" variant="secondary" loading={busy} style={{ marginTop: space.sm }}
+              onPress={() => Alert.alert('Make team invite-only?', 'Existing members stay. New members will need an invite code.', [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Make invite-only', onPress: () => void run(() => makeTeamPrivate(team.id), 'Team is now invite-only') },
+              ])}
+            />
+          ) : null}
           <Text variant="overline" tone="secondary" style={styles.label}>
             {team.members.length === 1 ? '1 athlete' : `${team.members.length} athletes`}
           </Text>
@@ -257,48 +274,15 @@ export default function TeamScreen() {
               <RosterRow key={member.userId} member={member} last={index === team.members.length - 1} onOptions={!member.isMe && (team.isLeader || canNudge(team, member)) ? () => memberOptions(team, member) : undefined} />
             ))}
           </View>
+          {privacyDismissed ? (
+            <Button title="What teammates see" variant="outline" size="md" style={{ marginTop: space.md }}
+              onPress={() => { setPrivacyDismissed(false); navigation.navigate('LeaderTools'); }} />
+          ) : null}
           {team.members.length === 1 ? (
             <Text variant="footnote" tone="tertiary" style={{ marginTop: space.md, paddingHorizontal: 6 }}>Share the code and athletes appear here as they join.</Text>
           ) : null}
         </ScrollView>
       ) : null}
-
-      <Sheet visible={visibility !== null} onClose={() => setVisibility(null)} title={visibility?.team.isPublic ? 'Community listing' : 'Open to everyone'} avoidKeyboard>
-        {visibility ? (
-          <View style={styles.sheetBody}>
-            <Text variant="subhead" tone="secondary">
-              A public team is listed under Communities with its name and this description, and anyone signed in can join. The roster and chat stay members only.
-            </Text>
-            <TextInput
-              maxFontSizeMultiplier={1.6}
-              value={visibility.description}
-              onChangeText={(description) => setVisibility({ ...visibility, description })}
-              placeholder="What is it for, and when do you train?"
-              placeholderTextColor={color.textTertiary}
-              style={styles.input}
-              multiline
-              maxLength={200}
-              selectionColor={color.accent}
-              accessibilityLabel="Community description"
-            />
-            <Button
-              title={visibility.team.isPublic ? 'Save listing' : 'List it publicly'}
-              loading={busy}
-              onPress={() => void run(() => setTeamVisibility(visibility.team.id, true, visibility.description), visibility.team.isPublic ? 'Listing updated' : 'Your team is now public', () => { setVisibility(null); void load(); })}
-              style={{ marginTop: space.lg }}
-            />
-            {visibility.team.isPublic ? (
-              <Button
-                title="Make private again"
-                variant="secondary"
-                loading={busy}
-                onPress={() => void run(() => setTeamVisibility(visibility.team.id, false, visibility.description), 'Your team is private again', () => { setVisibility(null); void load(); })}
-                style={{ marginTop: space.sm }}
-              />
-            ) : null}
-          </View>
-        ) : null}
-      </Sheet>
     </View>
   );
 }
@@ -368,48 +352,6 @@ function MemberPhoto({ member }: { member: TeamMember }) {
   );
 }
 
-/**
- * The team's PT plan. A leader shares the library plan they are following; everyone
- * else opens it from here. Unofficial: it organises training, it is not an order.
- */
-function TeamPlanCard({ team, onChanged }: { team: Team; onChanged: () => Promise<void> | void }) {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const myPlanId = usePlanLibraryStore((s) => s.activePlanId);
-  const [saving, setSaving] = useState(false);
-  const plan = team.ptPlanId ? getWorkoutPlan(team.ptPlanId) : undefined;
-  const mine = myPlanId ? getWorkoutPlan(myPlanId) : undefined;
-  if (!team.ptSupported || (!plan && !(team.isLeader && mine))) return null;
-
-  const set = async (planId: string | null) => {
-    setSaving(true);
-    const result = await setTeamPtPlan(team.id, planId);
-    setSaving(false);
-    if (!result.ok) { toast(FAILURE_MESSAGE[result.reason], { tone: 'error', icon: 'alert' }); return; }
-    haptic.success();
-    toast(planId ? 'Team plan shared' : 'Team plan cleared', { icon: 'check' });
-    await onChanged();
-  };
-
-  return (
-    <View style={[styles.inviteCard, { marginTop: space.md, flexDirection: 'column', alignItems: 'stretch' }]}>
-      <Text variant="subhead" tone="secondary">Team PT plan</Text>
-      <Text variant="headline" style={{ marginTop: 4 }}>{plan ? plan.title : 'No team plan yet'}</Text>
-      <Text variant="footnote" tone="tertiary" style={{ marginTop: 2 }}>
-        {plan ? `${plan.summary.duration_weeks ?? '–'} weeks · ${plan.summary.days_per_week ?? '–'} days a week${team.ptNote ? ` · ${team.ptNote}` : ''}` : `Share ${mine?.title} so the team trains the same plan.`}
-      </Text>
-      {plan ? <Button title="Open plan" size="md" variant="secondary" style={{ marginTop: space.md }} onPress={() => navigation.navigate('LibraryPlanDetail', { planId: plan.id })} /> : null}
-      {team.isLeader && mine && mine.id !== plan?.id ? (
-        <Button title={plan ? `Switch to ${mine.title}` : 'Share my current plan'} size="md" variant={plan ? 'secondary' : 'primary'} disabled={saving} style={{ marginTop: space.sm }} onPress={() => void set(mine.id)} />
-      ) : null}
-      {team.isLeader && plan ? (
-        <Tap feedback="opacity" hitSlop={8} onPress={() => void set(null)} style={{ marginTop: space.sm, alignSelf: 'center' }} accessibilityLabel="Clear team plan">
-          <Text variant="footnote" tone="tertiary">Clear team plan</Text>
-        </Tap>
-      ) : null}
-    </View>
-  );
-}
-
 function RosterRow({ member, last, onOptions }: { member: TeamMember; last: boolean; onOptions?: () => void }) {
   return (
     <View
@@ -452,7 +394,7 @@ function RosterRow({ member, last, onOptions }: { member: TeamMember; last: bool
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.bg },
   tabs: { flexDirection: 'row', marginHorizontal: space.md, marginBottom: space.sm, padding: 3, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: color.surface },
-  tab: { flex: 1, height: 36, borderRadius: radius.md - 3, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, minHeight: 44, borderRadius: radius.md - 3, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   tabSelected: { backgroundColor: color.cta },
   body: { paddingHorizontal: space.md, paddingTop: space.sm },
   label: { marginTop: space.xl, marginBottom: 10, marginLeft: 6 },
@@ -474,6 +416,4 @@ const styles = StyleSheet.create({
   memberImage: { width: 40, height: 40, borderRadius: 20 },
   memberInitial: { fontFamily: font.bold, fontSize: 17, color: color.text },
   dot: { position: 'absolute', right: -2, bottom: -2, width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: color.surface },
-  sheetBody: { paddingHorizontal: space.gutter, paddingTop: space.md },
-  input: { minHeight: 88, marginTop: space.sm, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: color.surface, paddingHorizontal: space.md, paddingTop: 12, color: color.text, fontFamily: font.medium, fontSize: 16 },
 });

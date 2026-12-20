@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { StackActions, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { getWorkoutPlan } from '../data/workoutPlans';
@@ -55,8 +55,8 @@ export default function PlanScreen() {
               <Button title="Open plan" onPress={() => navigation.navigate('LibraryPlanDetail', { planId: libraryPlan.id })} />
             </EmptyState>
           ) : (
-            <EmptyState icon="calendar" title="No plan yet" body="Pick a program or follow a plan from the library and your week shows up here.">
-              <Button title="Browse plans" onPress={() => navigation.navigate('PlanBrowse')} />
+            <EmptyState icon="calendar" title="No mission plan yet" body="Choose a program or mission plan to see your week here.">
+              <Button title="Mission plans" onPress={() => navigation.navigate('PlanBrowse')} />
               <Button title="Choose a program" variant="secondary" onPress={() => navigation.navigate('ProgramSelect')} />
             </EmptyState>
           )
@@ -156,21 +156,16 @@ export default function PlanScreen() {
           })}
         </View>
 
-        <Group label="Program" style={{ marginHorizontal: space.md, marginTop: space.xl }}>
-          <Row icon="calendar" title="Change program" value={info?.name} onPress={() => navigation.navigate('ProgramSelect')} />
-          <Row icon="grid" title="Training cards" onPress={() => navigation.navigate('CardLibrary')} />
-          <Row icon="list" title="Exercise library" onPress={() => navigation.navigate('ExerciseLibrary')} />
-          <Row
-            icon="pencil"
-            title="Plan a workout"
-            onPress={() => {
-              useRoutineStore.getState().newDraft();
-              navigation.navigate('RoutineEditor');
-            }}
-          />
-        </Group>
         </>
         )}
+        <Group label="Training" style={{ marginHorizontal: space.md, marginTop: space.xl }}>
+          {program ? <Row icon="calendar" title="Change program" value={info?.name} onPress={() => navigation.navigate('ProgramSelect')} /> : null}
+          {program || libraryPlan ? <Row icon="shield" title="Mission plans" onPress={() => navigation.navigate('PlanBrowse')} /> : null}
+          <Row icon="grid" title="Training cards" onPress={() => navigation.navigate('CardLibrary')} />
+          <Row icon="book" title="Routine library" onPress={() => navigation.dispatch(StackActions.popTo('Tabs', { screen: 'Train', params: { entry: 'plans' } }))} />
+          <Row icon="list" title="Exercise library" onPress={() => navigation.dispatch(StackActions.popTo('Tabs', { screen: 'Train', params: { entry: 'library' } }))} />
+          <Row icon="pencil" title="New routine" onPress={() => navigation.dispatch(StackActions.popTo('Tabs', { screen: 'Train', params: { entry: 'routines' } }))} />
+        </Group>
       </ScrollView>
     </View>
   );

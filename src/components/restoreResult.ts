@@ -10,14 +10,16 @@ import { presentRevenueCatCodeRedemption } from '../services/subscription';
  * screen all say the same thing for the same state.
  */
 export function showRestoreResult(outcome: RestoreOutcome, options: { onUnlocked?: () => void; retry?: () => void } = {}) {
-  const store = Platform.OS === 'ios' ? 'App Store' : 'Google Play';
   if (outcome === 'unavailable') {
     // Not a network problem, and retrying cannot help.
     Alert.alert('Purchases unavailable', 'In-app purchases aren’t available on this device right now, so there’s nothing to restore. Try again after updating the app.');
     return;
   }
   if (outcome === 'error') {
-    Alert.alert('Restore didn’t finish', `We couldn’t reach the ${store}. Check your connection and try again. You won’t be charged twice.`, options.retry
+    const message = Platform.OS === 'android'
+      ? 'Check your connection and sign in to Google Play with the account you used to buy Gruntz Pro. Then try again. Restoring is free.'
+      : 'We couldn’t reach the App Store. Check your connection and try again. You won’t be charged twice.';
+    Alert.alert('Restore didn’t finish', message, options.retry
       ? [{ text: 'Cancel', style: 'cancel' }, { text: 'Try again', onPress: options.retry }]
       : undefined);
     return;

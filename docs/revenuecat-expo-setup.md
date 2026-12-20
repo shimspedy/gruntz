@@ -1,47 +1,29 @@
-## RevenueCat Expo Setup
+# Gruntz Pro billing
 
-This repo uses RevenueCat in the Expo / React Native app through:
+Use the Gruntz project for both native apps, with bundle and package ID `com.gruntz.fitness`. Keep these Expo variables in the local build environment and the EAS production environment.
 
-- `react-native-purchases`
-- `react-native-purchases-ui`
+| Name | Value |
+| --- | --- |
+| `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY` | Gruntz App Store public SDK key |
+| `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY` | Gruntz Google Play public SDK key |
+| `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID` | `pro` |
+| `EXPO_PUBLIC_REVENUECAT_OFFERING_ID` | `default` |
 
-### Current app config
+Only the public SDK keys belong in Expo. Keep the server verification key in the Gruntz Edge Function environment. See [Studio services](studio-services.md).
 
-- iOS public SDK key env: `EXPO_PUBLIC_REVENUECAT_IOS_API_KEY`
-- Android public SDK key env: `EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY`
-- entitlement id env: `EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID`
-- offering id env: `EXPO_PUBLIC_REVENUECAT_OFFERING_ID`
+## Products
 
-### Expected values
+Attach both package types to the `default` offering and both stores' products to the `pro` entitlement.
 
-- iOS SDK key: your RevenueCat App Store public SDK key
-- entitlement id: `pro`
-- offering id: `default`
+| Package | App Store product ID | Play subscription and base plan | Renewal period |
+| --- | --- | --- | --- |
+| Monthly | `monthly` | `gruntz_pro:monthly` | `P1M` |
+| Annual | `com.gruntz.fitness.pro.annual` | `gruntz_pro:annual` | `P1Y` |
 
-### RevenueCat dashboard setup
+RevenueCat also maps the legacy Play identifier `gruntz_pro` to Pro. The native paywall checks store renewal periods and displays localized prices. A custom package must match a recognized Gruntz Pro product and period. Update the custom package list in `src/services/subscription.ts` and billing tests if these IDs change.
 
-Create these objects in RevenueCat:
+## Access and checks
 
-1. Entitlement
-   - identifier: `pro`
-   - display name: `gruntz Pro`
-2. Offering
-   - identifier: `default`
-3. Package
-   - package type: `monthly`
-4. Product
-   - store product id: `monthly`
+The 15-day app trial requires no payment. Guests can purchase or restore local Pro through the native paywall. Coach and Studio cloud storage require a Gruntz login and server verification. See [subscription restore](subscription-restore.md) for device transfers and the manual checkout checklist.
 
-Attach the `monthly` product to the `monthly` package inside the `default` offering, and map that package to the `pro` entitlement.
-
-### App behavior
-
-- New onboarded users get `15` days of app-level free access.
-- After that, the app gates premium training content.
-- Locked actions route to the in-app membership screen.
-- The membership screen launches RevenueCat hosted paywalls.
-- Active subscribers can open RevenueCat Customer Center from the same screen or from Profile.
-
-### Important note
-
-Use your real RevenueCat App Store public SDK key for iOS builds that go to App Store Connect or App Review.
+Run `node --test tests/billing.test.cjs tests/paywall.test.cjs tests/studio-services.test.cjs` for local checks. These tests simulate the SDK and do not place an order. For each release, check the store products and entitlement mapping separately from the on-device offering, checkout and restore flows.

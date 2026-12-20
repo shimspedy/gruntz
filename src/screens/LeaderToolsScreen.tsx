@@ -18,7 +18,7 @@ import {
 import { useTrainingAccess } from '../store/useSubscriptionStore';
 import { useChromePrefs } from '../store/useUiStore';
 import { loadProfilePhotoLocation } from '../services/profilePhoto';
-import type { RootStackParamList } from '../types/navigation';
+import type { RootStackParamList, TabParamList } from '../types/navigation';
 import { Button } from '../ui/Button';
 import { Icon, type IconName } from '../ui/Icon';
 import { IconButton, NavHeader } from '../ui/Layout';
@@ -52,7 +52,7 @@ export const FAILURE_MESSAGE: Record<TeamFailure, string> = {
   error: 'That didn’t go through. Check your connection and try again.',
 };
 
-/** Teams: the ones you are in, a way to find more, and a code or a name to start another. */
+/** Group training is also the invitation screen for an existing join link. */
 export default function LeaderToolsScreen() {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -64,8 +64,9 @@ export default function LeaderToolsScreen() {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   // An invite link arrives with the code. It is only typed in for them: joining still takes their tap.
-  const invited = useRoute<RouteProp<RootStackParamList, 'LeaderTools'>>().params?.code;
-  const usedInvite = useRef<string | null>(null);
+  const route = useRoute<RouteProp<RootStackParamList & TabParamList, 'LeaderTools' | 'Groups'>>();
+  const invited = route.name === 'LeaderTools' ? route.params?.code : undefined;
+  const [handledInvite, setHandledInvite] = useState<string | undefined>();
   const alive = useRef(true);
   const privacyDismissed = useChromePrefs((s) => s.leaderPrivacyDismissed);
   const setPrivacyDismissed = useChromePrefs((s) => s.setLeaderPrivacyDismissed);
@@ -105,7 +106,8 @@ export default function LeaderToolsScreen() {
       haptic.warning();
       toast(FAILURE_MESSAGE[result.reason], { tone: 'error', icon: 'alert' });
     }
-    if (alive.current) setBusy(false);
+    // A native join sheet blurs its parent. It must still allow a retry on an invalid code.
+    setBusy(false);
   };
 
   const openCreate = () => {
@@ -116,19 +118,18 @@ export default function LeaderToolsScreen() {
   const mine = localTeamStatus();
   const teams = view.kind === 'teams' ? view.teams : [];
   const canAct = view.kind === 'teams';
-  useEffect(() => {
-    if (!canAct || !invited || usedInvite.current === invited) return;
-    usedInvite.current = invited;
-    const clean = /^[A-Za-z2-9]{6}$/.test(invited) ? invited.toUpperCase() : '';
-    if (clean.length !== 6) return;
-    setCode(clean);
-    setSheet('join');
-  }, [canAct, invited]);
+  if (canAct && invited && handledInvite !== invited) {
+    setHandledInvite(invited);
+    if (/^[A-Za-z2-9]{6}$/.test(invited)) {
+      setCode(invited.toUpperCase());
+      setSheet('join');
+    }
+  }
   const atLimit = teams.length >= MAX_TEAMS;
 
   return (
     <View style={styles.screen}>
-      <NavHeader title="Teams" />
+      <NavHeader title="Group training" />
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl, paddingHorizontal: space.md }}
         showsVerticalScrollIndicator={false}
@@ -148,9 +149,9 @@ export default function LeaderToolsScreen() {
           <View style={styles.privacy}>
             <Icon name="lock" size={20} color={color.accent} />
             <View style={{ flex: 1 }}>
-              <Text variant="headline">Three numbers and a photo, nothing else</Text>
+              <Text variant="headline">What teammates see</Text>
               <Text variant="subhead" tone="secondary" style={{ marginTop: 4 }}>
-                A team sees your name, your profile photo if you set one, your session count, your streak and a green, amber or red status from today’s check-in. Weights, sleep, limitations and test scores stay on this phone. Posting finished workouts to chat is a separate switch in Settings, off by default.
+                Members see your name, photo, session counts, streak and readiness color. Sharing workout summaries and test estimates is optional in Settings.
               </Text>
             </View>
             <IconButton icon="close" label="Dismiss" size={18} tint={color.textSecondary} onPress={() => { haptic.selection(); setPrivacyDismissed(true); }} style={styles.privacyClose} />
@@ -182,34 +183,13 @@ export default function LeaderToolsScreen() {
         ) : null}
 
         {view.kind === 'signed-out' ? (
-          <Notice icon="people" title="Sign in to use teams" body="A team needs to know who is who, so it uses the same email sign-in as your progress backup. It takes a six-digit code, no password.">
+          <Notice icon="people" title="Train with a team" body="Sign in to join by invite code, follow a shared workout and compare weekly training with your teammates.">
             <Button title="Sign in" size="md" onPress={() => navigation.navigate('Backup')} style={{ marginTop: space.md }} />
           </Notice>
         ) : null}
 
         {canAct ? (
           <>
-            <Tap feedback="highlight" baseColor={color.surface} pressedColor={color.surfacePressed} onPress={() => navigation.navigate('Communities')} style={styles.discover} accessibilityRole="button" accessibilityLabel="Find communities">
-              <View style={[styles.actionIcon, { backgroundColor: color.accentSoft }]}>
-                <Icon name="globe2" size={20} color={color.accent} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text variant="headline">Find communities</Text>
-                <Text variant="footnote" tone="tertiary" style={{ marginTop: 2 }}>Open groups anyone can join. Run clubs, test prep, ruck crews.</Text>
-              </View>
-              <Icon name="chevronRight" size={15} color={color.textTertiary} weight="semibold" />
-            </Tap>
-            <Tap feedback="highlight" baseColor={color.surface} pressedColor={color.surfacePressed} onPress={() => navigation.navigate('Athletes')} style={[styles.discover, { marginTop: space.sm }]} accessibilityRole="button" accessibilityLabel="Follow athletes">
-              <View style={[styles.actionIcon, { backgroundColor: color.accentSoft }]}>
-                <Icon name="people" size={20} color={color.accent} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text variant="headline">Follow athletes</Text>
-                <Text variant="footnote" tone="tertiary" style={{ marginTop: 2 }}>Find someone by name and follow in one tap. No code needed.</Text>
-              </View>
-              <Icon name="chevronRight" size={15} color={color.textTertiary} weight="semibold" />
-            </Tap>
-
             <View style={styles.actions}>
               <ActionButton icon="plus" label="Join with code" onPress={() => setSheet('join')} disabled={atLimit} />
               <ActionButton icon="flag" label={unlocked ? 'Create team' : 'Create team · Pro'} onPress={openCreate} disabled={atLimit} />
@@ -236,7 +216,7 @@ export default function LeaderToolsScreen() {
                 <Icon name="people" size={24} color={color.textSecondary} />
                 <Text variant="headline" style={{ marginTop: space.sm }}>No teams yet</Text>
                 <Text variant="subhead" tone="secondary" align="center" style={{ marginTop: 4 }}>
-                  Join a community above, enter a code from a leader, or start your own.
+                  Join with an invite code or create a team to share a workout, track progress and chat.
                 </Text>
               </View>
             )}
@@ -269,7 +249,7 @@ export default function LeaderToolsScreen() {
 
       <Sheet visible={sheet === 'create'} onClose={() => setSheet(null)} title="Create a team" avoidKeyboard>
         <View style={styles.sheetBody}>
-          <Text variant="subhead" tone="secondary">Up to 50 athletes. You can open it to everyone later from the team’s menu.</Text>
+          <Text variant="subhead" tone="secondary">Invite up to 50 athletes with a private team code.</Text>
           <TextInput
             maxFontSizeMultiplier={1.8}
             value={name}
@@ -317,7 +297,7 @@ function useMyPhoto(): string | null {
 /** A team at a glance: who is in it, how many are ready, and a way straight into its chat. */
 function TeamRow({ team, last, onPress, onChat }: { team: Team; last: boolean; onPress: () => void; onChat: () => void }) {
   const myPhoto = useMyPhoto();
-  const ready = team.members.filter((m) => m.status === 'green').length;
+  const trained = team.members.filter((m) => m.trainedToday).length;
   const faces = team.members.slice(0, 4).map((member) => ({ ...member, avatarUrl: member.isMe ? myPhoto : member.avatarUrl }));
   // Two separate targets side by side, so the chat button stays reachable with a screen reader.
   return (
@@ -329,7 +309,7 @@ function TeamRow({ team, last, onPress, onChat }: { team: Team; last: boolean; o
         onPress={onPress}
         style={styles.teamMain}
         accessibilityRole="button"
-        accessibilityLabel={`${team.name}, ${team.members.length === 1 ? '1 athlete' : `${team.members.length} athletes`}, ${ready} ready${team.isLeader ? ', you lead it' : ''}${team.isPublic ? ', public' : ''}`}
+        accessibilityLabel={`${team.name}, ${team.members.length === 1 ? '1 athlete' : `${team.members.length} athletes`}, ${trained} trained today${team.isLeader ? ', you lead it' : ''}${team.isPublic ? ', public' : ''}`}
       >
       <View style={styles.faces}>
         {faces.map((member, index) => (
@@ -346,8 +326,9 @@ function TeamRow({ team, last, onPress, onChat }: { team: Team; last: boolean; o
         <Text variant="headline" numberOfLines={1}>{team.name}</Text>
         <Text variant="footnote" tone="tertiary" style={{ marginTop: 2 }} numberOfLines={1}>
           {team.isLeader ? 'You lead · ' : ''}
-          {team.members.length === 1 ? '1 athlete' : `${team.members.length} athletes`} · {ready} ready{team.isPublic ? ' · Public' : ''}
+          {trained}/{team.members.length} trained today{team.isPublic ? ' · Public' : ''}
         </Text>
+        {team.ptPlanId ? <Text variant="caption" tone="accent">Workout pinned</Text> : null}
       </View>
       </Tap>
       <Tap feedback="opacity" hitSlop={8} onPress={onChat} style={styles.chatButton} accessibilityRole="button" accessibilityLabel={`Chat with ${team.name}`}>
@@ -395,7 +376,6 @@ const styles = StyleSheet.create({
   hint: { marginTop: space.sm, paddingHorizontal: 6 },
   state: { marginTop: space.xxl },
   card: { padding: space.md, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: color.surface },
-  discover: { flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.md, marginTop: space.xl, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: color.surface },
   actions: { flexDirection: 'row', gap: 12, marginTop: 12 },
   action: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 60, paddingHorizontal: space.sm + 2, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: color.surface },
   actionIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: color.surfaceHigh, alignItems: 'center', justifyContent: 'center' },

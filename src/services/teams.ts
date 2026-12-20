@@ -15,8 +15,7 @@ import type { FitnessTestType } from '../types';
  * Teams ("Leader tools"): a leader creates a team, athletes join with its invite code,
  * and the roster shows session count, streak and a readiness colour for each of them.
  *
- * Nothing else is ever sent. The three numbers are computed here from local state, so
- * there is one place to audit what leaves the phone.
+ * Signed-in members may also choose to share a photo, test estimate or workout summary.
  */
 export type TeamStatus = 'green' | 'amber' | 'red' | 'unknown';
 
@@ -53,15 +52,6 @@ export type Team = {
   ptNote?: string;
   /** False until the server has the PT plan migration; the card stays hidden until then. */
   ptSupported?: boolean;
-};
-
-/** A public team as a stranger sees it: no code, no roster. */
-export type PublicTeam = {
-  id: string;
-  name: string;
-  description: string;
-  memberCount: number;
-  isMember: boolean;
 };
 
 export type TeamFailure = 'signed-out' | 'unavailable' | 'not-found' | 'full' | 'already-in-team' | 'too-many-teams' | 'rate-limited' | 'not-leader' | 'invalid' | 'error';
@@ -151,7 +141,7 @@ export async function fetchMyTeams(): Promise<TeamResult<Team[]>> {
       : await supabase.from('team_members')
         .select('team_id, user_id, display_name, role, sessions, streak, status, updated_at, avatar_version, last_trained_at, week_start, week_sessions')
         .order('role', { ascending: true }).order('display_name', { ascending: true });
-    const rows = roster.data as Array<{ team_id: string; user_id: string; display_name: string; role: string; sessions: number | null; streak: number | null; status: 'green' | 'amber' | 'red'; updated_at: string; avatar_version: number | null; last_trained_at: string | null; week_start: string | null; week_sessions: number | null; test_label?: string | null; test_points?: number | string | null; test_passing?: boolean | null }> | null;
+    const rows = roster.data as { team_id: string; user_id: string; display_name: string; role: string; sessions: number | null; streak: number | null; status: 'green' | 'amber' | 'red'; updated_at: string; avatar_version: number | null; last_trained_at: string | null; week_start: string | null; week_sessions: number | null; test_label?: string | null; test_points?: number | string | null; test_passing?: boolean | null }[] | null;
     const rosterError = roster.error;
     if (rosterError) return fail('error');
     // Photos are read through links that expire; a failure here only costs the pictures.
@@ -229,33 +219,8 @@ export async function joinTeam(code: string): Promise<TeamResult<null>> {
 /** Leader only: replaces the invite code, so the old one stops working. */
 export const rotateInviteCode = (teamId: string) => call('rotate_team_invite_code', { p_team_id: teamId });
 export const removeTeamMember = (teamId: string, userId: string) => call('remove_team_member', { p_team_id: teamId, p_user_id: userId });
-export const joinPublicTeam = (teamId: string) => call('join_public_team', { p_team_id: teamId, p_display_name: localTeamStatus().displayName });
-export const setTeamVisibility = (teamId: string, isPublic: boolean, description: string) => call('set_team_visibility', { p_team_id: teamId, p_public: isPublic, p_description: description.trim().slice(0, 200) });
-
-let demoPublicTeams: PublicTeam[] | null = null;
-export function setDemoPublicTeams(teams: PublicTeam[] | null) {
-  demoPublicTeams = teams;
-}
-
-/** Public teams matching a search, biggest first. Fifty at most; the search narrows it. */
-export async function fetchPublicTeams(query: string): Promise<TeamResult<PublicTeam[]>> {
-  if (__DEV__ && demoPublicTeams) {
-    const q = query.trim().toLowerCase();
-    return { ok: true, value: demoPublicTeams.filter((t) => !q || t.name.toLowerCase().includes(q) || t.description.toLowerCase().includes(q)) };
-  }
-  const user = await signedInUserId();
-  if (!user.ok) return user;
-  const supabase = getSupabase();
-  if (!supabase) return fail('unavailable');
-  try {
-    const { data, error } = await supabase.rpc('list_public_teams', { p_query: query.trim().slice(0, 60) });
-    if (error) return fail('error');
-    const rows = (data ?? []) as { id: string; name: string; description: string; member_count: number | string; is_member: boolean }[];
-    return { ok: true, value: rows.map((row) => ({ id: row.id, name: row.name, description: row.description ?? '', memberCount: Number(row.member_count) || 0, isMember: row.is_member === true })) };
-  } catch {
-    return fail('error');
-  }
-}
+// Older builds could publish a team. Its leader can still make it invite-only.
+export const makeTeamPrivate = (teamId: string) => call('set_team_visibility', { p_team_id: teamId, p_public: false, p_description: '' });
 
 export async function leaveTeam(teamId: string): Promise<TeamResult<null>> {
   // The profile photo stays on the account; teammates lose access with the roster row.
@@ -333,6 +298,12 @@ const TEST_SHORT: Partial<Record<FitnessTestType, string>> = {
 
 /** Leaders only: point the team at a library plan for PT. A null plan clears it. */
 export async function setTeamPtPlan(teamId: string, planId: string | null, note = ''): Promise<TeamResult<null>> {
+  if (__DEV__ && demoTeams) {
+    const team = demoTeams.find((item) => item.id === teamId);
+    if (!team?.isLeader) return fail('not-leader');
+    demoTeams = demoTeams.map((item) => item === team ? { ...item, ptPlanId: planId, ptNote: note.trim().slice(0, 200) } : item);
+    return { ok: true, value: null };
+  }
   return call('set_team_pt_plan', { p_team_id: teamId, p_plan_id: planId, p_note: note.trim().slice(0, 200) });
 }
 

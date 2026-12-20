@@ -1,0 +1,43 @@
+/* ====================================================== look & today ==
+   Settings, Look & Today and Notifications (settings/personal.tsx). */
+/* accent swatches: five to a row, so each one keeps a 44 px target on the narrowest phone */
+.acc-swatches { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; gap: 14px 0; padding: 6px 0 4px; }
+.acc-sw { --sw: var(--sw-d); --sw-on: var(--sw-on-d); width: 32px; height: 32px; display: grid; place-items: center; color: var(--sw-on); font-size: 1rem; }
+.acc-sw .icn { stroke-width: 2.6; }
+:root[data-theme="light"] .acc-sw { --sw: var(--sw-l); --sw-on: var(--sw-on-l); }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]):not([data-theme="light"]) .acc-sw { --sw: var(--sw-l); --sw-on: var(--sw-on-l); } }
+.acc-name { text-align: center; font-size: 0.8125rem; font-weight: 600; color: var(--acc-ink); margin-top: 10px; }
+/* a segmented control that takes the line under its row's words: long labels ("Comme le téléphone") need the width */
+.seg-fit { flex: 1 1 100%; min-width: 0; }
+/* the text size preview (openGym's .tsz-preview): the words grow with every tap */
+.tsz-preview { background: var(--surface); border-radius: var(--r-card); padding: 12px 16px; margin-bottom: 14px; overflow-wrap: anywhere; }
+.tsz-p-t { font-size: 1.25rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.tsz-p-s { font-size: 0.9375rem; color: var(--label-2); margin-top: 2px; }
+.tsz-p-f { font-size: 0.8125rem; color: var(--label-dim); margin-top: 6px; }
+/* the Today screen list: a switch and two move buttons per card; a card that is off sits back.
+   With large text on a narrow phone the controls take their own line under the name. */
+.td-row { flex-wrap: wrap; row-gap: 8px; }
+.td-row .lrow-m { flex: 1 1 8.5rem; }
+.td-row .lrow-t { overflow-wrap: break-word; transition: color var(--fast); }
+/* Stats: the way into Settings, Stats screen (#47), quiet under the last card */
+.stats-custom { display: flex; align-items: center; justify-content: center; gap: 0.375rem; margin: 0.75rem auto 0.5rem; padding: 0.5rem 0.75rem; color: var(--label-dim); width: fit-content; }
+.stats-custom svg { width: 1em; height: 1em; }
+.td-row.off .lrow-t { color: var(--label-2); }
+.td-ctl { display: flex; align-items: center; gap: 12px; flex: none; margin-inline-start: auto; }
+.td-ctl .iconbtn { background: var(--surface-2); }
+.td-ctl .iconbtn.up .icn { transform: rotate(180deg); }
+/* a callout is words behind one straight thin line, never a filled box (family rule) */
+.callout { display: grid; gap: 3px; margin: 0 4px 22px; padding: 1px 0 1px 12px; border-inline-start: 2px solid var(--label-3); font-size: 0.875rem; line-height: 1.38; color: var(--label-2); }
+.callout b { font-size: 1.0625rem; font-weight: 600; color: var(--label); letter-spacing: -0.012em; }
+.callout.ok b { color: var(--acc-ink); }
+.callout .btn { justify-self: start; margin-top: 9px; }
+/* the details of a reminder that is on (its time, its window) sit under it, in line with its words */
+.nt-sub { padding-inline-start: 55px; }
+.nt-sub + .lrow::before, .lrow + .nt-sub::before { inset-inline-start: 55px; }
+.nt-warn { color: var(--orange-t); }
+.lrow.tap:disabled { opacity: 0.4; pointer-events: none; }
+.acct .lrow-s { overflow-wrap: anywhere; }
+
+/* The shared mode switch sits above this view and handles the top safe area.
+   The Nutrition tab bar and content retain their original bottom inset. */
+:root { --sat: 0px; }

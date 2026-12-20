@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Paths } from 'expo-file-system';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -40,8 +41,10 @@ export function ExerciseVideo({
   );
 }
 
-function LoopingVideo({ source }: { source: number }) {
-  const player = useVideoPlayer(source, (p) => {
+function LoopingVideo({ source }: { source: string }) {
+  const root = Platform.OS === 'android' ? 'asset:///' : Paths.bundle.uri.replace(/\/?$/, '/');
+  const uri = root + 'GruntzStudio/exercise-media/catalog/loops/' + source;
+  const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
     p.muted = true;
     // Silent demo loops must never pause the user's music or podcast.

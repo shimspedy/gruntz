@@ -26,6 +26,30 @@ function load(file, mocks, extra = {}) {
   }, { filename });
   return module.exports;
 }
+test('restore failure names the correct store and keeps retry available', () => {
+  for (const OS of ['android', 'ios']) {
+    const alerts = [];
+    const { showRestoreResult } = load('src/components/restoreResult.ts', {
+      'react-native': { Platform: { OS }, Alert: { alert: (...args) => alerts.push(args) } },
+      '../services/entitlementStatus': {}, '../store/useSubscriptionStore': {},
+      '../ui/Toast': {}, '../services/subscription': {},
+    });
+    let retries = 0;
+    showRestoreResult('error', { retry: () => retries++ });
+    const [[, message, actions]] = alerts;
+    if (OS === 'android') {
+      assert.match(message, /sign in to Google Play with the account you used to buy Gruntz Pro/);
+      assert.doesNotMatch(message, /App Store|Apple/);
+    } else {
+      assert.match(message, /the App Store/);
+      assert.doesNotMatch(message, /Google Play/);
+    }
+    assert.equal(retries, 0);
+    actions.find(item => item.text === 'Try again').onPress();
+    assert.equal(retries, 1);
+  }
+});
+
 function customer(active = false) {
   const entitlement = { isActive: active, expirationDate: '2030-01-01T00:00:00.000Z', productIdentifier: 'monthly' };
   return { entitlements: { active: active ? { pro: entitlement } : {}, all: { pro: entitlement } }, managementURL: null };
@@ -34,7 +58,7 @@ function pkg(type, price) {
   return { identifier: `custom_${type}`, packageType: type, product: {
     identifier: type.toLowerCase(), title: 'Gruntz Pro', description: 'Training',
     price, priceString: `$${price.toFixed(2)}`, pricePerMonthString: type === 'ANNUAL' ? '$3.33' : '$4.99',
-    introPrice: null,
+    introPrice: null, subscriptionPeriod: type === 'ANNUAL' ? 'P1Y' : 'P1M',
   } };
 }
 function offering(packages = [pkg('MONTHLY', 4.99), pkg('ANNUAL', 39.99)]) {
@@ -57,7 +81,7 @@ function service(overrides = {}, uiOverrides = {}) {
   });
   return { api, calls, sdk };
 }
-function store(overrides = {}) {
+function store(overrides = {}, globals = {}) {
   let persistence;
   const serviceApi = {
     addRevenueCatCustomerInfoListener: async () => true,
@@ -84,7 +108,7 @@ function store(overrides = {}) {
     'react-native': { AppState: { addEventListener: () => ({ remove() {} }) } },
     '../services/entitlementStatus': load('src/services/entitlementStatus.ts', {}),
     '../services/crashReporting': { logBreadcrumb() {} },
-  });
+  }, globals);
   return { ...exports, persistence, serviceApi, keychain, state: () => exports.useSubscriptionStore.getState() };
 }
 
@@ -148,6 +172,142 @@ test('native millisecond precision keeps a genuinely newer inactive snapshot aut
   assert.equal(env.state().entitlementActive, false);
 });
 
+// A second store has fresh operation counters, just like a new process after an upgrade.
+function restartWithReceipt(saved, receipt) {
+  const next = store({ loadRevenueCatState: async () => ({
+    customerInfo: receipt, customerInfoKnown: true, configured: true,
+  }) });
+  const serialized = JSON.stringify(saved.persistence.partialize(saved.state()));
+  next.useSubscriptionStore.setState(next.persistence.merge(JSON.parse(serialized), next.state()));
+  return next;
+}
+
+for (const autoRenew of [true, false]) {
+  test(`anonymous Apple annual Pro survives trial expiry and an app upgrade with auto-renew ${autoRenew ? 'on' : 'off'}`, async () => {
+    const start = '2035-01-01T00:00:00.000Z';
+    const purchasedAt = '2035-01-15T00:00:00.000Z';
+    const expiresAt = '2036-01-15T00:00:00.000Z';
+    const anonymousId = '$RCAnonymousID:00000000000000000000000000000001';
+    const productId = 'com.gruntz.fitness.pro.annual';
+    const annual = pkg('ANNUAL', 39.99);
+    annual.product.identifier = productId;
+    let now = Date.parse(start);
+    class Clock extends Date {
+      constructor(...args) { super(...(args.length ? args : [now])); }
+      static now() { return now; }
+    }
+
+    // The native SDK retains the anonymous identity across an in-place upgrade.
+    // Run both the real subscription service and store afresh on each launch.
+    const keychain = new Map();
+    const configuredIds = [];
+    const purchases = [];
+    let owner, willRenew = true;
+    function launch() {
+      let id;
+      function customerInfo() {
+        const pro = owner && owner === id ? {
+          productIdentifier: productId, store: 'APP_STORE', periodType: 'NORMAL',
+          isActive: now < Date.parse(expiresAt), expirationDate: expiresAt, willRenew,
+          unsubscribeDetectedAt: willRenew ? null : '2035-01-15T12:00:00.000Z',
+        } : null;
+        return {
+          originalAppUserId: id, requestDateMillis: now, managementURL: null,
+          entitlements: { active: pro?.isActive ? { pro } : {}, all: pro ? { pro } : {} },
+        };
+      }
+      const { api } = service({
+        configure(options) {
+          configuredIds.push(options.appUserID);
+          id = options.appUserID ?? anonymousId;
+        },
+        getOfferings: async () => offering([annual]),
+        getCustomerInfo: async () => customerInfo(),
+        purchasePackage: async selected => {
+          owner = id;
+          purchases.push(selected.product.identifier);
+          return { customerInfo: customerInfo() };
+        },
+      });
+      return store({ ...api, keychain }, { Date: Clock });
+    }
+
+    const first = launch();
+    await first.state().initialize();
+    assert.equal(first.getAccessState(first.state()), 'trial');
+    now = Date.parse(purchasedAt);
+    assert.equal(first.getTrialDaysRemaining(first.state().trialStartedAt), 1);
+    await first.state().loadOffering();
+    assert.equal(await first.state().purchaseAnnual(), 'purchased');
+    assert.equal(owner, anonymousId);
+    assert.equal(first.getAccessState(first.state()), 'subscriber');
+    const saved = JSON.stringify(first.persistence.partialize(first.state()));
+
+    willRenew = autoRenew;
+    now = Date.parse('2035-01-16T00:00:01.000Z');
+    const next = launch();
+    next.useSubscriptionStore.setState(next.persistence.merge(JSON.parse(saved), next.state()));
+    next.persistence.onRehydrateStorage()(next.state(), undefined);
+    assert.equal(next.getTrialDaysRemaining(next.state().trialStartedAt), 0);
+    assert.equal(next.getAccessState(next.state()), 'subscriber', 'the paid cache bridges startup');
+    await next.state().initialize();
+    assert.equal(next.getAccessState(next.state()), 'subscriber');
+    assert.deepEqual(configuredIds, [undefined, undefined], 'Gruntz leaves the SDK identity in place');
+
+    // Months later only a fresh store confirmation can keep the same subscription active.
+    now = Date.parse('2035-06-01T00:00:00.000Z');
+    await next.state().refresh();
+    assert.equal(next.state().entitlementRequestAt, now);
+    assert.equal(next.state().entitlementStatus, 'active');
+    assert.equal(next.state().entitlementProductIdentifier, productId);
+    assert.equal(next.state().entitlementExpiresAt, expiresAt);
+    assert.equal(next.state().trialStartedAt, start);
+    assert.equal(next.state().movedNotice, false);
+    assert.equal(next.hasTrainingAccess(next.state()), true);
+    assert.equal(next.getAccessState(next.state()), 'subscriber');
+    assert.deepEqual(purchases, [productId]);
+  });
+}
+
+test('after restart an older inactive receipt cannot displace paid annual Pro, but a later expiry still applies', async () => {
+  const at = Date.now() - 60000;
+  const paid = { ...customer(true), requestDateMillis: at };
+  paid.entitlements.active.pro.productIdentifier = 'com.gruntz.fitness.pro.annual';
+  const first = store({ loadRevenueCatState: async () => ({
+    customerInfo: paid, customerInfoKnown: true, configured: true,
+  }) });
+  first.useSubscriptionStore.setState({ trialStartedAt: new Date(at - 30 * 86400000).toISOString() });
+  await first.state().initialize();
+  const replay = { ...customer(false), requestDateMillis: at - 1 };
+  const next = restartWithReceipt(first, replay);
+  await next.state().initialize();
+  assert.equal(next.getAccessState(next.state()), 'subscriber');
+  assert.equal(next.state().entitlementProductIdentifier, 'com.gruntz.fitness.pro.annual');
+  assert.equal(next.state().entitlementVerifiedAt, new Date(at).toISOString());
+  replay.requestDateMillis = at + 1;
+  await next.state().initialize();
+  assert.equal(next.state().entitlementStatus, 'expired');
+  assert.equal(next.getAccessState(next.state()), 'locked');
+
+  const third = restartWithReceipt(next, paid);
+  await third.state().initialize();
+  assert.equal(third.getAccessState(third.state()), 'locked', 'older active receipt cannot undo expiry');
+});
+
+test('ignoring an older store snapshot on restart never extends the 72-hour offline window', async () => {
+  const at = Date.now() - 73 * 3600000;
+  const first = store();
+  first.useSubscriptionStore.setState({
+    entitlementActive: true, entitlementStatus: 'grace', entitlementProductIdentifier: 'gruntz_pro:annual',
+    entitlementRequestAt: at, entitlementVerifiedAt: new Date(at).toISOString(),
+  });
+  const next = restartWithReceipt(first, { ...customer(false), requestDate: new Date(at - 1000).toISOString() });
+  await next.state().initialize();
+  assert.equal(next.state().entitlementActive, false);
+  assert.equal(next.state().entitlementStatus, 'grace');
+  assert.equal(next.state().entitlementVerifiedAt, new Date(at).toISOString());
+});
+
 test('RevenueCat config runs once when startup and paywall initialize concurrently', async () => {
   const { api, calls } = service();
   const result = await Promise.all([api.configureRevenueCat(), api.configureRevenueCat(), api.loadRevenueCatState()]);
@@ -187,6 +347,57 @@ test('annual-only and custom annual packages remain available without inventing 
   assert.equal(result.currentOffering.annual.percentSavings, null);
   assert.equal((await api.purchaseAnnualRevenueCatPackage()).status, 'purchased');
   assert.equal((await api.purchaseCurrentRevenueCatPackage()).status, 'unavailable');
+});
+
+test('custom Gruntz products use the store period and buy the exact selected base plan', async () => {
+  for (const [monthId, yearId] of [
+    ['monthly', 'com.gruntz.fitness.pro.annual'],
+    ['gruntz_pro:monthly', 'gruntz_pro:annual'],
+  ]) {
+    const monthly = pkg('MONTHLY', 4.99);
+    const annual = pkg('ANNUAL', 44.99);
+    monthly.packageType = annual.packageType = 'CUSTOM';
+    monthly.product.identifier = monthId;
+    annual.product.identifier = yearId;
+    const other = pkg('CUSTOM', 0.99);
+    const bought = [];
+    const { api } = service({
+      getOfferings: async () => offering([other, annual, monthly]),
+      purchasePackage: async p => { bought.push(p.product.identifier); return { customerInfo: customer(true) }; },
+    });
+    const { currentOffering } = await api.loadRevenueCatState();
+    assert.equal(currentOffering.productIdentifier, monthId);
+    assert.equal(currentOffering.annual.productIdentifier, yearId);
+    assert.equal((await api.purchaseCurrentRevenueCatPackage()).status, 'purchased');
+    assert.equal((await api.purchaseAnnualRevenueCatPackage()).status, 'purchased');
+    assert.deepEqual(bought, [monthId, yearId]);
+  }
+});
+
+test('mislabelled, non-subscription and unknown custom products cannot reach checkout', async () => {
+  const monthly = pkg('MONTHLY', 44.99);
+  monthly.product.subscriptionPeriod = 'P1Y';
+  const annual = pkg('ANNUAL', 4.99);
+  annual.product.subscriptionPeriod = 'P1M';
+  const oneTime = pkg('MONTHLY', 12.99);
+  oneTime.product.subscriptionPeriod = null;
+  const prices = offering([monthly, annual, oneTime, pkg('CUSTOM', 0.99)]);
+  Object.assign(prices.all.default, { monthly, annual });
+  const { api } = service({ getOfferings: async () => prices });
+  assert.equal((await api.loadRevenueCatState()).currentOffering, null);
+  assert.equal((await api.purchaseCurrentRevenueCatPackage()).status, 'unavailable');
+  assert.equal((await api.purchaseAnnualRevenueCatPackage()).status, 'unavailable');
+});
+
+test('a failed pricing refresh cannot start checkout from the previous package cache', async () => {
+  const { api, sdk } = service();
+  assert.ok((await api.loadRevenueCatState()).currentOffering);
+  sdk.getOfferings = async () => { throw new Error('offline'); };
+  const result = await api.loadRevenueCatState();
+  assert.equal(result.currentOffering, null);
+  assert.equal(result.customerInfoKnown, true);
+  assert.equal((await api.purchaseCurrentRevenueCatPackage()).status, 'unavailable');
+  assert.equal((await api.purchaseAnnualRevenueCatPackage()).status, 'unavailable');
 });
 
 test('monthly and annual savings use their actual prices and annual intro terms are disclosed', async () => {

@@ -25,40 +25,39 @@ function load(supabase, teamCount = 1) {
   })('src/services/teams.ts');
 }
 
-test('public teams come back ordered as the database sent them, with counts as numbers', async () => {
-  const supabase = fakeSupabase({ rpcResult: { list_public_teams: [
-    { id: 't1', name: 'OCS prep', description: 'PFT and CFT', member_count: '41', is_member: false },
-    { id: 't2', name: 'Night shift', description: null, member_count: 7, is_member: true },
-  ] } });
-  const teams = load(supabase);
-  const result = await teams.fetchPublicTeams('  prep  ');
-  assert.equal(result.ok, true);
-  assert.deepEqual(result.value, [
-    { id: 't1', name: 'OCS prep', description: 'PFT and CFT', memberCount: 41, isMember: false },
-    { id: 't2', name: 'Night shift', description: '', memberCount: 7, isMember: true },
-  ]);
-  assert.deepEqual(supabase.calls[0], ['list_public_teams', { p_query: 'prep' }]);
-});
-
-test('joining, listing and visibility go through the database functions with the display name', async () => {
+test('existing public teams can become private and the mobile app cannot list or publish them', async () => {
   const supabase = fakeSupabase();
   const teams = load(supabase);
-  assert.deepEqual(await teams.joinPublicTeam('t1'), { ok: true, value: null });
-  assert.deepEqual(await teams.setTeamVisibility('t1', true, '  Saturdays at 0700  '), { ok: true, value: null });
+  assert.equal(teams.fetchPublicTeams, undefined);
+  assert.equal(teams.joinPublicTeam, undefined);
+  assert.equal(teams.setTeamVisibility, undefined);
+  assert.deepEqual(await teams.makeTeamPrivate('t1'), { ok: true, value: null });
+  assert.deepEqual(supabase.calls, [['set_team_visibility', { p_team_id: 't1', p_public: false, p_description: '' }]]);
+});
+
+test('team workouts use the leader-only plan function and private notes', async () => {
+  const supabase = fakeSupabase();
+  const teams = load(supabase);
+  assert.deepEqual(await teams.setTeamPtPlan('t1', 'gz-ruck-march-prep', '  PT day 2 · Bring water  '), { ok: true, value: null });
+  assert.deepEqual(await teams.setTeamPtPlan('t1', null), { ok: true, value: null });
   assert.deepEqual(supabase.calls, [
-    ['join_public_team', { p_team_id: 't1', p_display_name: 'Alex' }],
-    ['set_team_visibility', { p_team_id: 't1', p_public: true, p_description: 'Saturdays at 0700' }],
+    ['set_team_pt_plan', { p_team_id: 't1', p_plan_id: 'gz-ruck-march-prep', p_note: 'PT day 2 · Bring water' }],
+    ['set_team_pt_plan', { p_team_id: 't1', p_plan_id: null, p_note: '' }],
   ]);
+  const members = load(fakeSupabase({ rpcError: { message: 'NOT_LEADER' } }));
+  assert.deepEqual(await members.setTeamPtPlan('t1', 'p1'), { ok: false, reason: 'not-leader' });
+  const invalid = load(fakeSupabase({ rpcError: { message: 'INVALID_PLAN' } }));
+  assert.deepEqual(await invalid.setTeamPtPlan('t1', 'bad'), { ok: false, reason: 'invalid' });
 });
 
 test('database refusals turn into reasons the screens can explain', async () => {
   const cases = [['TEAM_FULL', 'full'], ['ALREADY_IN_TEAM', 'already-in-team'], ['TOO_MANY_TEAMS', 'too-many-teams'], ['TEAM_NOT_FOUND', 'not-found'], ['boom', 'error']];
   for (const [message, reason] of cases) {
     const teams = load(fakeSupabase({ rpcError: { message } }));
-    assert.deepEqual(await teams.joinPublicTeam('t1'), { ok: false, reason });
+    assert.deepEqual(await teams.joinTeam('abc234'), { ok: false, reason });
   }
-  assert.deepEqual(await load(fakeSupabase({ userId: null })).fetchPublicTeams(''), { ok: false, reason: 'signed-out' });
-  assert.deepEqual(await load(null).fetchPublicTeams(''), { ok: false, reason: 'unavailable' });
+  assert.deepEqual(await load(fakeSupabase({ userId: null })).joinTeam('abc234'), { ok: false, reason: 'signed-out' });
+  assert.deepEqual(await load(null).joinTeam('abc234'), { ok: false, reason: 'unavailable' });
 });
 
 test('a wrong invite code comes back as no team, a match joins, and too many misses are explained', async () => {

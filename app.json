@@ -4,7 +4,7 @@
     "slug": "gruntz",
     "scheme": "gruntz",
     "owner": "blaqdu",
-    "version": "1.24.0",
+    "version": "1.25.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -13,7 +13,7 @@
       "bundleIdentifier": "com.gruntz.fitness",
       "appleTeamId": "YY96MFYC96",
       "usesAppleSignIn": true,
-      "buildNumber": "55",
+      "buildNumber": "87",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSMotionUsageDescription": "Gruntz uses motion sensors to count workout reps and steps during runs, rucks, hikes and indoor walks.",
@@ -30,6 +30,7 @@
       }
     },
     "android": {
+      "versionCode": 22,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
@@ -58,6 +59,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      "./plugins/withGruntzStudio",
       "./plugins/withMetaInstallTracking",
       "./plugins/withReactCorePrebuiltEmbedFix",
       "./plugins/withSceneLifecycle",
@@ -119,8 +121,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Gruntz uses your photo library only for a profile photo or a post photo you choose.",
-          "cameraPermission": "Gruntz uses the camera only to take a profile photo."
+          "photosPermission": "Gruntz uses photos you choose for your profile, training log or meal estimates.",
+          "cameraPermission": "Gruntz uses the camera when you take a photo or scan food, workout or gym codes."
         }
       ],
       "expo-sharing",

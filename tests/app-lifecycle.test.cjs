@@ -61,13 +61,17 @@ function resetHarness() {
       setState(value) { this.state = value; events.push(name); },
     };
   }
-  stores.useUserStore = { getState: () => ({ reset: () => events.push('user-reset') }) };
+  stores.useUserStore = { getState: () => ({ profile: { id: 'profile' }, reset: () => events.push('user-reset') }) };
   const mocks = {
     '@react-native-async-storage/async-storage': {
-      getAllKeys: async () => ['@gruntz_user','@gruntz_routines','@gruntz_readiness','@gruntz_route:run-1','@gruntz_subscription','@gruntz_backup_owner','unrelated'],
+      getItem: async () => null,
+      setItem: async (key, value) => events.push({ key, value }),
+      getAllKeys: async () => ['@gruntz_studio_pending_erase_v1','@gruntz_user','@gruntz_routines','@gruntz_readiness','@gruntz_route:run-1','@gruntz_subscription','@gruntz_backup_owner','unrelated'],
       multiRemove: async keys => { events.push([...keys]); },
     },
     'expo-secure-store': { deleteItemAsync: async key => events.push(key) },
+    'react-native': { Platform: { OS: 'ios' } },
+    './supabaseClient': { getSupabase: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: 'member' } } } }) } }) },
     './backup': { pauseAutomaticBackups: async () => events.push('backup-paused') },
     './watchLink': { resetWatchLink: () => {} },
     './activityTracking': { stopActiveActivityForDataChange: async () => events.push('tracking-stopped') },
@@ -90,6 +94,9 @@ test('delete local data clears every live store and preserves billing plus cloud
   await resetLocalData();
   assert.equal(events[0], 'measurement-disabled');
   assert.equal(events[1], 'backup-paused');
+  const request = events.find(item => item.key === '@gruntz_studio_pending_erase_v1');
+  assert.deepEqual(JSON.parse(request.value), ['local-profile', 'member']);
+  assert.ok(events.indexOf(request) < events.indexOf('user-reset'));
   assert.ok(events.includes('activity-files-cleared'));
   assert.ok(events.includes('workout-history-cleared'), 'the Android workout-history files are outside the key sweep');
   for (const [name, store] of Object.entries(stores)) if (name !== 'useUserStore') assert.equal(store.state.data, null, name);
@@ -103,6 +110,7 @@ test('crash recovery clears transient memory while retaining readiness and run h
   assert.equal(stores.useSessionStore.state.data, null);
   assert.equal(stores.useReadinessStore.state.data, 'old profile');
   assert.ok(!events.flat().includes('@gruntz_readiness'));
+  assert.ok(!events.some(item => item.key === '@gruntz_studio_pending_erase_v1'));
 });
 
 test('disabled reminders cannot schedule new rest alerts; enabling permits weekday schedules', async () => {

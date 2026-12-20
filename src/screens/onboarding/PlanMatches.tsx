@@ -153,7 +153,7 @@ export function PlanMatches({
             );
           })}
           <Text variant="footnote" tone="tertiary" align="center" style={{ marginTop: space.md }}>
-            You can browse every plan from the Train tab anytime.
+            Browse all 614 plans from Home or Plan.
           </Text>
         </>
       ) : null}

@@ -10,7 +10,7 @@ function environment({ beforeQuery, afterQuery, onCapture, onApply, onVerify, de
     auth: {
       getSession: async () => ({ data: { session: state.userId ? { user: { id: state.userId }, access_token: `mock-${state.userId}` } : null } }),
       signOut: async () => { state.events.push('signed-out'); state.userId = null; return { error: null }; },
-      verifyOtp: async () => { if (onVerify) await onVerify(state); else state.userId = 'B'; return { error: null }; },
+      verifyOtp: async () => { if (onVerify) await onVerify(state); else state.userId = 'B'; return api.auth.getSession(); },
     },
     from: () => {
       let authorization = null, selected = '', method = 'read', payload = null, filterId = null;

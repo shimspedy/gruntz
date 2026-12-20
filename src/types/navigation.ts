@@ -3,12 +3,10 @@ import type { FitnessTestType, Rank } from './index';
 import type { ActivityType } from './activity';
 
 export type TabParamList = {
-  Train: undefined;
-  /** Posts from other athletes. Signed out, it shows a sign-in prompt. */
-  Feed: undefined;
-  /** Military Prep only; other users get `Plans` in this slot. */
+  Train: { entry?: 'stats' | 'plans' | 'home' | 'library' | 'routines' } | undefined;
+  Missions: undefined;
+  Groups: undefined;
   Test: undefined;
-  Plans: undefined;
   Profile: undefined;
 };
 
@@ -63,17 +61,9 @@ export type RootStackParamList = {
   TrainingPreferences: undefined;
   /** `code` comes from an invite link and is typed into the join sheet for the athlete. */
   LeaderTools: { code?: string } | undefined;
-  Athletes: { tab?: 'following' | 'followers' | 'find' } | undefined;
-  /** Rank, skills and trophies. Was a tab until the feed took its slot. */
   Ranks: undefined;
-  PostDetail: { postId: string };
-  ComposePost: undefined;
-  /** No `userId` is the signed-in athlete's own profile. */
-  AthleteProfile: { userId?: string; name?: string } | undefined;
-  /** New followers, reactions, comments and replies. */
-  Activity: undefined;
-  Team: { teamId: string; tab?: 'chat' | 'leaderboard' | 'members' };
-  Communities: undefined;
+  TeamWorkout: { teamId: string };
+  Team: { teamId: string; tab?: 'training' | 'chat' | 'leaderboard' | 'members' };
   /** The route behind every `<Sheet>`; `id` names the content its owner published. */
   Sheet: { id: string; scroll?: boolean };
   /** `source` names the feature the athlete was reaching for (see `features/paywall`). */

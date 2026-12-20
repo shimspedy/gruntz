@@ -16,5 +16,5 @@
   // `supabase/functions` is Deno, not React Native: it imports from `jsr:` and uses
   // the `Deno` global, neither of which resolves against this project's types. It is
   // typechecked by the Supabase CLI on deploy, not here.
-  "exclude": ["node_modules", "website", "ai-proxy", "dist", "android", "ios", "supabase/functions"]
+  "exclude": ["studio", "node_modules", "website", "ai-proxy", "dist", "build", "android", "ios", "supabase/functions"]
 }

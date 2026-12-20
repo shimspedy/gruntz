@@ -1,0 +1,18 @@
+/* Use the same tinted actions and grouped rows as Plan and Settings. */
+.gruntz-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.25rem), 1fr));
+  gap: 8px;
+  margin-block-start: 12px;
+}
+.gruntz-actions .btn {
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  padding: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.gruntz-actions .btn .ic { flex-shrink: 0; }
+.gruntz-actions .btn[aria-expanded="true"] { background: var(--acc); color: var(--bg); }
+.gruntz-missions { margin-top: 10px; }

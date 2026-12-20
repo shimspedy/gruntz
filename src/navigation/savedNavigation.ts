@@ -14,9 +14,12 @@ import { getLocalDateKey } from '../utils/dateKey';
 /** Coalesce navigation-state writes; a tab tap should not cost a disk write. */
 const NAV_SAVE_DEBOUNCE_MS = 600;
 const NAV_KEY = '@gruntz_nav_state';
+// The former Studio stack route and native tab indexes cannot restore into the unified app.
+// Only the navigation snapshot changes. Workouts, accounts and purchase storage are separate.
+const NAV_VERSION = 3;
 const NAV_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 /** Screens that only make sense in the moment they were opened; never restored after a relaunch. */
-const TRANSIENT = new Set(['Celebration', 'Paywall', 'RunTracker', 'RoutineEditor', 'MockTest']);
+const TRANSIENT = new Set(['Celebration', 'Paywall', 'RunTracker', 'RoutineEditor', 'TeamWorkout', 'MockTest']);
 const isTransient = (r: { name: string; params?: object }) => {
   if (TRANSIENT.has(r.name)) return true;
   // A sheet's content lives in memory with whoever opened it; there is nothing to restore.
@@ -28,6 +31,22 @@ const isTransient = (r: { name: string; params?: object }) => {
   return !!dateKey && dateKey !== getLocalDateKey();
 };
 
+// React Navigation consumes nested navigate/reset instructions in memory. After
+// a restart it would replay a previous navigate('Tabs', { screen: 'Test' })
+// even if the user had already gone back to Train before leaving the app.
+const TAB_INSTRUCTIONS = new Set(['screen', 'params', 'initial', 'path', 'merge', 'pop', 'state']);
+function restoreRoute(route: InitialState['routes'][number]) {
+  if (!route.state) return route;
+  const state = restorable(route.state);
+  const restored = { ...route, state };
+  const index = route.state.index;
+  if (route.name !== 'Tabs' || !route.params || index == null || !state?.routes[index]?.name) return restored;
+  const params = route.params as { screen?: unknown; state?: { routes?: unknown } };
+  if (typeof params.screen !== 'string' && !Array.isArray(params.state?.routes)) return restored;
+  const kept = Object.entries(params).filter(([key]) => !TAB_INSTRUCTIONS.has(key));
+  return { ...restored, params: kept.length ? Object.fromEntries(kept) : undefined };
+}
+
 /**
  * Drop transient screens (and anything stacked above them) from a saved navigation
  * state, at every level. Filtering only the top-level routes left a transient screen
@@ -37,9 +56,7 @@ function restorable(state: InitialState | undefined): InitialState | undefined {
   const routes = state?.routes;
   if (!routes?.length) return undefined;
   const cut = routes.findIndex(isTransient);
-  const kept = (cut === -1 ? routes : routes.slice(0, cut)).map((route) =>
-    route.state ? { ...route, state: restorable(route.state as InitialState) } : route,
-  );
+  const kept = (cut === -1 ? routes : routes.slice(0, cut)).map(restoreRoute);
   if (!kept.length) return undefined;
   // A stack's index is its top; a TAB navigator's index is the selected tab, and
   // forcing it to the last entry reopened the app on the last tab (Profile) on
@@ -61,7 +78,8 @@ export function useSavedNavigation(hydrated: boolean, onboarded: boolean) {
     AsyncStorage.getItem(NAV_KEY)
       .then((raw) => {
         if (!raw || cancelled) return;
-        const saved = JSON.parse(raw) as { savedAt: number; state: InitialState };
+        const saved = JSON.parse(raw) as { version?: number; savedAt: number; state: InitialState };
+        if (saved.version !== NAV_VERSION) return;
         // The app's home must be at the bottom of the stack, or Back has nowhere to go.
         const age = Date.now() - saved.savedAt;
         if (age >= 0 && age < NAV_MAX_AGE_MS && saved.state?.routes?.[0]?.name === 'Tabs') setInitial(restorable(saved.state));
@@ -84,7 +102,7 @@ export function useSavedNavigation(hydrated: boolean, onboarded: boolean) {
     const state = pending.current;
     pending.current = undefined;
     if (state && useUserStore.getState().isOnboarded) {
-      void AsyncStorage.setItem(NAV_KEY, JSON.stringify({ savedAt: Date.now(), state })).catch((e: unknown) => reportHandled(e, 'navigation.persist'));
+      void AsyncStorage.setItem(NAV_KEY, JSON.stringify({ version: NAV_VERSION, savedAt: Date.now(), state })).catch((e: unknown) => reportHandled(e, 'navigation.persist'));
     }
   }, []);
   useEffect(() => {

@@ -1,0 +1,8 @@
+@import './styles/foundation.css';
+@import './styles/navigation-and-controls.css';
+@import './styles/workout.css';
+@import './styles/sheets-and-timers.css';
+@import './styles/charts-and-calendar.css';
+@import './styles/planning-and-settings.css';
+@import './styles/insights-and-journal.css';
+@import './styles/widgets-and-accessibility.css';

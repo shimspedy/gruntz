@@ -1,7 +1,7 @@
 ---
 import LegalLayout from '../layouts/LegalLayout.astro';
 import { site } from '../data/site';
-const updated = 'December 1, 2026';
+const updated = 'December 15, 2026';
 ---
 
 <LegalLayout
@@ -32,6 +32,7 @@ const updated = 'December 1, 2026';
   <h3>Information stored on the device</h3>
   <ul>
     <li>Profile and onboarding selections.</li>
+    <li>In versions with Studio, workout routines, training logs and nutrition diary entries.</li>
     <li>Program choice, week state, and assessment inputs.</li>
     <li>Mission history, streaks, XP, achievements, and related progress metrics.</li>
     <li>Settings such as notification preferences, reminders, and theme preferences.</li>
@@ -83,13 +84,13 @@ const updated = 'December 1, 2026';
 
   <h3>Optional account and progress backup</h3>
   <p>
-    Gruntz does not require an account. Training works fully offline and always will. If you
+    You can train offline without an account. If you
     choose to turn on progress backup from the Profile tab, the following applies:
   </p>
   <ul>
     <li>
       We collect your <strong>email address</strong>, and use it only to send you a one-time
-      sign-in code and to identify your backup. There is no password, and we do not send
+      sign-in code and to identify your Gruntz account. There is no password, and we do not send
       marketing email.
     </li>
     <li>
@@ -123,9 +124,29 @@ const updated = 'December 1, 2026';
     and your stored backup from our servers. See <a href="#retention">Data Retention</a>.
   </p>
 
+  <h3>Optional Studio services</h3>
+  <p>
+    In versions with Studio, signed-in members with Pro access can turn on cloud sync.
+    Supabase stores a copy of your Studio routines, workout logs and nutrition diary with
+    your Gruntz account so you can use them across devices. This is separate from progress
+    backup. You can delete the Studio cloud copy separately. Deleting your account also
+    removes the copy.
+  </p>
+  <p>
+    If you agree to use the online Coach, Gruntz sends your request and relevant training
+    context to OpenAI through our Supabase service. For optional meal estimates, we ask for
+    permission to send the meal description, food photo or label image you select to OpenAI.
+    You can log workouts and meals manually without using these features.
+  </p>
+  <p>
+    To verify access and limit usage, the Studio service records account-linked device
+    hashes, billing identifiers, trial start times and request counts by feature and time
+    period. Deleting your account removes these account-linked records.
+  </p>
+
   <h3>Optional teams</h3>
   <p>
-    Teams are optional and off unless you create or join one (Profile → Leader tools). A team
+    Teams are optional and off unless you create or join one in Groups (Profile → Teams on older versions). A team
     uses the same account and email sign-in as progress backup. If you are in a team:
   </p>
   <ul>
@@ -148,18 +169,20 @@ const updated = 'December 1, 2026';
       later deleted, so that abuse can still be reviewed.
     </li>
     <li>
-      A leader can list a team as a <strong>public community</strong>. Then its name, description
-      and member count are visible to any signed-in Gruntz user, who can join it without an invite
-      code. The roster, invite code and chat remain visible only to members.
+      In older versions a leader could list a team as a <strong>public community</strong>. Its name, description
+      and member count may still be visible to signed-in users of those versions, who can
+      join without an invite code. A leader can make an existing public team invite-only.
+      The roster, invite code, shared workout and chat are visible to members.
     </li>
     <li>
-      Nothing else is shared with a team. Weights, reps, sleep, limitations, test scores, GPS
-      routes and location are not sent to it.
+      In Groups a leader can pin a workout day and a note for the whole team. If you enable
+      <strong>Share test readiness</strong> in Settings, your teams can also see your test name,
+      estimated points and pass status. Gruntz leaves individual event scores, measurements
+      and GPS routes out of these updates.
     </li>
     <li>
       Team data is stored with Supabase and protected by row-level security, so a team and its
-      roster are readable only by that team's members. A team can only be joined with its invite
-      code.
+      roster are readable only by that team's members. Newly created teams in Groups require an invite code.
     </li>
     <li>
       Leaving a team removes your entry from it and stops sharing. A team leader can remove a
@@ -171,13 +194,25 @@ const updated = 'December 1, 2026';
       give a chat message <strong>respect</strong>; who gave it is visible to that team.
     </li>
     <li>
-      <strong>Post finished workouts</strong> is off by default (Settings). If you switch it on,
+      <strong>Share workouts in team chat</strong> is off by default (Settings). If you switch it on,
       finishing a workout posts its name, duration, set count and number of records to your private
       teams' chat. Weights and reps are not sent.
     </li>
   </ul>
 
-  <h3>Optional athlete profile and following</h3>
+  <h3>Optional team notifications</h3>
+  <p>
+    If you enable team notifications in Settings, Gruntz stores a push token for this
+    device with your account. Private team messages and nudges may include your team name,
+    the sender’s name and message text. Expo and Apple or Google deliver the notifications.
+  </p>
+  <h3>Earlier versions with social features</h3>
+  <p>
+    Versions with Groups and Studio no longer offer the public feed, athlete discovery or
+    plan popularity tracking. Installing an update does not erase older posts or profiles.
+    The following four sections describe features and data from earlier versions.
+  </p>
+  <h3>Optional athlete profile and following (earlier versions)</h3>
   <p>
     Following is optional, needs an account, and is off until you use it (Profile → Teams →
     Follow athletes).
@@ -205,7 +240,7 @@ const updated = 'December 1, 2026';
     </li>
   </ul>
 
-  <h3>Optional social notifications</h3>
+  <h3>Optional social notifications (earlier versions)</h3>
   <p>
     <strong>Social notifications</strong> is off by default (Settings). If you switch it on, this
     phone's push notification token is stored with your account so that a teammate's chat message
@@ -215,7 +250,7 @@ const updated = 'December 1, 2026';
     push service and Apple or Google.
   </p>
 
-  <h3>Optional feed posts</h3>
+  <h3>Optional feed posts (earlier versions)</h3>
   <p>
     The feed is for signed-in accounts, and posting is your choice.
   </p>
@@ -247,7 +282,7 @@ const updated = 'December 1, 2026';
     </li>
   </ul>
 
-  <h3>Plan popularity</h3>
+  <h3>Plan popularity (earlier versions)</h3>
   <p>
     If you are signed in to an account, the app records which training plan you are following
     (one plan identifier per account) so that plans can show how many athletes follow them and be
@@ -340,7 +375,8 @@ const updated = 'December 1, 2026';
     <li>Enable run-tracking or motion-driven workout features when you choose to use them.</li>
     <li>Send reminders or mission alerts when notifications are enabled.</li>
     <li>Determine premium access status and restore purchases.</li>
-    <li>Send a one-time sign-in code to your email address, if you enable progress backup.</li>
+    <li>Send a one-time sign-in code if you choose email sign-in.</li>
+    <li>Sync Studio workouts and nutrition entries when enabled and provide requested Coach or meal estimates with your permission.</li>
     <li>Store and restore your backed-up training history, if you enable progress backup.</li>
     <li>Show your name, session count, streak and readiness status to your team, if you join one.</li>
     <li>Understand which website pages are useful and how visitors find them.</li>
@@ -360,19 +396,21 @@ const updated = 'December 1, 2026';
     <li>Asuito for analytics on this website.</li>
     <li>Meta for optional app-install and app-open advertising measurement, after your permission.</li>
     <li>
-      Supabase for optional account sign-in, progress backup storage, team rosters, athlete
-      profiles and plan follow counts, and Resend for delivering sign-in code emails — only if you
-      enable progress backup or use teams.
+      Supabase for account sign-in, progress backups, group training, optional Studio services
+      and data from earlier social features. Resend delivers email sign-in codes.
     </li>
     <li>
-      Apple and Google for optional sign-in — only if you choose "Continue with Apple" or
-      "Continue with Google". They confirm who you are and give us your email address (Apple can
+      OpenAI for online coaching and meal estimates when you consent to send a request.
+    </li>
+    <li>
+      Google for optional sign-in on Android and iOS, and Apple for optional sign-in on iOS.
+      If you choose one of these providers, they confirm your identity and share your email address (Apple can
       give a private relay address instead). We do not receive your password, contacts or any
       other account data.
     </li>
     <li>
       Expo push notification service, with Apple Push Notification service and Firebase Cloud
-      Messaging, for delivering social notifications — only if you switch them on.
+      Messaging, for delivering group notifications — only if you switch them on.
     </li>
     <li>Apple App Store or Google Play for payment processing and store-managed subscriptions.</li>
     <li>OpenFreeMap for map tiles and styles when you view a route map.</li>

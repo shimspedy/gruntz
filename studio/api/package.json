@@ -1,0 +1,6 @@
+{
+  "name": "gruntz-studio-shared",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later"
+}

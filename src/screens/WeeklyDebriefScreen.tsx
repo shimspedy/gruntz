@@ -127,7 +127,7 @@ export default function WeeklyDebriefScreen() {
         <Text variant="footnote" tone="tertiary" style={{ marginTop: space.lg }}>Based on saved training history on this device, including imported workouts.</Text>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.xs }]}>
-        <Button title="See next mission" onPress={() => { trackRetentionEvent('weekly_next_mission', { source: 'weekly_debrief' }); navigation.dispatch(StackActions.popTo('Tabs', { screen: 'Train' })); }} />
+        <Button title="Back to training" onPress={() => { trackRetentionEvent('weekly_next_mission', { source: 'weekly_debrief' }); navigation.dispatch(StackActions.popTo('Tabs', { screen: 'Train', params: { entry: 'home' } })); }} />
       </View>
     </View>
   );

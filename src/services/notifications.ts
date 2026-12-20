@@ -27,7 +27,7 @@ export function notificationsEnabled() {
 /** Roll back a failed opt-in/reschedule without leaving older alerts enabled. */
 export async function cancelTrainingReminders() {
   setNotificationsEnabled(false);
-  await Promise.all([cancelDailyReminder(), cancelWeeklyRecap(), cancelTrialEndingReminder(), cancelRestDone()]);
+  await Promise.all([cancelDailyReminder(), cancelWeeklyRecap(), cancelTrialEndingReminder(), cancelRestDone(), cancelRestDone('studio-rest')]);
 }
 
 async function withNotificationGuard<T>(fn: () => Promise<T>, fallback: T): Promise<T> {
@@ -200,17 +200,17 @@ export async function clearWorkoutProgress() {
 // ─── Rest timer ─────────────────────────────────────────────────
 
 /** Fires when a rest ends while the app is in the background or the phone is locked. */
-export async function scheduleRestDone(endsAt: number, nextLabel?: string) {
-  await cancelRestDone();
+export async function scheduleRestDone(endsAt: number, nextLabel?: string, id: 'rest-done' | 'studio-rest' = 'rest-done') {
+  await cancelRestDone(id);
   if (!remindersEnabled) return;
   if (endsAt <= Date.now() + 1000) return;
   await withNotificationGuard(async () => {
     await Notifications.scheduleNotificationAsync({
-      identifier: 'rest-done',
+      identifier: id,
       content: {
         title: 'Rest’s up',
         body: nextLabel ? `Time for your next set: ${nextLabel}` : 'Time for your next set.',
-        data: { type: 'rest-done', url: 'gruntz://train' },
+        data: { type: id, url: id === 'studio-rest' ? 'gruntz://training' : 'gruntz://train' },
         // The same chime the app plays in the foreground. Android takes it from the channel named on the trigger.
         sound: REST_SOUND,
       },
@@ -219,11 +219,11 @@ export async function scheduleRestDone(endsAt: number, nextLabel?: string) {
   }, undefined);
 }
 
-export async function cancelRestDone() {
+export async function cancelRestDone(id: 'rest-done' | 'studio-rest' = 'rest-done') {
   await withNotificationGuard(async () => {
-    await Notifications.cancelScheduledNotificationAsync('rest-done');
+    await Notifications.cancelScheduledNotificationAsync(id);
   }, undefined);
-  await dismissPresentedNotificationsByType('rest-done');
+  await dismissPresentedNotificationsByType(id);
 }
 
 // ─── Workout left open ──────────────────────────────────────────

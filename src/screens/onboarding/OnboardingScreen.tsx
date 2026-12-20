@@ -369,7 +369,7 @@ function OnboardingFlow() {
             <Animated.View key={noDate ? 'none' : 'date'} entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)}>
               {noDate ? (
                 <Text variant="callout" tone="secondary" align="center" style={{ marginTop: space.xxxl, paddingHorizontal: space.xl }}>
-                  No problem. Your plan builds a base now, and you can add a date from the Test tab anytime.
+                  No problem. Your plan builds a base now, and you can add a date in Fitness test anytime.
                 </Text>
               ) : (
                 <>
@@ -385,7 +385,7 @@ function OnboardingFlow() {
                   <View style={styles.note}>
                     <Icon name="shieldCheck" size={20} color={color.textSecondary} />
                     <Text variant="footnote" tone="secondary" style={{ flex: 1 }}>
-                      Your countdown stays on the Test tab, alongside your scores and targets.
+                      Your countdown stays in Fitness test, alongside your scores and targets.
                     </Text>
                   </View>
                 </>

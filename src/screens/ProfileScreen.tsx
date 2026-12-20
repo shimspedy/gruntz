@@ -1,14 +1,13 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ActionSheetIOS, Alert, Linking, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Alert, Linking, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
-import { useNavigation, useScrollToTop } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { ToolScreen } from '../components/TabHeader';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { getProgramById } from '../data/programs';
 import { trainedDates } from '../features/plan';
 import { trainingDateKeys } from '../features/retention';
 import { useExerciseLogStore } from '../store/useExerciseLogStore';
-import { useTabChromeInset } from '../navigation/TabBar';
 import { healthPlatformName } from '../services/healthSync';
 import { changeProfilePhoto, loadProfilePhotoLocation, removeProfilePhoto, type PhotoSource } from '../services/profilePhoto';
 import { syncProfilePhoto } from '../services/profilePhotoCloud';
@@ -59,10 +58,6 @@ function weeklyMissions(dates: Set<string>) {
 
 export default function ProfileScreen() {
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
-  const bottom = useTabChromeInset();
-  const ref = React.useRef<ScrollView>(null);
-  useScrollToTop(ref);
   const displayName = useUserStore((s) => s.profile?.display_name || 'Athlete');
   const progress = useUserStore((s) => s.progress);
   // Civilians have no tracker, but workouts imported from a watch still have a home.
@@ -79,12 +74,15 @@ export default function ProfileScreen() {
   const programInfo = program ? getProgramById(program) : undefined;
 
   return (
-    <ScrollView ref={ref} style={styles.screen} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: bottom }} showsVerticalScrollIndicator={false}>
-      <View style={styles.topBar}>
-        <IconButton icon="pencil" label="Edit profile" onPress={() => setEditing(true)} />
-        <IconButton icon="gear" label="Settings" size={26} onPress={() => navigation.navigate('Settings')} />
-      </View>
-
+    <ToolScreen
+      title="Profile"
+      right={
+        <View style={styles.topBar}>
+          <IconButton icon="pencil" label="Edit profile" onPress={() => setEditing(true)} />
+          <IconButton icon="gear" label="Settings" size={26} onPress={() => navigation.navigate('Settings')} />
+        </View>
+      }
+    >
       <View style={styles.identity}>
         <Avatar initial={displayName.charAt(0).toUpperCase()} rank={progress.current_rank} locked={progress.current_xp === 0} />
         <View style={{ flex: 1, marginLeft: space.lg }}>
@@ -105,7 +103,7 @@ export default function ProfileScreen() {
         <Tile icon="flame" label="Streak" onPress={() => navigation.navigate('Streak')} />
         <Tile icon="trophy" label="Trophies" onPress={() => navigation.navigate('Achievements')} />
         <Tile icon="calendar" label={programInfo?.name ?? 'Program'} onPress={() => navigation.navigate('ProgramSelect')} />
-        <Tile icon="chart" label="Stats" onPress={() => navigation.navigate('Stats')} />
+        <Tile icon="chart" label="Stats" onPress={() => navigation.navigate('Tabs', { screen: 'Train', params: { entry: 'stats' } })} />
       </View>
 
       <Group style={styles.group}>
@@ -113,7 +111,7 @@ export default function ProfileScreen() {
         <MembershipRow />
         <Row icon="flag" title="Service & test profile" onPress={() => navigation.navigate('ServiceProfile')} />
         {signedIn || (__DEV__ && teamCount > 0) ? (
-          <Row icon="people" title="Teams" subtitle="Your teams, chat and communities" value={teamName || undefined} onPress={() => navigation.navigate('LeaderTools')} />
+          <Row icon="people" title="Group training" subtitle="Team workouts, messages and rankings" value={teamName || undefined} onPress={() => navigation.navigate('Tabs', { screen: 'Groups' })} />
         ) : null}
         {military || hasActivities ? (
           <Row icon="mapPin" title="Activity history" subtitle={military ? 'Runs, rucks, hikes and share cards' : 'Runs and walks from your watch'} onPress={() => navigation.navigate('ActivityHistory')} />
@@ -134,7 +132,7 @@ export default function ProfileScreen() {
       </Group>
 
       <EditNameSheet visible={editing} onClose={() => setEditing(false)} />
-    </ScrollView>
+    </ToolScreen>
   );
 }
 
@@ -411,8 +409,7 @@ function Tile({ icon, label, onPress }: { icon: IconName; label: string; onPress
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.bg },
-  topBar: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingHorizontal: space.md, height: 52, alignItems: 'center' },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   identity: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.gutter + 4, marginTop: space.xs },
   avatar: { width: 112, height: 112, borderRadius: 56, backgroundColor: color.cta, alignItems: 'center', justifyContent: 'center' },
   initial: { fontFamily: font.bold, fontSize: 48, color: '#000' },

@@ -1,0 +1,61 @@
+/* Match Gruntz's Training bar on every breakpoint. The tab labels, icons and actions
+   below this selector still belong to Nutrition. Host appearance tokens come from
+   the same-origin parent, including its text scale and native-safe bottom inset. */
+:root #tabbar {
+  position:fixed; left:0; right:0; bottom:0; z-index:50; margin:0; width:auto;
+  box-sizing:border-box; display:flex; justify-content:space-around; align-items:flex-end;
+  gap:0; padding:7px 6px calc(6px + var(--mixit-dock-safe,var(--sab)));
+  border:0; border-top:var(--mixit-dock-hair,.5px) solid var(--mixit-dock-sep,var(--sep-op));
+  border-radius:0; box-shadow:none; transform:none;
+  background:var(--mixit-dock-bg,var(--bg-el));
+  background:color-mix(in srgb,var(--mixit-dock-bg,var(--bg-el)) 94%,transparent);
+  -webkit-backdrop-filter:saturate(180%) blur(10px); backdrop-filter:saturate(180%) blur(10px);
+  font-family:var(--mixit-dock-family,system-ui);
+}
+:root[data-theme=light] #tabbar {background:rgba(249,249,251,.94)}
+:root #tabbar > :is(a,button) {
+  flex:1; max-width:none; min-width:0; min-height:0; box-sizing:border-box;
+  border:0; border-radius:0; box-shadow:none; background:transparent;
+  display:flex; flex-direction:column; align-items:center; justify-content:normal;
+  gap:3px; padding:3px 0 0; margin:0;
+  color:var(--mixit-dock-secondary,var(--label-2));
+  font-family:inherit; font-size:var(--mixit-dock-caption,11px); font-weight:500;
+  line-height:var(--mixit-dock-leading,1.29); letter-spacing:.005em; text-decoration:none;
+}
+:root #tabbar > :is(a,button) .icn {width:1em;height:1em;font-size:var(--mixit-dock-icon,25px);color:var(--mixit-dock-label,var(--label));opacity:1;stroke-width:1.65}
+:root #tabbar > .on {color:var(--mixit-dock-ink,var(--acc-ink))}
+:root #tabbar > .on .icn {color:inherit;stroke-width:2}
+:root #tabbar > .tab-add {margin-top:-24px}
+:root #tabbar > .tab-add .add-dot {
+  width:52px;height:52px;border-radius:50%;position:relative;
+  background:var(--mixit-dock-accent,var(--acc));color:var(--mixit-dock-on,var(--on-acc));
+  box-shadow:0 6px 18px -4px var(--mixit-dock-accent,var(--acc));
+  box-shadow:0 6px 18px -4px color-mix(in srgb,var(--mixit-dock-accent,var(--acc)) 55%,transparent);
+}
+:root #tabbar > .tab-add .add-dot .icn {font-size:var(--mixit-dock-plus,26px);color:inherit;stroke-width:2}
+:root #tabbar > .tab-add > span:last-child {color:var(--mixit-dock-ink,var(--acc-ink));font-weight:600}
+@media (min-width:1000px) {
+  :root #tabbar {left:50%;right:auto;bottom:16px;width:520px;transform:translateX(-50%);border:var(--mixit-dock-hair,.5px) solid var(--mixit-dock-sep,var(--sep-op));border-radius:var(--mixit-dock-radius,22px);padding:7px 10px 9px;box-shadow:0 12px 40px -10px rgba(0,0,0,.5)}
+  :root #tabbar > .tab-add {margin-top:-26px}
+  .app-stack > .page,.page-layer > .page {padding-bottom:128px}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  :root #tabbar {background:var(--mixit-dock-bg,var(--bg-el))}
+  :root[data-theme=light] #tabbar {background:#f9f9fb}
+}
+@media(prefers-reduced-transparency:reduce){
+  :root #tabbar {-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--mixit-dock-bg,var(--bg-el))}
+  :root[data-theme=light] #tabbar{background:#f9f9fb}
+}
+
+/* Inside Gruntz the Training/Nutrition switch shows only on the day page, at the left of its
+   first row (49px); the calendar and settings buttons sit on the right of that row. Viewing
+   today, the "Today" title and date are not shown; another day keeps its title, below the row. */
+:root.mixit-embedded { --mixit-switch-row: 49px; }
+:root.mixit-embedded .hdr.day-hdr {
+  flex-wrap: wrap; justify-content: flex-end; align-items: center; row-gap: 6px;
+  margin-top: -8px; margin-bottom: 10px;
+}
+:root.mixit-embedded .hdr.day-hdr > div:last-child { min-height: var(--mixit-switch-row); display: flex; align-items: center; }
+:root.mixit-embedded .hdr.day-hdr > div:first-child { order: 2; flex: 1 0 100%; }
+:root.mixit-embedded .hdr.day-hdr.is-today > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

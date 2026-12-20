@@ -1,12 +1,14 @@
 ---
 import LegalLayout from '../layouts/LegalLayout.astro';
 import { site } from '../data/site';
+const updated = 'December 15, 2026';
 ---
 
 <LegalLayout
   title="Terms of Use"
   description="Terms that govern access to the Gruntz mobile app, paid membership, and use of the website at gruntzfit.com."
   kicker="Terms of Use"
+  updated={updated}
 >
   <p>
     These Terms of Use govern your use of the Gruntz mobile app, the website at {site.domain}, and
@@ -14,7 +16,7 @@ import { site } from '../data/site';
   </p>
 
   <div class="callout">
-    Effective date: {site.updated}. Support contact: <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.
+    Effective {updated}. For support, email <a href={`mailto:${site.supportEmail}`}>{site.supportEmail}</a>.
   </div>
 
   <h2>1. Product Scope</h2>
@@ -41,8 +43,14 @@ import { site } from '../data/site';
 
   <h2>4. Membership, Trial Access, and Billing</h2>
   <p>
-    The current Gruntz launch model includes a {site.trialDays}-day app-level access window for new
-    users, followed by a premium membership path through Gruntz Pro at {site.price}.
+    New users can try Gruntz Pro for {site.trialDays} days without starting a subscription.
+    After the trial, you can keep using free features or choose a monthly or annual Pro plan.
+    Your store displays the local price and renewal period before you subscribe.
+  </p>
+  <p>
+    In versions with Studio, online Coach, meal estimates and optional Studio cloud sync
+    require a signed-in Gruntz account with Pro or trial access. You can still export or
+    delete your Studio cloud copy after access ends.
   </p>
   <ul>
     <li>Subscription availability, billing, renewal, and cancellation are handled by the app store.</li>
@@ -64,11 +72,12 @@ import { site } from '../data/site';
     <li>You may not remove branding, copyright notices, or legal notices from the product.</li>
   </ul>
 
-  <h3>Posts, comments and photos</h3>
+  <h3>Group training and shared content</h3>
   <p>
-    If you sign in, you can post to the feed, comment, react, chat in teams and follow other
-    athletes. You are responsible for what you post, and you keep the rights to it; you give Gruntz
-    permission to store it and show it to the athletes you chose to share it with.
+    Signed-in members can chat in teams and leaders can share workouts and notes. Earlier
+    versions also supported public posts, comments, reactions and following other athletes.
+    You are responsible for the content you share and keep the rights to it. You give Gruntz
+    permission to store it and show it to the athletes you choose to share it with.
   </p>
   <ul>
     <li>
@@ -77,8 +86,8 @@ import { site } from '../data/site';
       that shares another person's private information or image without their consent.
     </li>
     <li>
-      Every post, comment and athlete has a Report option and a Block option. Reports are reviewed
-      by Gruntz, and a post reported by several athletes is hidden while it is reviewed.
+      You can report a team chat message for review. Earlier versions also include Report
+      and Block options for posts, comments and athlete profiles. Gruntz reviews reports.
     </li>
     <li>
       Gruntz may remove content and suspend or close accounts that break these rules, without

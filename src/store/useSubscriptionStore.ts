@@ -364,6 +364,13 @@ function syncEntitlementState(
   const milliseconds = (customerInfo as { requestDateMillis?: unknown } | null)?.requestDateMillis;
   const requestedAt = typeof milliseconds === 'number' && Number.isFinite(milliseconds)
     ? milliseconds : Date.parse(customerInfo?.requestDate ?? '');
+  const previous = useSubscriptionStore.getState();
+  // On a cold start the SDK can replay an older receipt before its live fetch.
+  // Keep the newer store decision without extending the offline access window.
+  if (previous.entitlementRequestAt != null && requestedAt < previous.entitlementRequestAt) {
+    applyOfflineGrace();
+    return;
+  }
   if (Number.isFinite(requestedAt) && latestCustomerInfoAt !== null) {
     if (latestCustomerInfoAt !== null && requestedAt < latestCustomerInfoAt) return;
     if (requestedAt === latestCustomerInfoAt && operation < latestAppliedOperation) return;
@@ -371,7 +378,6 @@ function syncEntitlementState(
   if (Number.isFinite(requestedAt)) latestCustomerInfoAt = requestedAt;
   latestAppliedOperation = operation;
   const entitlement = getEntitlementAccess(customerInfo);
-  const previous = useSubscriptionStore.getState();
   // 'moved' stays 'moved' until a subscription shows up here again.
   const hadAccessHere = hadAccessOverride ?? (previous.entitlementStatus
     ? unlocks(previous.entitlementStatus) || previous.entitlementStatus === 'moved'

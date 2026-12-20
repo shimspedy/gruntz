@@ -97,3 +97,15 @@ play-service-account.json
 /app-store-assets/
 /.claude/
 /.venv*/
+
+# Generated offline training and diary artifacts
+/studio/native/
+/studio/frontend/public/nutrition-app/
+/studio/nutrition/.local-out/
+/studio/nutrition/local/**/node_modules/
+/studio/nutrition/.next/
+
+# Studio supplies the shared exercise clips. Upload only the two native extras.
+/assets/exercise-media/dark/*.mp4
+!/assets/exercise-media/dark/trx-row.mp4
+!/assets/exercise-media/dark/trx-squat.mp4

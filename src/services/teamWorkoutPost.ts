@@ -6,8 +6,7 @@ import { fetchMyTeams } from './teams';
 /**
  * Posts a finished workout to the athlete's private teams as an ordinary chat line.
  *
- * Only when they switched it on, and never to public communities: a stranger's feed is
- * not where a training log belongs. Failures are silent; the workout is already saved.
+ * Only when they switched it on. Public teams are always excluded.
  */
 export async function announceWorkout(input: Parameters<typeof workoutAnnouncement>[0]): Promise<number> {
   if (!useReadinessStore.getState().shareWorkoutsWithTeams) return 0;

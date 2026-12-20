@@ -154,5 +154,5 @@ test('failed reminder opt-in rollback cancels older daily, weekly, trial and res
   notifications.setNotificationsEnabled(true);
   await notifications.cancelTrainingReminders();
   assert.equal(notifications.notificationsEnabled(), false);
-  assert.deepEqual([...canceled].sort(), ['daily-reminder', 'rest-done', 'trial-ending', 'weekly-recap']);
+  assert.deepEqual([...canceled].sort(), ['daily-reminder', 'rest-done', 'studio-rest', 'trial-ending', 'weekly-recap']);
 });

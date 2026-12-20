@@ -4,7 +4,6 @@ import { getProgramWorkoutForDate, getNextProgramWorkout } from '../data/program
 import { usePlanLibraryStore } from '../store/usePlanLibraryStore';
 import { useProgramStore } from '../store/useProgramStore';
 import { useSessionStore } from '../store/useSessionStore';
-import { useRoutineStore } from '../store/useRoutineStore';
 import { useUiStore } from '../store/useUiStore';
 import { useUserStore } from '../store/useUserStore';
 import type { IconName } from '../ui/Icon';
@@ -20,7 +19,7 @@ export interface CreateAction {
   highlight?: boolean;
 }
 
-/** The + menu: every way to start doing something, one tap from any tab. */
+/** Mission actions available from the + menu. */
 export function useCreateActions(): CreateAction[] {
   const navigation = useNavigation();
   const close = () => useUiStore.getState().setCreateMenu(false);
@@ -75,12 +74,11 @@ export function useCreateActions(): CreateAction[] {
     },
     {
       icon: 'pencil',
-      title: 'Plan a workout',
-      subtitle: 'Build your own from 412 exercises',
+      title: 'New routine',
+      subtitle: 'Build your own from the exercise library',
       onPress: () => {
         close();
-        useRoutineStore.getState().newDraft();
-        navigation.navigate('RoutineEditor');
+        navigation.navigate('Tabs', { screen: 'Train', params: { entry: 'routines' } });
       },
     },
     !showTracker ? null : {

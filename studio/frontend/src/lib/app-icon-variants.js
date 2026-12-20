@@ -1,0 +1,23 @@
+// The home-screen icons a phone can switch to (Settings → Look & Home → App icon). Plain data, no
+// imports: scripts/app-icons.mjs draws every icon file from this list and the settings row lists
+// the same ids, so the picker can never offer an icon the native projects do not have.
+//
+// `name` is the English key the row passes to t(). `ios` is the AppIcon set in the asset catalog
+// (null: the primary icon) and `android` the activity-alias in AndroidManifest.xml. `art` is a
+// hand-made SVG the script renders instead of the glyph; `bg`/`fg` are then just its main colours.
+export const APP_ICON_VARIANTS = [
+  { id: 'default', name: 'Original', bg: '#10191c', fg: '#ceff60', secondary: '#ff8056', ios: null, android: 'IconDefault' },
+  { id: 'light', name: 'Light', bg: '#ffffff', fg: '#344c10', secondary: '#ba4826', ios: 'AppIcon-Light', android: 'IconLight' },
+  { id: 'mono', name: 'Mono', bg: '#0c0e12', fg: '#f2f2f7', ios: 'AppIcon-Mono', android: 'IconMono' },
+  { id: 'neon', name: 'Green', bg: '#a3e635', fg: '#0c0e12', ios: 'AppIcon-Neon', android: 'IconNeon' },
+  { id: 'sky', name: 'Blue', bg: '#0a84ff', fg: '#ffffff', ios: 'AppIcon-Sky', android: 'IconSky' },
+  { id: 'orange', name: 'Orange', bg: '#ff9f0a', fg: '#0c0e12', ios: 'AppIcon-Orange', android: 'IconOrange' },
+  { id: 'pink', name: 'Pink', bg: '#ff375f', fg: '#ffffff', ios: 'AppIcon-Pink', android: 'IconPink' },
+  { id: 'violet', name: 'Purple', bg: '#bf5af2', fg: '#ffffff', ios: 'AppIcon-Violet', android: 'IconViolet' },
+  // Installed older copies can still have one of these native launcher aliases active.
+  { id: 'halloween', name: 'Original', bg: '#10191c', fg: '#ceff60', secondary: '#ff8056', ios: 'AppIcon-Halloween', android: 'IconHalloween', retired: true },
+  { id: 'christmas', name: 'Original', bg: '#10191c', fg: '#ceff60', secondary: '#ff8056', ios: 'AppIcon-Christmas', android: 'IconChristmas', retired: true },
+]
+
+export const APP_ICON_IDS = APP_ICON_VARIANTS.filter(v => !v.retired).map(v => v.id)
+export const offeredIcons = () => APP_ICON_VARIANTS.filter(v => !v.retired)

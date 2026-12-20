@@ -1,0 +1,747 @@
+/* ============================================================================
+   Gruntz — design system
+   ----------------------------------------------------------------------------
+   Rebuilt around four rules, each aimed at a specific "generated" tell in the
+   previous sheet:
+
+   1. ONE TYPE SCALE, MOSTLY REGULAR WEIGHT. The old sheet set font-weight 700/800
+      on nearly every element, which flattens hierarchy — when everything shouts,
+      position is the only cue left. Here weight carries meaning: 600 for a title,
+      400 for its content, and size does the rest.
+   2. A NEUTRAL SURFACE RAMP. Cards are near-neutral greys a few points apart, not
+      saturated blue-greys. Colour is spent only on the accent and on status.
+   3. HAIRLINES, NOT BORDERS. Separators are sub-pixel and inset past the icon
+      rail, so a list reads as one object instead of a stack of outlined boxes.
+   4. MOTION THAT ACKNOWLEDGES, NOT ANIMATES. Presses scale ~2%, transitions run
+      140–220ms on an ease-out curve. Nothing bounces or slides for decoration.
+   ========================================================================== */
+
+/* ---------------------------------------------------------------- tokens -- */
+:root {
+  /* surfaces — dark is the default */
+  --bg:        #000000;
+  --bg-el:     #111113;   /* elevated backdrop (sheets, bars) */
+  --surface:   #1c1c1e;   /* card / grouped-list fill */
+  --surface-2: #2c2c2e;   /* pressed + nested fill */
+  --surface-3: #3a3a3c;   /* controls (segmented track, switch off) */
+  /* Things that float over the page (the tour bubble, a dialog, the rest timer, a chart's tooltip,
+     the back-to-top button): one step lighter than a card and edged with a hairline of light, so
+     in the dark theme they read as lifted rather than as one more card under a shadow you cannot
+     see on black (redesign 1.4.5, P11). In the light theme white with the shadow does that. */
+  --surface-raised: #2c2c2e;
+  --raised-line: rgba(255,255,255,.09);
+
+  /* text */
+  --label:     #ffffff;
+  --label-2:   #a1a1a6;
+  --label-3:   rgba(235,235,245,.32);
+  --label-4:   rgba(235,235,245,.18);
+  --label-dim: #96969b;
+
+  /* lines */
+  --sep:       rgba(84,84,88,.60);
+  --sep-op:    rgba(84,84,88,.34);   /* for edges sitting over blur */
+  --hair:      .5px;
+
+  /* system palette (iOS dark values) */
+  --blue:#0a84ff; --green:#30d158; --red:#ff453a; --orange:#ff9f0a;
+  --yellow:#ffd60a; --teal:#40c8e0; --indigo:#5e5ce6; --pink:#ff375f;
+  --purple:#bf5af2; --mint:#63e6e2; --brown:#ac8e68; --grey:#8e8e93;
+
+  /* accent (per-account, synced) */
+  --acc:#2d8cff;
+  --acc-2:#1f7aeb;
+  --on-acc:#000000;
+  --acc-soft: color-mix(in srgb, var(--acc) 16%, transparent);
+  --acc-line: color-mix(in srgb, var(--acc) 38%, transparent);
+  /* The accent as text, an icon or a focus ring: the accent itself in the dark theme. In the light
+     theme the presets' fills (#34c759 green, #ff9500 orange, #ffcc00 yellow) are 2:1 on the page,
+     so every accent-coloured word (Add set, Next, the progression line, links) takes a darker
+     shade of the same hue that reaches 4.5:1 (design review 1.4.5). Fills keep --acc. */
+  --acc-ink: var(--acc);
+  --cta:var(--acc);
+  --cta-pressed:var(--acc-2);
+  --on-cta:var(--on-acc);
+
+  /* geometry */
+  --r-sm:8px; --r:12px; --r-lg:16px; --r-xl:22px; --r-card:14px;
+  --pad:16px;
+  --icon-stroke:1.7;
+
+  /* type scale (redesign 1.4.5, P1): the iPhone's text styles, in rem so a browser's text size
+     and zoom scale the words and the layout around them together. Every text size in the sheets
+     and the views is one of these; what stays in px is a glyph (an icon's size) or a display
+     figure inside a fixed box (the timer, a tile's number). Size, leading and tracking move as a
+     set: tighter as the type grows, a hair looser as it shrinks (APPLE §15). */
+  --fs-caption2:.6875rem;  /* 11: tab labels, badges */
+  --fs-caption:.75rem;     /* 12: meta, axis text, small labels */
+  --fs-footnote:.8125rem;  /* 13: subtitles, the small line over a title */
+  --fs-subhead:.9375rem;   /* 15: secondary lines, values */
+  --fs-callout:1rem;       /* 16: titles in dense lists, inputs */
+  --fs-body:1.0625rem;     /* 17: body and row titles */
+  --fs-title3:1.25rem;     /* 20: card titles, an exercise name */
+  --fs-title2:1.375rem;    /* 22: a lead line */
+  --fs-large:2.125rem;     /* 34: the page title (30 on a narrow phone, below) */
+  --lh-tight:1.06; --lh-title:1.2; --lh-body:1.29; --lh-small:1.38;
+  --ls-large:-.028em; --ls-title:-.021em; --ls-body:-.01em; --ls-small:-.004em;
+
+  /* motion */
+  --ease:cubic-bezier(.32,.72,0,1);
+  --fast:140ms; --med:220ms;
+  /* Pressed states (P13), one rule per tier, so a press feels the same wherever it lands:
+     - rows (.item, .lrow.tap, .menu-item) fill with --press-fill and do not move: the iPhone's
+       highlight for a table cell;
+     - controls (.btn, .chip, a segment, a stepper) scale to --press-scale, and the small round
+       ones (.iconbtn, a set's tick, a swatch) to --press-scale-sm, which reads at 30 px;
+     - cards (.card.tappable, and a .card.tap-host when its primary is pressed) scale less,
+       --press-scale-card, because they are larger.
+     All of them answer on pointer-down within --fast, on --ease (EMIL: 100-160 ms press feedback,
+     scale .95-.98; APPLE §1: feedback on touch-down, never on release). */
+  --press-scale:.97; --press-scale-sm:.92; --press-scale-card:.985;
+  --press-fill:var(--surface-2);
+  /* Kept apart on purpose: a switch stretches its knob (the iPhone's own press), the tab bar's
+     start button scales its disc, and a control that already sits on --surface-2 (the timer's
+     buttons, a set's go button, the today row) fills one step further, to --surface-3. */
+
+  /* The system bars the page is drawn under. env() is all a browser and the iOS app give; the
+     Android WebView reports only the camera cutout there, and on Android 15, which draws the app
+     under the status and navigation bars, the app passes the bars themselves as --native-sat and
+     --native-sab (MainActivity.java). The larger one wins, so a WebView that learns to report
+     the bars does not count them twice. */
+  --sab:max(env(safe-area-inset-bottom,0px),var(--native-sab,0px));
+  --sat:max(env(safe-area-inset-top,0px),var(--native-sat,0px));
+  /* height of the connection indicator under the status bar, 0 while there is none — set by
+     components/SyncBanner.jsx. Whatever starts at the top of the screen starts below it. */
+  --conn:0px;
+}
+
+:root[data-theme="light"] {
+  --bg:        #f2f2f7;
+  --bg-el:     #f7f7fa;
+  --surface:   #ffffff;
+  --surface-2: #ececef;
+  --surface-3: #e3e3e8;
+  --surface-raised: #ffffff;
+  --raised-line: rgba(60,60,67,.10);
+
+  --label:     #000000;
+  /* .75, not the system's .60: at .60 the secondary text was 3.5:1 on a white card and 3.2:1 on
+     the grey page, under the 4.5:1 that 13-15px text needs. .75 is 5.2:1 and 4.9:1, still
+     plainly the second voice next to the black (design review 1.4.5). */
+  --label-2:   rgba(60,60,67,.75);
+  --label-3:   rgba(60,60,67,.30);
+  --label-4:   rgba(60,60,67,.16);
+  --label-dim: var(--label-2);
+
+  --sep:       rgba(60,60,67,.29);
+  --sep-op:    rgba(60,60,67,.20);
+
+  --blue:#007aff; --green:#34c759; --red:#ff3b30; --orange:#ff9500;
+  --yellow:#ffcc00; --teal:#30b0c7; --indigo:#5856d6; --pink:#ff2d55;
+  --purple:#af52de; --mint:#00c7be; --brown:#a2845e; --grey:#8e8e93;
+  --acc:#0a6ed0;
+  --acc-2:#085aa9;
+  --on-acc:#ffffff;
+}
+
+:root { --exercise-media-bg:#fcfcfc }
+:root[data-theme="dark"] { --exercise-media-bg:#000 }
+[data-recorded-white="true"] { --exercise-media-bg:#fcfcfc }
+
+
+/* Gruntz uses signal blue for selections, progress and links. On dark surfaces the
+   main action is off-white, like the native app. A chosen accent keeps its own fill. */
+:root:not([data-theme="light"]):is([data-accent="brand"],:not([data-accent])) {
+  --cta:#f5f5f7;
+  --cta-pressed:#d1d1d6;
+  --on-cta:#000000;
+  --acc-ink:#5babff;
+}
+/* the other accents: Apple's system colours, so a recolour never looks off-system */
+:root[data-accent="lime"]  { --acc:var(--green);  --acc-2:#248a3d; --on-acc:#000 }
+:root[data-accent="sky"]   { --acc:var(--blue);   --acc-2:#0060df; --on-acc:#fff }
+:root[data-accent="orange"]{ --acc:var(--orange); --acc-2:#c76b00; --on-acc:#000 }
+:root[data-accent="violet"]{ --acc:var(--purple); --acc-2:#8944ab; --on-acc:#fff }
+:root[data-accent="pink"]  { --acc:var(--pink);   --acc-2:#d70036; --on-acc:#fff }
+:root[data-accent="red"]   { --acc:var(--red);    --acc-2:#d70015; --on-acc:#fff }
+:root[data-accent="teal"]  { --acc:var(--teal);   --acc-2:#0071a4; --on-acc:#000 }
+:root[data-accent="gold"]  { --acc:var(--yellow); --acc-2:#b25000; --on-acc:#000; --knob-ring:rgba(0,0,0,.28) }
+/* --acc-ink in the light theme, per preset: 4.5:1 or better on both --bg (#f2f2f7) and white. A
+   colour of the user's own gets its --acc-ink inline from lib/accent.js (inkIn), to the same 4.5:1
+   in both themes (redesign 1.4.5, P12). */
+:root[data-theme="light"]:is([data-accent="brand"],:not([data-accent])) { --acc-ink:#0653a1 }
+:root[data-theme="light"][data-accent="lime"]  { --acc-ink:#1a7f37 }
+:root[data-theme="light"][data-accent="sky"]   { --acc-ink:#0062cc }
+:root[data-theme="light"][data-accent="orange"]{ --acc-ink:#a85200 }
+:root[data-theme="light"][data-accent="violet"]{ --acc-ink:#8944ab }
+:root[data-theme="light"][data-accent="pink"]  { --acc-ink:#d70036 }
+:root[data-theme="light"][data-accent="red"]   { --acc-ink:#d70015 }
+:root[data-theme="light"][data-accent="teal"]  { --acc-ink:#0071a4 }
+:root[data-theme="light"][data-accent="gold"]  { --acc-ink:#8f5e00 }
+/* Classic green and teal use black on light mode fills. Gruntz blue keeps the
+   white label from the light theme, including while pressed. */
+:root[data-theme="light"][data-accent="lime"],
+:root[data-theme="light"][data-accent="teal"]  { --on-acc:#000 }
+:root[data-theme="light"][data-accent="sky"],
+:root[data-theme="light"][data-accent="violet"],
+:root[data-theme="light"][data-accent="pink"],
+:root[data-theme="light"][data-accent="red"]   { --on-acc:#fff }
+/* Selected text and the text caret wear the accent too (#980), in both themes. The highlight is the
+   38 % accent line, so the text on it stays the text colour and reads in light and dark alike;
+   old Safari without color-mix() gets --acc-line's own stand-in (the @supports block below). The
+   Android app's native selection handles follow it from the native side (BarIconsPlugin). */
+::selection{background:var(--acc-line);color:inherit}
+:root{caret-color:var(--acc-ink)}
+input,textarea,[contenteditable]{caret-color:var(--acc-ink)}
+
+/* Increase Contrast (iOS, macOS) and the other platforms' high-contrast settings. Apple's HIG
+   asks custom colours to supply a "significantly more differentiated increased contrast option";
+   the system colours below are the increased-contrast values from its colour table. Secondary
+   text and hairlines get firmer too, since those are what fade first. The brighter dark-theme
+   accents fall under 3:1 with white on a filled button (blue 2.2:1, red 2.9:1), so every accent
+   takes black text there; the darker light-theme ones keep the inks chosen above. */
+@media (prefers-contrast: more){
+  :root{
+    --blue:#5cb8ff; --green:#4ad968; --red:#ff6165; --orange:#ffa056;
+    --yellow:#fedf43; --teal:#3bddec; --indigo:#a7aaff; --pink:#ff8ac4;
+    --purple:#ea8dff; --mint:#54dfcb; --brown:#dba679; --grey:#aeaeb2;
+    --label-2:rgba(235,235,245,.78); --label-3:rgba(235,235,245,.55); --label-4:rgba(235,235,245,.36);
+    --label-dim:rgba(235,235,245,.66);
+    --sep:rgba(84,84,88,.95); --sep-op:rgba(84,84,88,.8);
+  }
+  :root:not([data-theme="light"]){ --on-acc:#000 }
+  :root[data-theme="light"]{
+    --blue:#1e6ef4; --green:#008932; --red:#e9152d; --orange:#c55300;
+    --yellow:#a16a00; --teal:#008198; --indigo:#564ade; --pink:#e7124d;
+    --purple:#b02fc2; --mint:#008575; --brown:#956d51; --grey:#6c6c70;
+    --label-2:rgba(60,60,67,.82); --label-3:rgba(60,60,67,.6); --label-4:rgba(60,60,67,.4);
+    --label-dim:var(--label-2);
+    --sep:rgba(60,60,67,.6); --sep-op:rgba(60,60,67,.5);
+  }
+  :root:not([data-theme="light"]):is([data-accent="brand"],:not([data-accent])) { --acc-ink:#7fc5ff }
+  :root[data-theme="light"]:is([data-accent="brand"],:not([data-accent])) { --acc-ink:#034588 }
+}
+
+/* ---------------------------------------------------------------- reset -- */
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* Native controls (date and time pickers, scrollbars) follow the theme instead of drawing light on dark. */
+:root{color-scheme:dark}
+:root[data-theme="light"]{color-scheme:light}
+html{
+  /* 100%, not 16px: the reader's own text size is the root every rem in the type scale grows from (P1). */
+  font-size:100%;background:var(--bg);overscroll-behavior:none;overflow-x:clip;
+  -webkit-text-size-adjust:100%;
+}
+body{
+  background:var(--bg);color:var(--label);
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','SF Pro Display','Segoe UI',Roboto,system-ui,sans-serif;
+  font-size:var(--fs-body);line-height:var(--lh-body);letter-spacing:var(--ls-body);
+  min-height:100vh;min-height:100dvh;overscroll-behavior-y:none;overflow-x:clip;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  touch-action:manipulation;
+  font-variant-numeric:tabular-nums;
+}
+/* Opened from the Home Screen on iOS 26 the page is laid out one status bar short of the screen it
+   is drawn on (WebKit bug 301108: viewport-fit=cover with the black-translucent status bar puts the
+   content under the bar but sizes the viewport as if it stopped there), so anything fixed to the
+   bottom (the tab bar) floats the top inset above the edge, 62px on an iPhone 17 Pro Max, with
+   bare background under it. iOS grows the viewport once the page is dragged or a taller page is
+   shown, and shrinks it again when a keyboard closes. A body at least as tall as the large
+   viewport, which in an installed app is the whole screen, keeps the viewport full from the first
+   frame. Installed apps only: in a Safari tab 100lvh is the toolbars' height taller than the page
+   you can see, and a short page would scroll under them. */
+@media (display-mode: standalone){body{min-height:100lvh}}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;letter-spacing:inherit}
+input,select,textarea{font:inherit;color:var(--label);letter-spacing:inherit}
+img{max-width:100%}
+a{color:var(--acc-ink);text-decoration:none}
+:focus{outline:none}
+:focus-visible{outline:2.5px solid var(--acc-ink);outline-offset:2px;border-radius:6px}
+button,.chip,.tile,.item,.wday,.cal-d,.swatch,.hm-c,.lrow,.seg button,.stp button,.sld
+{-webkit-user-select:none;user-select:none}
+/* Text inside a row that gets typed somewhere else (the Zepp pairing code and address): a long
+   press selects it, the copy button beside it is the quick way. */
+.lrow .zepp-copyable{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.lrow .zepp-copyable+.btn.sm,.lrow-m+.btn.sm{margin-inline-start:8px;flex:none}
+
+/* icons inherit colour and optical size from their context */
+.icn{
+  width:1em;height:1em;flex:none;display:block;
+  fill:none;stroke:currentColor;stroke-width:var(--icon-stroke);
+  stroke-linecap:round;stroke-linejoin:round;
+}
+
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* A glyph (components/Glyph.jsx): Gruntz's icon by default, the system emoji with Settings →
+   Icons on Emoji (data-icons on <html>, set by App.jsx). Both sit in the page, one shows. */
+.glyph{display:inline-flex;align-items:center;vertical-align:-.125em;line-height:1}
+.glyph > svg{display:block}
+.glyph-e{display:none;font-style:normal}
+:root[data-icons="emoji"] .glyph-e{display:inline}
+:root[data-icons="emoji"] .glyph > svg{display:none}
+/* The streak flame and the medals (components/Streak.jsx) carry their emoji inside the svg. */
+:root[data-icons="emoji"] .glyph-svg > :not(.glyph-e){display:none}
+
+/* ------------------------------------------------------------ type scale -- */
+/* The roles are the --fs-* tokens at the top. These classes carry a role's size, leading and
+   tracking as one set, for text that has no component rule of its own (P1, redesign 1.4.5: the
+   views used to type 15 different sizes inline). Weight stays with the element. */
+.t-caption{font-size:var(--fs-caption);line-height:1.33;letter-spacing:0}
+.t-footnote{font-size:var(--fs-footnote);line-height:var(--lh-small);letter-spacing:var(--ls-small)}
+.t-subhead{font-size:var(--fs-subhead);line-height:1.33;letter-spacing:var(--ls-body)}
+.t-body{font-size:var(--fs-body);line-height:var(--lh-body);letter-spacing:var(--ls-body)}
+.t-title3{font-size:var(--fs-title3);line-height:var(--lh-title);letter-spacing:var(--ls-title)}
+.t-title2{font-size:var(--fs-title2);line-height:var(--lh-title);letter-spacing:var(--ls-title)}
+.t-large{font-size:var(--fs-large);line-height:var(--lh-tight);letter-spacing:var(--ls-large)}
+
+/* .dim is the quiet text (footnotes, "average effort", dates in a list): --label-dim, which holds
+   4.5:1 on a card. It was --label-3, the system's tertiary grey, 2.4:1 to 2.7:1, and over 200 lines
+   of real text used it (design review 1.4.5). The light theme has no room for a third grey that
+   reads, so there it is the secondary one; --label-3 stays for placeholders, disabled things and
+   hairline icons, which are not text to read. */
+.muted{color:var(--label-2)} .dim{color:var(--label-dim)}
+.small{font-size:var(--fs-footnote);line-height:var(--lh-small)}
+.accent{color:var(--acc-ink)}
+.capitalize{text-transform:capitalize}
+/* exercise names and body-part/equipment terms arrive lowercase from the dataset,
+   so tags and chips capitalise by default. Anything that is a unit or a sentence opts
+   back out — blanket-capitalising turned "60 kg" into "60 Kg" and a whole hint into
+   Title Case. The compound selectors are needed: .tag/.chip come later in this file
+   and would otherwise win on source order. */
+.nocap,.tag.nocap,.chip.nocap{text-transform:none}
+
+/* ---------------------------------------------------------------- layout -- */
+/* The status bar sits on the page's frosted ground, as the pinned headers do (Apple: obscure what is
+   under the status bar, prefer a blur): what scrolls up passes under it, never behind the clock
+   (1.4.5, owner). Over the pinned headers (20), under the connection bar (45) and sheets. */
+body::before{content:'';position:fixed;inset-inline:0;top:0;height:var(--sat);z-index:30;pointer-events:none;
+  background:var(--bg);background:color-mix(in srgb,var(--bg) 94%,transparent);
+  -webkit-backdrop-filter:saturate(180%) blur(10px);backdrop-filter:saturate(180%) blur(10px)}
+#app{
+  padding:calc(var(--sat) + var(--conn) + 8px) var(--pad) calc(88px + var(--sab));
+  max-width:560px;margin:0 auto;
+}
+/* Android 15 with the keyboard up: room to scroll the last field on a page above the keys.
+   The tab bar stays where it is, under the keyboard, rather than riding up on it. */
+:root[data-native-kb] #app,:root[data-native-kb] body.resting #app,:root[data-native-kb] body.no-tabbar.resting #app{padding-bottom:calc(88px + var(--native-kb))}
+/* Keep the last workout controls clear of the mobile overlays without adding a second
+   screenful of blank scroll space. The stacked rest timer needs the larger reserve. */
+body.resting #app{padding-bottom:calc(166px + var(--sab))}
+/* The workout screen has no tab bar (App.jsx): only the docked rest bar, when it is there. */
+body.no-tabbar #app{padding-bottom:calc(24px + var(--sab))}
+body.no-tabbar.resting #app{padding-bottom:calc(96px + var(--sab))}
+.workout-end-spacer{height:0}
+/* The end of a workout (Workout.jsx, P3): Add exercise and the session note as one inset list. */
+.wk-end{margin-top:2px}
+.wk-end-row{min-height:46px}
+.wk-end-i{flex:none;font-size:var(--fs-title3);color:var(--label-2)}
+.wk-end-row.acc,.wk-end-row.acc .wk-end-i{color:var(--acc-ink)}
+.wk-end-row.has-note .wk-end-i{color:var(--gold-ink)}
+.wk-end-note{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.wk-end .lrow+.lrow::before{inset-inline-start:46px}
+@keyframes viewfade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+#app > .page.vfade{animation:viewfade var(--med) var(--ease)}
+/* Drilling into a settings page and back (App.jsx pageMotion): the iPhone's own push and pop.
+   The page slides, the window never scrolls sideways while it does. */
+/* Only the page moves: no background and no edge shadow, not even during the slide. The page sits
+   inside #app's side padding and is only as tall as its rows, so either one drew a floating, inset
+   box: for as long as the page was open in 1.4.3, and for the length of the slide in build 45. */
+@keyframes viewpush{from{transform:translateX(100%)}to{transform:none}}
+@keyframes viewpop{from{transform:translateX(-28%);opacity:.7}to{transform:none;opacity:1}}
+#app > .page.vpush{animation:viewpush .38s cubic-bezier(.32,.72,0,1)}
+#app > .page.vpop{animation:viewpop .34s cubic-bezier(.32,.72,0,1)}
+[dir="rtl"] #app > .page.vpush{animation-name:viewpush-rtl}
+[dir="rtl"] #app > .page.vpop{animation-name:viewpop-rtl}
+@keyframes viewpush-rtl{from{transform:translateX(-100%)}to{transform:none}}
+@keyframes viewpop-rtl{from{transform:translateX(28%);opacity:.7}to{transform:none;opacity:1}}
+#app:has(> .page.vpush),#app:has(> .page.vpop){overflow-x:clip}
+/* The page an edge swipe back returns to (App.jsx Page `under`, lib/edge-swipe-back.js): laid
+   out where #app lays out a page, fixed under the current one, at the scroll position it was
+   left at (.page-in is moved up by it), hidden until the finger has committed to the swipe. */
+#app > .page.under{
+  position:fixed;top:0;left:0;right:0;bottom:0;z-index:0;overflow:hidden;
+  padding:inherit;max-width:inherit;margin:0 auto;
+  visibility:hidden;pointer-events:none;will-change:transform;
+}
+
+/* Connection indicator (components/SyncBanner.jsx): pinned under the status bar for as long as
+   the app is not connected to a server. It carries the page's own ground and blur, like the
+   pinned workout header, so rows scrolling under it read as under it; --conn is the height of
+   its row, which #app and the pinned headers leave free. Above those headers (20, 40), below the
+   tab bar (50), the timer and every sheet. The sentence is never cut: its last words are the ones
+   that say the changes are kept, so a narrow phone gets a third line rather than an ellipsis. */
+.conn-bar{
+  position:fixed;inset-inline-start:0;inset-inline-end:0;top:0;z-index:45;
+  padding:var(--sat) var(--pad) 0;
+  background:var(--bg);background:color-mix(in srgb,var(--bg) 94%,transparent);
+  -webkit-backdrop-filter:saturate(180%) blur(10px);backdrop-filter:saturate(180%) blur(10px);
+}
+.conn-row{max-width:560px;margin:0 auto;padding:6px 0}
+.conn{
+  display:flex;align-items:center;gap:9px;width:100%;text-align:start;min-height:34px;
+  padding-block:6px;padding-inline:12px 8px;border-radius:var(--r);
+  background:linear-gradient(rgba(255,214,10,0.16),rgba(255,214,10,0.16)),var(--surface);background:color-mix(in srgb,var(--yellow) 16%,var(--surface));color:var(--label);font-size:var(--fs-footnote);line-height:1.3;
+}
+.conn .icn{flex:none;font-size:var(--fs-callout);color:var(--label-2)}
+.conn-t{flex:1;min-width:0;overflow-wrap:break-word}
+.conn-a{flex:none;padding:4px 10px;border-radius:99px;background:var(--surface-3);font-weight:600;white-space:nowrap}
+button.conn:active{filter:brightness(1.12)}
+.conn-bar.off .conn{background:var(--surface);background:color-mix(in srgb,var(--label-3) 18%,var(--surface))}
+.conn-bar.bad .conn{background:linear-gradient(rgba(255,69,58,0.16),rgba(255,69,58,0.16)),var(--surface);background:color-mix(in srgb,var(--red) 16%,var(--surface))}
+.conn-bar.bad .conn .icn{color:var(--red)}
+/* a deliberate local setup: said, not flagged — one small line, no fill */
+.conn-bar.quiet .conn-row{padding:2px 0 4px}
+.conn-bar.quiet .conn{min-height:26px;padding-block:2px;padding-inline:4px 2px;background:none;color:var(--label-2);font-size:var(--fs-caption);gap:6px}
+.conn-bar.quiet .conn .icn{font-size:var(--fs-footnote);color:var(--label-3)}
+.conn-bar.quiet .conn-a{padding:2px 9px;font-size:var(--fs-caption);color:var(--acc-ink);background:var(--acc-soft)}
+/* light: the green ink on its own 16% tint was 4.1:1; a shade darker is 5.7:1 */
+:root[data-theme="light"] .conn-bar.quiet .conn-a{color:color-mix(in srgb,var(--acc-ink) 80%,#000)}
+@supports not (color: color-mix(in srgb, red 50%, blue)){:root[data-theme="light"] .conn-bar.quiet .conn-a{color:var(--acc-ink)}}
+/* its × (#454): beside the line, not inside its button, so hiding it never also connects */
+.conn-bar.quiet .conn-row{display:flex;align-items:center;gap:2px}
+.conn-x{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:99px;color:var(--label-3);font-size:var(--fs-caption)}
+.conn-x:active{background:var(--surface-2)}
+:root[data-theme="light"] .conn-bar:not(.quiet) .conn-a{background:var(--surface)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .conn-bar{background:var(--bg)}
+}
+/* large title, the way a nav bar does it */
+.hdr{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:8px 0 18px}
+/* The title block gives way, the button on the right never does: a flex item will not shrink
+   below its longest word, so "Упражнения" at 34px or "Hi Bartholomew_Jones" used to push the
+   gear / "By muscle" past the screen edge. Two things follow from letting it shrink. Below 420px
+   — every phone width we test — the title drops a step to 30px, because the 95 to 125px the
+   Library button leaves the Polish and Russian titles is less than half of "Ćwiczenia" or
+   "Упражнения" at 34px and they came apart into three lines; at 30px all 14 packs take two at
+   most. And a word that still does not fit is broken with overflow-wrap:break-word, which moves
+   the whole word to the next line first and breaks it only if it does not fit there either —
+   `anywhere` broke "Bartholomew_Jones" mid-word even at 412px, where a line of its own was
+   waiting for it. hyphens:auto goes with them: the hyphen costs a character's worth of width in
+   a box this tight, and that is what turned "Упражнения" into "Упра / жнен / ия". */
+.hdr>div{min-width:0}
+.hdr>.btn{flex:none}
+.hdr>.hdr-actions{display:flex;align-items:center;gap:8px;flex:none}
+.hdr h1{font-size:var(--fs-large);line-height:var(--lh-tight);font-weight:700;letter-spacing:var(--ls-large);overflow-wrap:break-word}
+/* the page title drops a step on phone widths (the Library's header leaves it the least room) */
+@media (max-width:420px){:root{--fs-large:1.875rem}}
+.hdr .sub{color:var(--label-2);font-size:var(--fs-subhead);letter-spacing:-.006em;margin-top:4px}
+/* Library: the count line runs under the title row at full width instead of beside the "By muscle"
+   button, which left it ~200px on a phone: the catalogue count plus your own exercises stays one
+   line in every language. The ellipsis is only the safety net (the strings are kept short), and
+   text-overflow follows the text direction, so Arabic clips on its own end. */
+.hdr.lib-hdr{flex-wrap:wrap;align-items:center;row-gap:0}
+.hdr.lib-hdr>.sub.lib-count{flex:1 0 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:360px){.hdr.lib-hdr>.sub.lib-count{white-space:normal;overflow:visible;text-overflow:clip}}
+/* With the Community button (LIBRARY=on) three buttons share the row: at 360 px "By muscle" broke
+   in two and Ladders ran off the screen (full QA 146). Each keeps one line, and the row wraps. */
+.hdr.lib-hdr .lib-hdr-btns{flex-wrap:wrap;row-gap:6px;min-width:0}
+.hdr.lib-hdr .lib-hdr-btns .btn{white-space:nowrap}
+
+.iconbtn{
+  width:36px;height:36px;border-radius:50%;flex:none;
+  background:var(--surface);color:var(--label);
+  display:flex;align-items:center;justify-content:center;font-size:1.125rem;
+  transition:background var(--fast),transform var(--fast);
+}
+.iconbtn:active{transform:scale(var(--press-scale-sm))}
+/* invisible hit-area extension: these look right at their size but fall short of a
+   finger-sized target, so the pseudo element widens what the tap lands on without
+   changing the painted box. Segmented buttons sit flush against each other, so they
+   only grow vertically or the neighbour would steal the edge of the tap. */
+.iconbtn,.chip,.seg button,.helpbtn{position:relative}
+.iconbtn::before,.chip::before,.seg button::before,.helpbtn::before{content:'';position:absolute;inset:-6px}
+.seg button::before{inset:-6px 0}
+/* More of the same (tap-target probe, 1.4.5 UX round): the guest line's × was 26 px, the links
+   under About 15 px tall, a small button 35, a switch 31. Each keeps its painted size and gets a
+   target of about 44 px. Vertical only where a neighbour sits beside it. */
+.conn-x,button.conn,.btn.sm,.sp-back,.sw,.bw-rate,.weekly-volume-toggle,.slevel-about,.sp-version a{position:relative}
+.conn-x::before,button.conn::before,.btn.sm::before,.sp-back::before,.sw::before,.bw-rate::before,.weekly-volume-toggle::before,.slevel-about::before,.sp-version a::before{content:'';position:absolute;inset:-5px 0}
+/* The ×: up and down by 9, and sideways out to the screen edge (the bar's own padding), not
+   back over the line beside it: 9 px to the left took the right edge of its "Sign in" pill. */
+.conn-x::before{inset:-9px;inset-inline:-2px calc(-1 * var(--pad))}
+.sw::before{inset:-7px 0}
+.bw-rate::before{inset:-6px 0}
+.weekly-volume-toggle::before{inset:-11px 0}
+.slevel-about::before,.sp-version a::before{inset:-14px -4px}
+/* The About links sit on neighbouring lines, so their targets overlap. The words of every link
+   lie above every target (views/Settings.jsx wraps them), so a tap on a link's words always
+   opens that link, and only the gaps between the lines go to the nearer one. */
+.sp-version{position:relative;z-index:0}
+.sp-version a>span{position:relative;z-index:1}
+.iconbtn.on-ss{background:var(--acc-soft);color:var(--acc-ink)}
+.iconbtn:disabled{opacity:.32}
+
+h4.sec{
+  font-size:var(--fs-footnote);font-weight:400;letter-spacing:-.004em;color:var(--label-2);
+  text-transform:none;margin:22px 0 8px;padding:0 4px;
+}
+.card h2{
+  font-size:var(--fs-footnote);font-weight:400;letter-spacing:-.004em;color:var(--label-2);
+  text-transform:none;margin:0 0 12px;
+}
+.row{display:flex;align-items:center;gap:12px}
+.row.between{justify-content:space-between}
+/* The body-weight card header (Home and Stats): title on the left, Goal + Log on the right. In
+   German the title and the two buttons ("Ziel", "+ Eintragen") outgrow a 320px card by about
+   55px, so the button pair may drop to a second line — still flush right, hence the auto margin. */
+/* One card header for Home (components/CardHead.jsx, redesign 1.4.5 P2): icon, a small line, a
+   17/600 title, an optional subtitle, at most one trailing control. */
+.card-head{display:flex;align-items:center;gap:8px;min-width:0}
+.card-head-main{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:start;color:inherit}
+.card-head-toggle{padding:0;border:0;background:none;font:inherit;cursor:pointer}
+.card-head-t{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0}
+.card-head-title{font-size:var(--fs-body);font-weight:600;line-height:1.25;letter-spacing:var(--ls-body);overflow-wrap:break-word;text-wrap:balance}
+.card-head-sub{font-size:var(--fs-footnote);line-height:var(--lh-small);color:var(--label-2)}
+.card-head-g{flex:none;display:grid;place-items:center;width:29px;height:29px;font-size:var(--fs-title2)}
+.card-head>.iconbtn{flex:none;width:30px;height:30px;font-size:.875rem}
+/* the card × owns its corner (card dismiss pass): 54 x 50 px, from the 8px gap before it to the
+   card's padding edge, so a slightly-off tap still puts the card away (UUX touch-target-size) */
+.card-head>.iconbtn::before{inset-block:-10px;inset-inline:-8px -16px}
+.card-head>.chev{flex:none}
+.card-head+*{margin-top:10px}
+.card-head-indent{padding-inline-start:39px}
+.card-head+.streak-meta-line{margin-top:2px}
+.card-head+.ch-mini,.card-head+.streak-party{margin-top:8px}
+.bw-head{flex-wrap:wrap;row-gap:8px}
+.bw-head>.row{margin-inline-start:auto}
+.bw-rate{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;width:100%;margin-top:6px;padding:6px 2px;background:none;border:0;color:var(--label-2);font:inherit;font-size:var(--fs-subhead);line-height:1.3;text-align:start;cursor:pointer}
+/* font:inherit above undid the .small on the button, so the trend line came out at the card's 17px
+   and, on a 320px phone, broke into icon / two lines / a lone chevron (design review 1.4.5). */
+/* one line of icon, words and chevron: the words wrap inside their own box, the chevron stays at the end */
+.bw-rate{flex-wrap:nowrap}
+.bw-rate-t{min-width:0}
+.rate-range{display:grid;gap:8px;margin:14px 0 8px}
+
+/* ----------------------------------------------------------------- card -- */
+.card{
+  background:var(--surface);border-radius:var(--r-card);
+  padding:16px;margin-bottom:12px;
+}
+.card .big{font-size:1.875rem;font-weight:600;letter-spacing:-.026em;line-height:1.1}
+/* Arrange your own Home and Stats (components/PageLayout.jsx, #1119). A folded card is one line
+   with its name; open, the line stays as the card's header so the same tap closes it. */
+.fold{margin-bottom:12px}
+.fold-h{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:48px;
+  padding:12px 16px;border:0;border-radius:var(--r-card);background:var(--surface);color:var(--label);
+  font:inherit;font-weight:600;text-align:start;cursor:pointer;
+  transition:transform var(--fast) var(--ease)
+}
+.fold-h:active{transform:scale(var(--press-scale-card))}
+.fold-h .icn{color:var(--label-3);flex:none}
+.fold.open .fold-h{margin-bottom:6px}
+.fold-b>:last-child{margin-bottom:0}
+.fold-b[hidden]{display:none}
+.arr{display:contents}
+.customize-link{display:flex;justify-content:center;margin:4px 0 12px}
+/* The Customize sheet (1.4.6): a row per card, held and dragged like an iOS list in Edit mode.
+   The row lifts (shadow, a touch larger) while it is held, the others make room, and it glides
+   into place (lib/use-list-reorder.js). EMIL: transform/opacity only, ease-out, under 300 ms. */
+.lay-group{margin-top:14px}
+.lay-list{position:relative}
+.lay-row{padding:10px 14px 12px;background:var(--surface);border-radius:inherit;position:relative;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y;
+  transition:box-shadow .2s var(--ease),background-color .2s var(--ease)}
+.lay-row+.lay-row{box-shadow:inset 0 .5px 0 var(--separator)}
+.lay-row.held{z-index:2;border-radius:14px;background:var(--surface-2)}
+.lay-top{display:flex;align-items:center;gap:6px;margin-bottom:8px;min-height:36px}
+.lay-grip,.reorder-grip{flex:none;width:32px;height:36px;display:none;place-items:center;border-radius:10px;color:var(--label-3);
+  touch-action:none;cursor:grab;transition:color .16s var(--ease),transform .16s var(--ease)}
+/* The grip shows where a mouse looks for it, like the routine editor's (#277); a finger holds the
+   row anywhere instead, on every list (lib/use-list-reorder.js). */
+@media (hover:hover) and (pointer:fine){.lay-grip,.reorder-grip{display:grid}.lay-grip:hover,.reorder-grip:hover{color:var(--label-2)}}
+.lay-grip:active,.lay-row.held .lay-grip,.reorder-grip:active,[data-held] .reorder-grip{color:var(--acc);cursor:grabbing;transform:scale(.94)}
+.lay-name{flex:1;font-weight:600;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:2px}
+.lay-hint{font-weight:400;font-size:var(--fs-footnote);color:var(--label-2)}
+.lay-row.off .lay-name{color:var(--label-2)}
+.lay-row .seg{margin-inline-start:0}
+@media (hover:hover) and (pointer:fine){.lay-row{padding-inline-start:6px}.lay-row .seg{margin-inline-start:38px}}
+.lay-subs{margin-top:10px;display:flex;flex-direction:column;border-top:var(--hair,.5px) solid var(--separator)}
+.lay-sub{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;font-size:15px;color:var(--label)}
+.lay-sub+.lay-sub{box-shadow:inset 0 .5px 0 var(--separator)}
+@media (hover:hover) and (pointer:fine){.lay-subs{margin-inline-start:38px}}
+.lay-move{display:contents}
+/* A whole card that opens something (check-in, the streak's calendar) answers the
+   press the way a button does. A scale, not a fill: the seasonal cards bring their own ground. */
+.card.tappable{transition:transform var(--fast) var(--ease)}
+.card.tappable:active{transform:scale(var(--press-scale-card))}
+
+/* Card dismiss pass (1.4.4): one pattern for a card or a row that opens something AND holds a
+   control of its own (the recap's ×, the streak's weekly-sets line, Add to my plan, the quick add,
+   Plan, a past workout's picture). The card is not a button. Its primary is a real <button>
+   (.tap-main: CardHead's text, or a row's name) whose ::after stretches over the whole card, and the
+   other controls are siblings layered above that cover. So:
+   - a tap on or near the × lands on the × and nothing else, with no stopPropagation anywhere;
+   - the card's press (the scale, or a row's fill) answers the primary only, never the ×;
+   - a screen reader meets two plain buttons, one name each, never a button inside a button.
+   (UUX touch-target-size / press-feedback / Semantic native controls; APPLE §10 hit padding;
+   EMIL press feedback; WIG no nested interactive elements.) */
+.tap-host{position:relative;isolation:isolate}
+.tap-main{padding:0;margin:0;text-align:start;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tap-main::after{content:'';position:absolute;inset:0;z-index:1;border-radius:var(--r-card)}
+.tap-main:focus-visible{outline:none}
+.tap-main:focus-visible::after{outline:2.5px solid var(--acc-ink);outline-offset:2px}
+/* every other control in the card sits above the cover; position only where nothing set one */
+:where(.tap-host) :where(button, a[href], input, select, textarea, [role="button"]):not(.tap-main){z-index:2}
+:where(.tap-host button:not(.tap-main), .tap-host a[href], .tap-host [role="button"]){position:relative}
+/* the routine editor's grip picks the row up with a mouse, so it stays reachable above the cover */
+.tap-host [data-drag-handle]{position:relative;z-index:2}
+.card.tap-host{transition:transform var(--fast) var(--ease)}
+.card.tap-host:has(.tap-main:active){transform:scale(var(--press-scale-card))}
+.item.tap-host:has(.tap-main:active),.wd-ex.tap-host:has(.tap-main:active){background:var(--press-fill)}
+.wd-ex .tap-main::after{border-radius:10px}
+.wd-ex .item-open{display:flex;flex-direction:column}
+:where(.wd-ex .item-open)>span{display:block}
+
+/* ------------------------------------------------------ inset group list -- */
+.sect{margin-bottom:22px}
+.sect-t{
+  font-size:var(--fs-footnote);font-weight:400;color:var(--label-2);
+  letter-spacing:-.004em;padding:0 4px 7px;display:block;
+}
+.sect-b{background:var(--surface);border-radius:var(--r-card);overflow:hidden}
+.sect-f{font-size:var(--fs-footnote);color:var(--label-2);padding:7px 4px 0;line-height:1.38}
+/* A full-width button straight above a grouped list (Programmes: "New programme", then "Starter
+   programmes") kept 4px from the list's heading, which made the two read as one block. */
+.btn+.sect{margin-top:22px}
+
+.lrow{
+  display:flex;align-items:center;gap:12px;width:100%;text-align: start;
+  padding:11px 14px;min-height:46px;position:relative;color:var(--label);
+  background:none;
+}
+/* hairline starts after the icon rail so the list reads as one object */
+.lrow+.lrow::before{
+  content:'';position:absolute;inset-inline-start:14px;inset-inline-end:0;top:0;height:var(--hair);background:var(--sep);
+}
+.lrow:has(.lrow-i)+.lrow:has(.lrow-i)::before{inset-inline-start:55px}
+.lrow.tap:active{background:var(--press-fill)}
+.lrow-i{
+  width:29px;height:29px;border-radius:7px;flex:none;font-size:1.125rem;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--tint,var(--acc));color:#fff;
+}
+/* A tile on the accent itself (no tint of its own, or the accent passed as one) takes the text
+   colour made for the accent, and a green tile the one made for green: white on the brand's light
+   green was 1.5:1. :where() keeps these as weak as .lrow-i, so a class that paints its own tile
+   (.rec-i, .act-i, .rest) still wins. */
+:root{--on-green:#fff}
+.lrow-i:where(:not([style]),[style*="var(--acc)"]){color:var(--on-acc)}
+.lrow-i:where([style*="var(--green)"]){color:var(--on-green)}
+/* The title column never shrinks below its own longest word. With a basis of 0 and min-width:0 it
+   only got what a capped value left over, and on a 320px phone "Progression" (96px) was painted over
+   by "Linear progression" in a 37px box; min-width:auto — the flex default — is exactly the floor
+   that case wants. A fixed 104px floor fixed that row and starved the rest: the backfill sheet's Date
+   and Start-time rows have nothing but the title to give, so the floor shoved their fixed-width
+   .timef off a 320px screen, and a short title like "Routine" (63px) took 104px away from the value
+   beside it until "Freies Training" ellipsised. Asking only for the longest word takes nothing a row
+   did not already owe the title. .lrow-t does not ellipsise on purpose — long settings titles wrap
+   onto a second line — and the value next to it shrinks and ellipsises instead (below). */
+.lrow-m{flex:1;min-width:auto;display:flex;flex-direction:column;gap:1px}
+.lrow-t{font-size:var(--fs-body);letter-spacing:-.012em;line-height:1.25}
+.lrow-s{font-size:var(--fs-footnote);color:var(--label-2);line-height:1.3}
+/* Settings → Account ID: a machine string, so a machine face, small, and free to break anywhere
+   rather than push the row past a phone's edge. */
+.acct-id{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:var(--fs-caption);overflow-wrap:anywhere}
+/* flex:none would let a long value ("Follow the routine (Linear progression)") run straight
+   through the title next to it, since the title's column only holds out for its longest word.
+   Letting the value shrink and ellipsise instead keeps the two out of each other's way.
+   The cap is max-width, not flex-basis: .lrow-m is flex:1, so its basis is 0 and it absorbs
+   none of the shrink — a long value would otherwise take the whole row and squeeze the title
+   to 21px. A basis of 45% fixes that but reserves the space even for "3", costing the title
+   141px on the rows that need it most. A cap does neither. */
+.lrow-v{color:var(--label-2);font-size:var(--fs-body);letter-spacing:-.012em;flex:0 1 auto;max-width:55%;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align: end}
+/* A row with a subtitle as well as a value (Settings → Workout → "Rest between warm-ups") is already
+   two lines tall, so the value may take two lines too instead of holding 55% of the row on one: the
+   title column was left its longest word and stacked "Rest / between / warm-ups" one word a line
+   (design review 1.4.5). */
+.lrow:has(.lrow-s)>.lrow-v{max-width:44%;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;text-wrap:balance}
+/* Larger text and up (lib/display-prefs.js): a value wraps onto two lines rather than end in "…". */
+.text-big .lrow-v{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;text-wrap:balance}
+/* …and a picker row's value goes under its title, the way iOS lays out rows at large text sizes,
+   instead of leaving "New exercises start with" a column a word wide. */
+.text-big .lrow.tap:has(>.lrow-i):has(>.lrow-v){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:3px}
+.text-big .lrow.tap:has(>.lrow-i):has(>.lrow-v)>.lrow-i{grid-column:1;grid-row:1 / span 2}
+.text-big .lrow.tap:has(>.lrow-i):has(>.lrow-v)>.lrow-m{grid-column:2;grid-row:1}
+.text-big .lrow.tap:has(>.lrow-i):has(>.lrow-v)>.lrow-v{grid-column:2;grid-row:2;max-width:none;text-align:start}
+.text-big .lrow.tap:has(>.lrow-i):has(>.lrow-v)>.lrow-c{grid-column:3;grid-row:1 / span 2}
+/* Still too tight on a phone when the value is words, not a number: in German "Wie die
+   Arbeitssätze" beside "Pause vor der nächsten Übung" left the title a narrow column (QA 1.4.5).
+   There the value moves under the subtitle, the way Settings' root rows show their preview
+   (.sp-root-row below); Row adds .lrow-vlong only to rows with an icon, a subtitle and a long
+   worded value. Wider screens keep it beside the title. */
+@media (max-width:440px){
+  .lrow.lrow-vlong{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:3px}
+  .lrow.lrow-vlong>.lrow-i{grid-column:1;grid-row:1 / span 2}
+  .lrow.lrow-vlong>.lrow-m{grid-column:2;grid-row:1}
+  .lrow.lrow-vlong>.lrow-v{grid-column:2;grid-row:2;max-width:none;text-align:start;font-size:var(--fs-subhead);color:var(--label)}
+  .lrow.lrow-vlong>.lrow-c{grid-column:3;grid-row:1 / span 2}
+}
+.lrow-c{color:var(--label);font-size:var(--fs-subhead);flex:none;--icon-stroke:2.4}
+.lrow-k{color:var(--acc-ink);font-size:var(--fs-body);flex:none;--icon-stroke:2.4}
+.lrow.danger,.lrow.danger .lrow-t{color:var(--red)}
+/* A routine slot's backup (#978): the name and plan open its own settings, the cross beside it
+   removes it. Two buttons side by side, since a button may not hold another. */
+.backup-row{padding-block:0;gap:4px}
+.backup-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:46px;padding:11px 0;
+  background:none;border:0;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.backup-open:active{opacity:.6}
+.backup-open:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+/* A warning under a settings row reads at subtitle size: a sentence, not a row title. */
+.lrow.backup-lost .lrow-t{font-size:var(--fs-footnote);line-height:1.3;color:var(--label-2);letter-spacing:0}
+/* The Stats exercise name gets its own line so long names cannot run into the title.
+   Two columns only — label/value on the left, chevron on the right — so this is for rows
+   WITHOUT an icon. `.lrow-i` is not placed here; on a row that has one it would auto-place
+   into the grid and push the layout around. Give it a leading column before using this
+   anywhere else. */
+.lrow.lrow-stack-value{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;
+}
+.lrow.lrow-stack-value .lrow-m{grid-column:1;grid-row:1}
+.lrow.lrow-stack-value .lrow-v{grid-column:1;grid-row:2;width:100%;max-width:none;text-align:start}
+.lrow.lrow-stack-value .lrow-c{grid-column:2;grid-row:1 / span 2;align-self:center}
+/* an (i) before a row's control: painted small and dim so the control stays the loud thing,
+   but with a finger-sized target like everything else — the padding is the hit area and the
+   vertical negative margin keeps it from making the row taller. The horizontal ones pull the
+   hit area back under the row's own 12px gap instead of adding to it. */
+.helpbtn{
+  color:var(--label-3);font-size:var(--fs-callout);background:none;line-height:0;flex:none;
+  margin-block:-11px;margin-inline:-4px -2px;padding:11px 4px;
+}
+.helpbtn:active{color:var(--label)}
+
+/* -------------------------------------------------------------- buttons -- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;
+  padding:14px 18px;border-radius:var(--r);font-size:var(--fs-body);font-weight:600;
+  letter-spacing:-.012em;background:var(--surface-2);color:var(--label);
+  transition:transform var(--fast) var(--ease),background var(--fast),opacity var(--fast);
+}
+.btn .icn{font-size:1.1875rem}
+.btn:active{transform:scale(var(--press-scale))}
+.btn.primary{background:var(--cta);color:var(--on-cta)}
+.btn.primary:active{background:var(--cta-pressed)}
+.btn.tinted{background:var(--acc-soft);color:var(--acc-ink)}
+.btn.danger{background:rgba(255,69,58,0.15);background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.btn.ghost,.btn.plain{background:none;color:var(--acc-ink);font-weight:400}
+/* a ghost or plain button is a control: it scales like the others, no fill flash (P13) */
+/* The quiet text button: Cancel and Done under a sheet's main button, "Lost access?" and "Continue
+   without account" under sign-in, "Finish workout early". Every one of them is written ghost + dim,
+   but .btn.ghost outranked .dim, so they all came out in the accent, as loud as the action above
+   them. Secondary grey, not the tertiary .dim: these are still words to read (design review 1.4.5). */
+.btn.ghost.dim,.btn.plain.dim{color:var(--label-2)}
+.btn.ghost.dim{text-wrap:balance}   /* no lone last word: "Übungen" under "Training vorzeitig beenden" */
+.btn.sm{padding:8px 14px;width:auto;font-size:var(--fs-subhead);border-radius:var(--r-sm);gap:5px}
+.btn.sm .icn{font-size:var(--fs-callout)}
+.btn.xs{padding:5px 10px;width:auto;font-size:var(--fs-footnote);border-radius:7px;gap:4px}
+.btn:disabled{opacity:.32;pointer-events:none}
+.weekly-volume-toggle{padding-block:0}
+.weekly-volume-toggle .icn{transition:transform var(--fast) var(--ease)}
+.weekly-volume-toggle[aria-expanded="true"] .icn{transform:rotate(180deg)}
+
+
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  :root{--acc-soft:var(--label-4);--acc-line:var(--label-3)}
+}

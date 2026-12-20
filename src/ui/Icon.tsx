@@ -10,6 +10,7 @@ type IonName = React.ComponentProps<typeof Ionicons>['name'];
  * One icon family: SF Symbols on iOS, Ionicons outlines as the Android fallback.
  */
 const icons = {
+  nutrition: ['fork.knife', 'restaurant-outline'],
   back: ['arrow.left', 'arrow-back'],
   close: ['xmark', 'close'],
   chevronRight: ['chevron.right', 'chevron-forward'],

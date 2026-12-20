@@ -1,0 +1,19 @@
+.mixit-auth{min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:grid;place-items:center;padding:clamp(42px,9vh,100px) 18px 32px;box-sizing:border-box}
+.mixit-auth-card{width:min(100%,380px);display:flex;align-items:stretch;flex-direction:column;gap:12px}
+.mixit-auth-card>svg{align-self:flex-start;margin-bottom:18px}
+.mixit-auth-card h1{font-size:clamp(27px,6vw,36px);line-height:1.12;letter-spacing:-.04em;margin:0}
+.mixit-auth-card>p{margin:0 0 8px;color:var(--muted);line-height:1.45}
+.mixit-auth-tabs{display:grid;grid-template-columns:1fr 1fr;padding:3px;margin-bottom:4px;background:var(--surface-2);border:1px solid var(--line);border-radius:14px}
+.mixit-auth-tabs>button,.mixit-auth-recover{background:none;border:0;color:inherit;font:inherit;min-height:44px;cursor:pointer}
+.mixit-auth-tabs>button{border-radius:10px;font-weight:600}
+.mixit-auth-tabs>button[aria-pressed=true]{background:var(--surface);color:var(--acc-ink);box-shadow:0 1px 4px #0002}
+.mixit-auth form{display:grid;gap:14px}
+.mixit-auth label{display:grid;gap:6px;font-size:14px;font-weight:600}
+.mixit-auth label input{font-weight:400;min-height:46px}
+.mixit-auth small{color:var(--muted);margin-top:-7px}
+.mixit-auth-error{color:var(--red);font-size:14px;line-height:1.4}
+.mixit-auth-recover{color:var(--acc-ink);font-size:14px}
+
+/* Keep the language control in the same responsive row as the logo. */
+.gruntz-auth-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-bottom:4px}
+.gruntz-auth-heading .lang-chip{position:static;inset:auto;z-index:auto;max-width:100%;margin-inline-start:auto}

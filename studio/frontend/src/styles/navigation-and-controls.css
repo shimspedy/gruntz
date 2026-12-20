@@ -1,0 +1,607 @@
+/* ----------------------------------------------------------- tab bar ----- */
+/* Nearly opaque, and deliberately so. At the old 72% the page read straight through the bar
+   and the labels had to compete with whatever was scrolling behind them — nobody needs to read
+   the content under a navigation bar. 94% keeps a hint of movement behind the glass without
+   letting text through. The blur is also down from 24px to 10px: this is a fixed element, so
+   the WebView recomposites the blurred region on every scroll frame, and on Android that is
+   the single most expensive thing on the screen. See @supports below for the no-blur case. */
+#tabbar{
+  position:fixed;inset-inline-start:0;inset-inline-end:0;bottom:0;z-index:50;
+  display:flex;justify-content:space-around;align-items:flex-end;
+  padding:7px 6px calc(6px + var(--sab));
+  background:var(--bg-el);background:color-mix(in srgb,var(--bg-el) 94%,transparent);
+  -webkit-backdrop-filter:saturate(180%) blur(10px);backdrop-filter:saturate(180%) blur(10px);
+  border-top:var(--hair) solid var(--sep-op);
+}
+:root[data-theme="light"] #tabbar{background:rgba(249,249,251,.94)}
+/* 11px: the minimum text size Apple's HIG gives for iOS (11 pt) */
+#tabbar button{
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  color:var(--label-2);font-size:var(--fs-caption2);font-weight:500;letter-spacing:.005em;padding-top:3px;
+  transition:color var(--fast);
+}
+/* The inactive tint is semi-transparent, so wherever two strokes cross inside an
+   icon (the calendar's hangers over its frame, the divider's caps on its sides)
+   the alpha doubled up and the icon read as a stack of loose layers. Carrying the
+   fade on the <svg> instead of in the stroke colour flattens the icon first and
+   fades it as one shape — and it does that for every icon, not just this one. */
+#tabbar button .icn{font-size:1.5625rem;--icon-stroke:1.65;color:var(--label)}
+#tabbar button.on{color:var(--acc-ink)}
+#tabbar button.on .icn{--icon-stroke:2;color:inherit;opacity:1}
+/* A connection problem while the banner is switched off (Settings → Show connection status):
+   a dot on the Home tab and on the Settings gear. */
+#tabbar .tab-ic{position:relative;display:inline-flex}
+.tab-dot{
+  position:absolute;top:-1px;right:-3px;width:8px;height:8px;border-radius:50%;
+  background:var(--orange);box-shadow:0 0 0 2px var(--bg-el);pointer-events:none;
+}
+.iconbtn .tab-dot{top:5px;right:5px;box-shadow:0 0 0 2px var(--bg)}
+#tabbar button.start{margin-top:-24px}
+#tabbar button.start .cir{
+  width:52px;height:52px;border-radius:50%;background:var(--acc);color:var(--on-acc);
+  display:flex;align-items:center;justify-content:center;position:relative;
+  box-shadow:0 6px 18px -4px var(--acc);box-shadow:0 6px 18px -4px color-mix(in srgb,var(--acc) 55%,transparent);
+  transition:transform var(--fast) var(--ease);
+}
+#tabbar button.start:active .cir{transform:scale(.93)}
+#tabbar button.start .cir .icn{font-size:1.625rem;--icon-stroke:2;color:inherit;opacity:1}
+#tabbar button.start span{color:var(--acc-ink);font-weight:600}
+#tabbar button.start .tab-time{font-variant-numeric:tabular-nums}
+/* `.cir` is itself a <span>, so the label rules above and below reach it too and
+   outrank the `.cir` block — which is how the running state ended up painting an
+   orange play glyph onto an orange disc. Both states restate their own colour.
+   The disc is orange in either theme, so its glyph is black, not `--on-acc`. */
+#tabbar button.start .cir{color:var(--on-acc)}
+#tabbar button.start.rec .cir{background:var(--orange);color:#000;box-shadow:0 6px 18px -4px var(--orange);box-shadow:0 6px 18px -4px color-mix(in srgb,var(--orange) 55%,transparent)}
+#tabbar button.start.rec span{color:var(--orange-ink)}   /* the running clock is read: #ff9500 was 2.1:1 on the light bar */
+/* Three pings when a workout starts, then still (review 1.4.6): an endless ring kept the phone's
+   compositor busy for the whole workout, the biggest battery cost the Android pass measured.
+   The orange disc and the running clock already say a workout is on. */
+#tabbar button.start.rec .cir::after{
+  content:'';position:absolute;inset:0;border-radius:50%;
+  border:2px solid var(--orange);animation:ping 1.9s var(--ease) 3 both;
+}
+@keyframes ping{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.45);opacity:0}}
+
+/* NOTE on every backdrop-filter pair in this file: the -webkit- line comes first and the
+   standard property last, which is the order a prefixed/standard pair wants — whichever is
+   written last wins in the cascade, and that should be the standard name.
+
+   The opaque fallbacks for these frosted surfaces (no backdrop-filter support, and Reduce
+   Transparency) sit at the very end of this file: see "translucency fallbacks" there. */
+
+/* ------------------------------------------------------------ week strip -- */
+.week{display:flex;justify-content:space-between;gap:4px}
+.wday{
+  flex:1;text-align:center;padding:8px 2px 9px;border-radius:10px;
+  background:none;border:none;transition:background var(--fast);
+}
+/* The weekday initials in the readable grey and in their own case (Mo, Tu), as the Plan list writes
+   them: the tiny tracked capitals in the faint grey were 2.6:1 (design review 1.4.5). */
+.wday .lbl{font-size:var(--fs-caption);color:var(--label-2);font-weight:500;letter-spacing:0}
+.wday .num{font-size:var(--fs-body);font-weight:400;margin:4px 0;letter-spacing:-.012em}
+.wday .dot{width:5px;height:5px;border-radius:50%;background:transparent;margin:0 auto}
+.wday .dot.plan{background:var(--label-3)}
+.wday .dot.ovr{background:var(--orange)}
+.wday .dot.done{background:var(--acc)}
+/* a day off with a note on it (#261, lib/day-notes.js): the same colour on every calendar */
+.wday .dot.noted{background:var(--indigo)}
+.wday:active{background:var(--press-fill)}
+.wday.today .num{
+  background:var(--acc);color:var(--on-acc);font-weight:600;
+  width:31px;height:31px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;margin:2px auto;
+}
+
+/* ----------------------------------------------------------------- list -- */
+.list{display:flex;flex-direction:column;gap:8px}
+.item{
+  display:flex;align-items:center;gap:12px;background:var(--surface);
+  border-radius:var(--r-card);padding:10px 12px;min-height:60px;
+  transition:background var(--fast);text-align: start;width:100%;
+}
+.item:not(.tap-host):active{background:var(--press-fill)}
+.routine-list{position:relative}
+/* The routine editor's rail (P4): the superset link beside Move up over Move down. Each button is
+   40px wide; up and down reach into the row's padding, so each is a 40x40 target and the link a
+   40px square, where they were 28x24 and 32x28 in three separate places. */
+/* The arrows are out of sight since 1.4.6 (a hold moves an exercise, as on every list); only the
+   superset link is left on the rail. */
+.re-rail{flex:none;display:grid;grid-template-columns:40px;grid-template-rows:30px 30px;align-items:stretch;margin-block:-4px}
+.re-rail .iconbtn{width:auto;height:auto;border-radius:9px;font-size:var(--fs-subhead);position:relative;background:var(--surface-2)}
+.re-rail .re-link{grid-column:1;grid-row:1 / span 2;align-self:center;height:40px}
+.re-rail .re-up{grid-column:2;grid-row:1;border-end-start-radius:4px;border-end-end-radius:4px}
+.re-rail .re-down{grid-column:2;grid-row:2;margin-top:2px;border-start-start-radius:4px;border-start-end-radius:4px}
+.re-rail .re-up::before{inset:-10px -2px 0}
+.re-rail .re-down::before{inset:0 -2px -10px}
+.re-rail .re-link::before{inset:-2px}
+.re-rail span.re-link{display:block}
+.re-rail .iconbtn.on-ss{background:var(--acc-soft);color:var(--acc-ink)}
+/* the routine's actions (P4): a grouped list, then Delete apart, red, saying what it removes */
+.re-acts{margin-top:14px}
+.re-acts+.re-acts{margin-top:22px}
+.re-act-i{flex:none;font-size:var(--fs-title3);color:var(--acc-ink)}
+.re-danger .re-act-i{color:var(--red)}
+.re-acts .lrow+.lrow::before{inset-inline-start:46px}
+.lrow:disabled{opacity:.45;cursor:default}
+/* the exercise sheet's Delete (P6): its own group at the end of the sheet */
+.ex-del{margin-top:24px}
+.ex-del+.ex-del{margin-top:16px}
+.ex-del-i{flex:none;font-size:var(--fs-title3)}
+.ex-merge-i{color:var(--acc-ink)}
+.lrow:disabled:active{background:none}
+/* One column at every width (#277), whatever page it is on. The desktop layout puts the #app
+   lists outside a .narrow page in two columns, and before the .narrow rule below won on
+   specificity this list sat in that grid on a computer, while the reorder measures its rows top
+   to bottom and draws the drop line across the whole list: an exercise dragged just below the
+   next one in its column landed at the end. Supersets ("the exercise above") read as a column too. */
+#app .list.routine-list{display:flex;flex-direction:column}
+.routine-drag-row{touch-action:pan-y;-webkit-touch-callout:none;position:relative;transition:transform var(--fast) var(--ease)}
+.routine-list.is-reordering{user-select:none;-webkit-user-select:none}
+.routine-list.is-reordering .routine-drag-row.is-dragging{transition:none}
+.routine-drag-row.is-dragging{z-index:2;pointer-events:none}
+.routine-drag-row.is-dragging .item{box-shadow:0 10px 28px rgba(0,0,0,.22);background:var(--surface-2)}
+.routine-drop-indicator{
+  position:absolute;left:6px;right:6px;height:3px;border-radius:99px;
+  background:var(--acc);transform:translateY(-50%);pointer-events:none;z-index:3;
+}
+/* The drag handle (#277, #114). A long press anywhere on a row reorders it on every device,
+   but nothing on screen said so, and with a mouse nobody holds a row to find out. So a pointer
+   device gets the grip it looks for, with a grab cursor, and pressing it picks the row up at
+   once (RoutineEdit.jsx). A touch screen keeps the long press and the row's full width. */
+.routine-grip{
+  display:none;flex:none;align-self:stretch;align-items:center;margin:-10px -6px -10px -4px;padding:0 4px;
+  color:var(--label-3);font-size:var(--fs-callout);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+}
+@media (hover:hover) and (pointer:fine){
+  .routine-grip{display:flex}
+  .routine-grip:hover{color:var(--label-2)}
+}
+.routine-list.is-reordering,.routine-list.is-reordering *{cursor:grabbing}
+.thumb{width:50px;height:50px;border-radius:9px;object-fit:cover;background:#fff;flex:none}
+/* exercise pictures are decoration inside tappable rows/cards: no save-image callout on
+   a long press and no drag ghost when a scroll starts on the picture */
+.thumb,.exmedia img,.exmedia video{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+.thumb-x{
+  display:flex;align-items:center;justify-content:center;font-size:1.3125rem;
+  background:var(--surface-2);color:var(--label-2);
+}
+.item .tt{font-size:var(--fs-callout);font-weight:400;line-height:1.25;letter-spacing:-.009em}
+/* A row's subtitle wherever it sits: outside an .item it had no rule and came out as a second
+   17px title (Home's rest day, a past workout's sets, the exercise history). */
+.ss{color:var(--label-2);font-size:var(--fs-footnote);margin-top:2px}
+.item .ss{color:var(--label-2);font-size:var(--fs-footnote);margin-top:2px}
+.item .grow{flex:1;min-width:0}
+/* A row's opener as a real button (the routine editor's exercise name), so a row holding other
+   buttons is no button itself. Reads as the plain text it replaced. */
+.item .item-open{display:flex;flex-direction:column;justify-content:center;align-self:stretch;text-align:start}
+.item .item-open>span{display:block}
+.chev{color:var(--label);flex:none;font-size:var(--fs-subhead);--icon-stroke:2.4}
+.tag{
+  display:inline-flex;align-items:center;gap:3px;background:var(--surface-2);
+  color:var(--label-2);border-radius:6px;padding:3px 7px;font-size:var(--fs-caption);
+  font-weight:500;text-transform:capitalize;
+}
+.tag.acc{background:var(--acc-soft);color:var(--acc-ink)}
+/* Left / Right on a per-side row: one width for both (#322). The two hidden words share the
+   visible one's grid cell, so the pill is as wide as the longer word. */
+.tag.sidepill{display:inline-grid;justify-items:center;flex:none}
+.tag.sidepill>span,.tag.sidepill::before,.tag.sidepill::after{grid-area:1/1}
+.tag.sidepill::before{content:attr(data-l);visibility:hidden}
+.tag.sidepill::after{content:attr(data-r);visibility:hidden}
+/* On a phone the word has no room: a timed per-side row is number, pill, two steppers, play and
+   tick, and with "Sinistra" or "Esquerda" in the pill it ran 40 to 60 px off the screen at
+   360 px (#1239). There the pill is the one-letter badge a reps L/R row wears (.sidetag), and
+   the row takes that row's tighter gap. The word stays for a screen reader. */
+.tag.sidepill>.short{display:none}
+@media (max-width:480px){
+  .tag.sidepill{width:24px;height:24px;padding:0;align-items:center;border-radius:8px;font-size:var(--fs-caption2);font-weight:600}
+  .tag.sidepill::before,.tag.sidepill::after{display:none}
+  .tag.sidepill>.short{display:block}
+  .tag.sidepill>.full{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media (max-width:400px){
+  .setrow.timed:has(>.sidepill){gap:4px}
+  .setrow.timed>.sidepill{width:20px}
+}
+@media (max-width:340px){
+  .setrow.timed:has(>.sidepill){gap:3px}
+}
+/* favourite marker (issue #6): a small yellow star glued to the exercise name — distinct from
+   the accent "chosen" tag at the row's end, which means "already in a routine or the log" */
+.fav-star{color:var(--gold-ink);font-size:var(--fs-caption);display:inline-block;margin-inline-end:5px;vertical-align:-1px}
+.fav-btn{margin-top:-4px;flex:none}
+/* One long word (a German custom name) wraps instead of pushing the star off the screen. */
+.exdetail-name{min-width:0;overflow-wrap:anywhere}
+.fav-btn.on{color:var(--gold-ink)}
+/* Exercise cards (S.exerciseView 'cards', ExerciseViewToggle): the Library, the picker and the
+   muscle explorer as a grid of pictures with the name underneath — two across on a phone, more
+   as the page or sheet widens. The id-prefixed selectors outrank the desktop rules further down
+   that make every #app list two columns and every sheet list one. The catalogue pictures are
+   180px, which is why a card stays near that size instead of filling a phone's width. */
+.list.ex-grid,#app .list.ex-grid,#modal-root .list.ex-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ex-grid .item{position:relative;flex-direction:column;align-items:stretch;gap:8px;padding:8px}
+.ex-grid .item .thumb{width:100%;height:auto;aspect-ratio:1;border-radius:12px}
+.ex-grid .item .thumb-x{font-size:2.25rem}
+.ex-grid .item .tt{font-size:var(--fs-subhead)}
+/* The badges ride on the picture's top corners and "+ Plan" spans the foot of the card. The
+   picker's "+" carries an inline padding/margin that widens its hit area in a row; on a card it
+   sits on the picture, so those give way here. */
+.ex-grid .item>.tag{position:absolute;top:14px;inset-inline-start:14px}
+.ex-grid .item:not(.ex-new)>.chev{position:absolute;top:14px;inset-inline-end:14px;width:32px;height:32px;margin:0 !important;padding:7px !important;border-radius:50%;background:var(--surface)}
+.ex-grid .item>.btn{width:100%}
+/* "Create your own exercise" stays a row across the top of the grid */
+.ex-grid .item.ex-new{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px;padding:10px 12px}
+.ex-grid .item.ex-new .thumb{width:50px;height:50px;border-radius:9px}
+.ex-grid .item.ex-new .thumb-x{font-size:1.3125rem}
+/* The list/cards button (ExerciseViewToggle) at the end of the search field, as tall as it and
+   dressed like it; pressed while the cards are on. */
+.search-row{display:flex;gap:8px}
+.search-row>.search{flex:1;min-width:0}
+.search-row>.ex-view-btn{width:46px;height:auto;border-radius:10px;background:var(--surface-2);font-size:var(--fs-title3)}
+:root[data-theme="light"] .search-row>.ex-view-btn{background:rgba(118,118,128,.12)}
+.search-row>.ex-view-btn.on,:root[data-theme="light"] .search-row>.ex-view-btn.on{background:var(--acc-soft);color:var(--acc-ink)}
+
+/* ---------------------------------------------------------------- chips -- */
+.chips{
+  display:flex;gap:7px;overflow-x:auto;padding:4px 4px 6px;   /* room for a chip's focus outline inside a sheet (#162) */
+  scrollbar-width:none;
+}
+.chips::-webkit-scrollbar{display:none}
+/* horizontal strips: keep a sideways overscroll from chaining to the page and leave a
+   margin when a chip is scrolled into view. */
+.chips,.hm-wrap{overscroll-behavior-x:contain;scroll-padding-inline:16px}
+/* EVERY sideways strip in the app, in one place (src/strips.test.js fails a new overflow-x:auto
+   rule that is not listed here). overflow-x:auto quietly makes overflow-y auto as well, so a
+   strip whose children poke out a few pixels (a chip's 44 pt hit area, a focus ring) became a
+   vertical scroller too: on iOS a vertical swipe on it dragged the strip down with the finger
+   instead of scrolling the page (Settings > Live widget's moments, 1.4.5 TestFlight 67; the chip
+   rows before that). So a strip never scrolls vertically (overflow-y:hidden), keeps its sideways
+   overscroll to itself, and leaves both pan axes to the browser: a sideways swipe scrolls the
+   strip, a vertical one that starts on it scrolls the page (pan-x alone used to swallow that). */
+.chips,.seg.seg-scroll,.fv-strip,.pc-picks,.sharew-pick,.ci-rail,.tr-controls .tr-chips,.hm-wrap,.pcard-tabs,.chips-row{
+  overflow-y:hidden;overscroll-behavior-x:contain;overscroll-behavior-y:auto;touch-action:pan-x pan-y}
+:is(.chips,.seg.seg-scroll,.fv-strip,.pc-picks,.sharew-pick,.ci-rail,.tr-chips,.pcard-tabs,.chips-row) :is(.chip,button)::before{top:0;bottom:0}
+/* The chip hit-area (.chip::before, inset:-6px) must not poke out of the strip vertically:
+   overflow-x:auto makes overflow-y auto as well, and that 6px of positioned overflow gave
+   the 32px row a 36px scroll height — a diagonal swipe, wheel or drag then scrolled the
+   whole row up by 4px and left it there. Vertical slop is clipped by the strip anyway. */
+.chips .chip::before{top:0;bottom:0}
+/* A row of a few chips that never scrolls (the weigh-in nudges): no strip to poke out of, so each
+   chip gets the full 44 pt tap height, and they wrap rather than run off a narrow screen. */
+.chips.fit{overflow:visible;flex-wrap:wrap}
+.chips.fit .chip::before{top:-7px;bottom:-7px}
+.chip{
+  flex:none;padding:6px 13px;border-radius:99px;background:var(--surface);
+  font-size:.875rem;font-weight:400;color:var(--label);text-transform:capitalize;
+  letter-spacing:-.006em;transition:background var(--fast),color var(--fast),transform var(--fast) var(--ease);
+}
+.chip:active{transform:scale(var(--press-scale))}
+.chip.on{background:var(--acc);color:var(--on-acc);font-weight:500}
+.chip.on .dim{color:color-mix(in srgb,var(--on-acc) 62%,transparent)}
+@supports not (color: color-mix(in srgb, red 50%, blue)){.chip.on .dim{color:var(--on-acc)}}
+/* A chip with an icon in front (the day note's Sick / Travelling / …): the icon is a block, so
+   without this the label wrapped under it and every chip became a two-line button. One line
+   each; a row wider than the sheet scrolls sideways like every .chips strip. */
+.chip.ichip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+/* The Library's one filter row (P7): a chosen chip is a neutral fill, --label on --surface-3, so
+   the accent is not spent on chrome three times before the first exercise. */
+.lib-filters{margin-bottom:10px}
+.lib-filters .chip.on{background:var(--surface-3);color:var(--label)}
+.lib-filters .chip.ichip .icn{font-size:var(--fs-caption);--icon-stroke:2.2}
+.lib-filters .chip.on .icn{color:var(--label-2)}
+.lib-fbtn .icn{font-size:var(--fs-subhead)!important;--icon-stroke:1.9!important}
+.lib-fn{min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--label);color:var(--bg);font-size:var(--fs-caption);font-weight:600;display:inline-grid;place-items:center;font-variant-numeric:tabular-nums}
+.chips.wrap{flex-wrap:wrap;overflow:visible;touch-action:auto}
+.lib-fsheet .chip.on{background:var(--surface-3);color:var(--label)}
+/* the row's "add to my plan": a quiet trailing icon button instead of a tinted "+ Plan" on every row */
+.item .lib-add{width:32px;height:32px;font-size:var(--fs-subhead);background:var(--surface-2);color:var(--label-2)}
+.chip .qstate{text-transform:none}
+/* On a phone these rows scroll by swipe. On a pointer device lib/hchips.js lets you
+   click-drag anywhere on the row to pull it along; a grab cursor on rows that actually
+   overflow (data-xscroll, set by hchips.js on hover) is the hint. */
+@media (hover:hover) and (pointer:fine){
+  .chips[data-xscroll]{cursor:grab}
+}
+/* while a drag is in flight: no text selection, grabbing cursor everywhere (the `*` rule
+   outweighs button{cursor:pointer} so it holds even over a chip) */
+body.chips-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
+body.chips-dragging *{cursor:inherit}
+
+/* =========================== CONTROLS ==================================== */
+
+/* --- text field --- */
+.field,.input{
+  width:100%;background:var(--surface);border:none;border-radius:var(--r);
+  padding:13px 15px;font-size:var(--fs-body);letter-spacing:-.012em;outline:none;
+  transition:box-shadow var(--fast);
+}
+.field::placeholder,.input::placeholder{color:var(--label-3)}
+/* The two search boxes sit on a grey fill, where --label-3 is 2.6:1 (dark) and 1.7:1 (light); a placeholder is text */
+.search .input::placeholder,.searchf .field::placeholder{color:var(--label-2)}
+:root[data-theme="light"] .search .input::placeholder,:root[data-theme="light"] .searchf .field::placeholder{color:rgba(60,60,67,.8)}
+.field:focus,.input:focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.field.area,textarea.input{min-height:92px;resize:vertical;line-height:1.42}
+.measure-date{display:block;margin-bottom:14px}
+.measure-date>span,.measure-field>span:first-child{display:block;color:var(--label-2);font-size:var(--fs-footnote);margin:0 2px 6px}
+.measure-date .field{background:var(--surface-2)}
+/* The weigh-in sheet's date and time side by side (#859); the list's rows open a weigh-in to edit. */
+.bw-when{gap:10px;align-items:stretch;margin-bottom:14px}
+.bw-when>.measure-date{flex:1;min-width:0;margin-bottom:0}
+.bw-when>.bw-time{flex:0 0 auto;display:flex;flex-direction:column}
+.bw-time .timef{display:flex;flex:1;min-height:44px;width:100%;box-sizing:border-box;background:var(--surface-2)}
+.bw-row{padding:9px 2px;border-bottom:1px solid var(--sep)}
+.bw-row.bw-sub{padding-inline-start:14px}
+.bw-when-btn{background:none;border:0;padding:4px 0;font:inherit;color:inherit;text-align:start;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-width:0}
+.bw-src{font-size:var(--fs-caption2);color:var(--pink)}
+.bw-day{padding:10px 2px 2px}
+.measure-form{display:grid;grid-template-columns:1fr 1fr;gap:11px 10px}
+.measure-field{min-width:0}
+.measure-input{height:47px;background:var(--surface-2);border-radius:var(--r);display:flex;align-items:center;padding:0 12px;gap:6px}
+.measure-input .num{width:100%;min-width:0;background:transparent;border:0;outline:none;font-size:1.125rem;font-weight:500;color:var(--label);padding:0}
+.measure-input i{font-style:normal;color:var(--label-3);font-size:var(--fs-footnote)}
+.measure-options{margin:12px 0 16px}
+.measure-select{margin-bottom:10px;background:var(--surface-2)}
+.measure-preview{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:11px;padding-top:10px;border-top:1px solid var(--sep);font-size:var(--fs-caption);color:var(--label-2)}
+.measure-preview b{color:var(--label);font-weight:500}
+/* Body composition from the health hub (components/HealthBodyCard.jsx): two tiles a row. */
+.hc-body{margin-top:12px}
+.hc-body-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;margin-top:10px}
+.hc-body-cell{min-width:0;display:flex;flex-direction:column;gap:2px}
+.hc-body-k{font-size:var(--fs-caption);color:var(--label-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hc-body-cell b{font-size:var(--fs-title3);font-weight:600;font-variant-numeric:tabular-nums;color:var(--label)}
+.hc-body-cell b i{font-style:normal;font-weight:400;font-size:var(--fs-footnote);color:var(--label-3)}
+.hc-body-s{font-size:var(--fs-caption);color:var(--label-3)}
+/* Daily form (v1.4.5, gm-insights): the check-in sheet before a workout (components/DailyCheckin.jsx)
+   and the card in Stats (components/DailyFormCard.jsx). The scale is five equal pips in a tone-step
+   track; the chosen one takes the accent. No borders, the surfaces step in tone. */
+.dfc-sub{margin:-2px 0 14px;line-height:1.45}
+.dfc-row{margin-bottom:12px}
+.dfc-q{display:flex;align-items:center;gap:8px;font-size:var(--fs-subhead);font-weight:600;color:var(--label);margin-bottom:6px}
+.dfc-q .ico,.dfc-q svg{width:18px;height:18px;color:var(--label-2)}
+.dfc-scale{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;background:var(--surface-2);border-radius:12px;padding:3px}
+.dfc-pip{min-height:44px;border:0;border-radius:9px;background:transparent;color:var(--label-2);font:inherit;font-size:var(--fs-body);font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;
+  transition:background-color var(--fast,160ms) var(--ease,ease-out),color var(--fast,160ms) var(--ease,ease-out),transform 120ms ease-out;touch-action:manipulation}
+.dfc-pip:active{transform:scale(.95)}
+.dfc-pip.on{background:var(--acc);color:var(--on-acc)}
+.dfc-pip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.dfc-ends{display:flex;justify-content:space-between;gap:12px;margin-top:4px;font-size:var(--fs-caption);color:var(--label-2)}
+.dfc-ends span:last-child{text-align:end}
+.dfc-hint{margin:-6px 0 12px}
+.dfc-light{background:var(--surface-2);border-radius:var(--r);padding:12px 14px;margin:4px 0 14px;display:flex;flex-direction:column;gap:8px}
+.dfc-light .seg-inline{margin-inline-start:0;width:100%}
+.dfc-light-t{font-weight:600;color:var(--label)}
+.dform-card .dfc-vitals{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;margin-top:12px}
+.dfc-vital{min-width:0;display:flex;flex-direction:column;gap:2px}
+.dfc-vital-k{font-size:var(--fs-caption);color:var(--label-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dfc-vital b{font-size:var(--fs-title3);font-weight:600;font-variant-numeric:tabular-nums;color:var(--label)}
+.dfc-vital b i{font-style:normal;font-weight:400;font-size:var(--fs-footnote);color:var(--label-2)}
+.dfc-vital-s{font-size:var(--fs-caption);color:var(--label-2)}
+.dfc-src{margin-top:8px}
+.dfc-ins{display:flex;flex-direction:column;margin-top:12px;background:var(--surface-2);border-radius:var(--r);overflow:hidden}
+.dfc-in{display:flex;align-items:center;gap:12px;padding:11px 14px}
+.dfc-in+.dfc-in{box-shadow:inset 0 .5px 0 var(--sep)}
+.dfc-in-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dfc-in-t{font-size:var(--fs-subhead);color:var(--label);font-weight:500}
+.dfc-in-s{font-size:var(--fs-caption);color:var(--label-2)}
+.dfc-in-v{flex:none;font-size:var(--fs-title3);font-weight:600;font-variant-numeric:tabular-nums;color:var(--label)}
+.dfc-in-v.up{color:var(--green-ink)}
+.dfc-note{margin-top:10px;line-height:1.45}
+@media (prefers-reduced-motion:reduce){.dfc-pip{transition:background-color 120ms ease,color 120ms ease}.dfc-pip:active{transform:none}}
+.exnote{
+  background:var(--surface);border-radius:var(--r);padding:13px 15px;
+  line-height:1.45;white-space:pre-wrap;font-size:var(--fs-subhead);margin-bottom:10px;color:var(--label-2);
+}
+
+/* --- search field --- */
+.searchf{position:relative;display:flex;align-items:center}
+.searchf .lead{
+  position:absolute;inset-inline-start:11px;font-size:var(--fs-callout);color:var(--label-3);
+  pointer-events:none;--icon-stroke:2.1;z-index:1;
+}
+.searchf .field{padding-inline-start:35px;padding-inline-end:36px;background:var(--surface-2);border-radius:10px}
+:root[data-theme="light"] .searchf .field{background:rgba(118,118,128,.12)}
+.searchf .clear{
+  position:absolute;inset-inline-end:8px;width:22px;height:22px;border-radius:50%;
+  background:var(--label-3);color:var(--bg);display:flex;align-items:center;
+  justify-content:center;font-size:var(--fs-caption2);--icon-stroke:3;
+}
+/* legacy .search wrapper */
+.search{position:relative}
+.search .input{padding-inline-start:35px;background:var(--surface-2);border-radius:10px}
+:root[data-theme="light"] .search .input{background:rgba(118,118,128,.12)}
+.search>svg{
+  position:absolute;inset-inline-start:11px;top:50%;transform:translateY(-50%);z-index:1;
+  width:16px;height:16px;stroke:var(--label-3);fill:none;stroke-width:2.1;stroke-linecap:round;
+}
+/* The live result count (Library and the exercise picker, from GitLab !31): a pill at the end
+   of the field while a search or filter narrows the list. The field makes room for it only while
+   it is there, so a long placeholder is not cut short for nothing. */
+.search.has-count .input{padding-inline-end:62px}
+.search .search-count{
+  position:absolute;inset-inline-end:9px;top:50%;transform:translateY(-50%);
+  font-size:var(--fs-caption);font-weight:600;line-height:1.4;color:var(--label-2);
+  background:var(--surface-3);padding:2px 8px;border-radius:99px;
+  font-variant-numeric:tabular-nums;pointer-events:none;user-select:none;
+}
+/* The × that empties the search (Library and the exercise picker), the same round button as
+   SearchField's, at the end of the field; the count moves in beside it while both show. */
+.search .clear{
+  position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);z-index:1;
+  width:22px;height:22px;border-radius:50%;
+  background:var(--label-3);color:var(--bg);display:flex;align-items:center;
+  justify-content:center;font-size:var(--fs-caption2);--icon-stroke:3;
+}
+.search.has-clear .input{padding-inline-end:36px}
+.search.has-count.has-clear .input{padding-inline-end:90px}
+.search.has-clear .search-count{inset-inline-end:36px}
+
+/* --- switch --- */
+.sw{
+  width:51px;height:31px;border-radius:99px;background:var(--surface-3);
+  flex:none;padding:2px;display:flex;align-items:center;
+  transition:background var(--med) var(--ease);
+}
+.sw .knob{
+  width:27px;height:27px;border-radius:50%;background:#fff;
+  box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);
+  transition:transform var(--med) var(--ease),width var(--fast) var(--ease);
+}
+.sw.on{background:var(--acc)}
+/* On an accent nearly as light as the knob (an own white or pale yellow, the gold preset) the
+   knob gets a hairline ring so it does not vanish into the track. lib/accent.js sets --knob-ring
+   for an own colour; it is transparent everywhere else. */
+.sw.on .knob{box-shadow:0 0 0 1px var(--knob-ring,transparent),0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16)}
+.sw.on .knob{transform:translateX(20px)}
+.sw:active .knob{width:31px}
+.sw.on:active .knob{transform:translateX(16px)}
+.sw:disabled{opacity:.4}
+
+/* --- segmented control --- */
+/* flex, not grid: an absolutely-positioned child of a GRID container is placed
+   into a grid area, so the sliding thumb resolved top/bottom against the wrong
+   box and overflowed the track. A flex container leaves abspos children on the
+   padding box, which is what the thumb needs. */
+.seg{
+  position:relative;display:flex;
+  background:var(--surface-3);border-radius:9px;padding:2px;isolation:isolate;
+}
+.seg>button{flex:1 1 0;min-width:0}
+:root[data-theme="light"] .seg{background:rgba(118,118,128,.12)}
+.seg-sel{
+  position:absolute;z-index:0;top:2px;bottom:2px;inset-inline-start:2px;
+  width:calc((100% - 4px)/var(--n));
+  transform:translateX(calc(100% * var(--i)));
+  background:var(--surface);border-radius:7px;
+  box-shadow:0 3px 8px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.06);
+  transition:transform var(--med) var(--ease);
+}
+:root[data-theme="light"] .seg-sel{background:#fff}
+/* Dark: the chosen segment is raised, a step lighter than its track, as on the iPhone. It used to
+   be --surface on a --surface-3 track, darker than the track, so the choice read as a dent pressed
+   into the control rather than the piece standing on it (design review 1.4.5). */
+:root:not([data-theme="light"]) .seg{background:rgba(118,118,128,.24)}
+:root:not([data-theme="light"]) .seg-sel{background:#636366;box-shadow:0 3px 8px rgba(0,0,0,.24),0 1px 1px rgba(0,0,0,.12)}
+.seg button{
+  position:relative;z-index:1;padding:6px 8px;font-size:.875rem;font-weight:500;
+  letter-spacing:-.006em;color:var(--label);display:flex;align-items:center;
+  justify-content:center;gap:5px;min-height:32px;transition:opacity var(--fast),transform var(--fast) var(--ease);
+}
+.seg button .icn{font-size:var(--fs-callout)}
+.seg button:not(.on){color:var(--label-2);font-weight:400}
+.seg button:active{transform:scale(var(--press-scale))}
+/* sitting in a list row: shrink to content instead of filling the row. The control never
+   shrinks below its labels, so a row whose title and control do not both fit — most translated
+   packs at 390px: "Übungs-Animationen" against "Voll · Klein · Aus" — wraps the control onto its
+   own line under the title instead of painting it over the title. */
+.seg-inline{flex:none;min-width:132px;max-width:100%;margin-inline-start:auto}
+.lrow:has(.seg-inline){flex-wrap:wrap}
+.lrow:has(.seg-inline) .lrow-m{min-width:min(150px,100%)}
+.seg-range{margin-bottom:10px}
+/* More choices than a phone row holds (Stats → Exercise progress can offer five): each segment as
+   wide as its label, the row scrolling sideways inside its track, the chosen one lifted in place.
+   Squeezed into fifths, "Top set" broke onto two lines and "Bodyweight" ran out of the track.
+   Where the row does fit, the segments still share it out evenly (design review 1.4.5). */
+.seg.seg-scroll{overflow-x:auto;scrollbar-width:none}
+.seg.seg-scroll::-webkit-scrollbar{display:none}
+.seg.seg-scroll>button{flex:1 0 auto;padding-inline:12px;white-space:nowrap;border-radius:7px;transition:background var(--fast),opacity var(--fast)}
+.seg.seg-scroll>.seg-sel{display:none}
+.seg.seg-scroll>button.on{background:var(--surface);box-shadow:0 3px 8px rgba(0,0,0,.12),0 1px 1px rgba(0,0,0,.06)}
+:root[data-theme="light"] .seg.seg-scroll>button.on{background:#fff}
+:root:not([data-theme="light"]) .seg.seg-scroll>button.on{background:#636366}
+/* Every segment as wide as the widest label (QA 10-05: with flex:1 1 0 the track was sized by the
+   labels' sum but split evenly, so "Compact" / "Versteckt" got less than its own width and
+   touched the segment's edge). A grid of equal 1fr columns sizes each to the widest one, so the
+   thumb (100%/n) still lines up; the sliding thumb is absolutely positioned with no grid
+   placement, so its box is the track's padding box, as in the flex version. */
+.seg-inline{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.seg-inline button{padding:5px 12px;font-size:var(--fs-footnote);min-height:28px}
+.seg-inline button span{white-space:nowrap}
+.seg-inline button .icn{font-size:.875rem}
+
+/* native time input, restyled to sit in a row like a value label */
+.timef{
+  background:var(--surface-2);border:none;border-radius:8px;padding:6px 10px;
+  font-size:var(--fs-callout);color:var(--label);outline:none;font-variant-numeric:tabular-nums;
+  min-width:0;max-width:100%;
+}
+/* A date or time field is as wide as the browser draws it and will not give way, and neither will
+   the title beside it once that is down to its longest word: the Polish "Godzina rozpoczęcia" plus
+   the clock leaves a 320px row 17px short, and the field then hangs over the edge of the card with
+   its picker icon. Such a row wraps the field onto a line of its own under the title instead, still
+   flush right — the same way a row carrying an inline segmented control does. */
+.lrow:has(.timef){flex-wrap:wrap}
+.lrow>.timef{margin-inline-start:auto}
+.timef::-webkit-calendar-picker-indicator{filter:invert(.5)}
+:root[data-theme="light"] .timef::-webkit-calendar-picker-indicator{filter:none}
+
+/* --- stepper --- */
+.stp-w{display:flex;flex-direction:column;gap:6px;min-width:0}
+.stp-l{font-size:var(--fs-footnote);color:var(--label-2);text-align:center}
+.stp{
+  display:flex;align-items:center;background:var(--surface-2);
+  border-radius:10px;overflow:hidden;min-width:0;
+}
+.stp button{
+  width:40px;height:44px;flex:none;color:var(--label);font-size:var(--fs-callout);
+  display:flex;align-items:center;justify-content:center;
+  transition:background var(--fast),transform var(--fast) var(--ease);--icon-stroke:2.2;
+}
+.stp button:active{transform:scale(var(--press-scale-sm))}
+.stp button:focus-visible{outline-offset:-2px}   /* .stp clips, so an outside ring was cut off */
+.stp .val{
+  flex:1;min-width:0;display:flex;align-items:baseline;justify-content:center;gap:3px;padding:0 2px;
+  align-self:stretch;
+}
+.stp .num:focus-visible{outline:2px solid var(--acc-ink);outline-offset:-2px;border-radius:8px}
+.stp .val i{font-style:normal;font-size:var(--fs-caption);color:var(--label-2);flex:none}
+.stp .num{
+  width:100%;min-width:0;text-align:center;background:none;border:none;outline:none;
+  font-size:var(--fs-body);font-weight:500;letter-spacing:-.012em;padding:0;
+  -moz-appearance:textfield;appearance:textfield;
+  /* the field is the whole height of the stepper, not just its 18px text line, so a tap
+     anywhere between the two buttons focuses it */
+  height:100%;min-height:40px;cursor:text;
+}
+.stp .num::-webkit-inner-spin-button{display:none}
+.stp.invalid{box-shadow:inset 0 0 0 1px var(--red)}
+
+/* --- slider --- */
+.sld{position:relative;height:32px;display:flex;align-items:center;cursor:pointer;touch-action:none}
+.sld-track{
+  position:absolute;inset-inline-start:0;inset-inline-end:0;height:6px;border-radius:99px;
+  background:var(--surface-3);overflow:hidden;
+}
+.sld-fill{display:block;height:100%;background:var(--acc);border-radius:99px}
+.sld-knob{
+  position:absolute;width:26px;height:26px;border-radius:50%;background:#fff;
+  transform:translateX(-50%);
+  box-shadow:0 4px 10px rgba(0,0,0,.22),0 1px 2px rgba(0,0,0,.16);
+  transition:transform var(--fast) var(--ease);
+}
+.sld.dragging .sld-knob{transform:translateX(-50%) scale(1.14)}
+
+/* --- checkbox --- */
+.chk,.ck{
+  width:30px;height:30px;border-radius:50%;flex:none;position:relative;
+  display:flex;align-items:center;justify-content:center;
+  /* The ring is the screen's main control, so it gets the 3:1 a control needs: --label-4 was 1.5:1
+     and vanished in a bright gym (design review 1.4.5). */
+  background:none;box-shadow:inset 0 0 0 1.8px var(--grey);color:transparent;
+  transition:background var(--fast),box-shadow var(--fast),color var(--fast),transform var(--fast);
+}
+.chk .icn{font-size:var(--fs-callout);--icon-stroke:2.6}
+/* 30px is the right look next to a stepper but a poor target: extend the tap area to 44px
+   without painting it; the left side stays shorter so a neighbouring button keeps its edge
+   (set rows have an 8px gap, so they take the full 7px) */
+.chk::before,.ck::before{content:'';position:absolute;inset:-7px -7px -7px -4px}
+.setrow .chk::before{inset:-7px}
+.chk.on{background:var(--acc);box-shadow:none;color:var(--on-acc)}
+.chk:active,.ck:active{transform:scale(var(--press-scale-sm))}
+.ck svg{
+  width:16px;height:16px;stroke:transparent;fill:none;stroke-width:2.6;
+  stroke-linecap:round;stroke-linejoin:round;transition:stroke var(--fast);
+}
+.ck.on{background:var(--acc);box-shadow:none}
+.ck.on svg{stroke:var(--on-acc)}
+

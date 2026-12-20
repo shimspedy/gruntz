@@ -28,7 +28,7 @@ export function getSupabase(): SupabaseClient | null {
         // mean signing in every time.
         persistSession: true,
         autoRefreshToken: true,
-        // No deep-link callback: sign-in is a six-digit code typed into the app,
+        // No deep-link callback: sign-in is an email code typed into the app,
         // so there is no URL to detect and nothing to route.
         detectSessionInUrl: false,
       },

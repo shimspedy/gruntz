@@ -65,14 +65,25 @@ test('bios are bounded on the server and kept with a report', () => {
   assert.match(fn('report_athlete'), /reported_bio/);
 });
 
-test('the profile screen replaces the old posts-only route everywhere', () => {
-  const nav = fs.readFileSync(path.join(root, 'src/types/navigation.ts'), 'utf8');
-  assert.doesNotMatch(nav, /AthletePosts/);
-  assert.match(nav, /AthleteProfile: \{ userId\?: string; name\?: string \} \| undefined;/);
-  for (const file of ['src/screens/FeedScreen.tsx', 'src/screens/PostDetailScreen.tsx', 'src/screens/AthletesScreen.tsx']) {
+test('only group training routes remain in the mobile app', () => {
+  const retired = /\b(Feed|PostDetail|ComposePost|Athletes|AthleteProfile|Communities|Activity)(?:Screen)?\b/;
+  for (const file of ['src/types/navigation.ts', 'src/navigation/RootNavigator.tsx', 'src/screens/TrainScreen.tsx', 'src/components/TabHeader.tsx']) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
-    assert.doesNotMatch(source, /'AthletePosts'/, `${file} no longer opens the old route`);
-    assert.match(source, /'AthleteProfile'/, `${file} opens the profile`);
+    assert.doesNotMatch(source, retired);
+    assert.match(source, /Groups/);
+  }
+  const chrome = fs.readFileSync(path.join(root, 'src/navigation/TabBar.tsx'), 'utf8');
+  assert.doesNotMatch(chrome, retired);
+  assert.doesNotMatch(chrome, /BottomTabBarProps|accessibilityRole="tab"/);
+  assert.match(chrome, /<SessionMiniBar/);
+  assert.match(chrome, /<ChallengePill/);
+  const nav = fs.readFileSync(path.join(root, 'src/navigation/RootNavigator.tsx'), 'utf8');
+  assert.match(nav, /Team: 'team\/:teamId'/);
+  assert.match(nav, /LeaderTools: 'join\/:code'/);
+  assert.match(nav, /name="TeamWorkout"/);
+  for (const file of ['src/services/teamStartup.ts', 'src/services/sessionCommit.ts', 'src/screens/SettingsScreen.tsx']) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.doesNotMatch(source, /syncAthleteProfile|rememberWorkout|recordPlanFollow|setDiscoverable|feed_page/);
   }
 });
 
@@ -94,33 +105,15 @@ test('activity functions are closed to anon and read only rows aimed at the call
   assert.match(activitySql, /alter table public\.athlete_activity_reads enable row level security;/);
 });
 
-test('activity rows map to items and drop anything malformed', () => {
-  const { toActivityItems } = createLoader({
-    './supabaseClient': { getSupabase: () => null },
-    './feed': { REACTIONS: [{ key: 'strong' }, { key: 'fire' }] },
-  })('src/services/activity.ts');
-  const row = { actor_id: 'u1', display_name: 'Brooks', avatar_version: 2, created_at: '2026-11-18T10:00:00Z', post_id: 'p1', comment_id: null, emoji: 'strong', body: null, post_preview: ' Leg day ', post_kind: 'workout', is_following: true, actor_followable: true, unread: true };
-  const items = toActivityItems([
-    { ...row, kind: 'reaction' },
-    { ...row, kind: 'reaction', emoji: 'nuke' },
-    { ...row, kind: 'hack' },
-  ], new Map([['u1.jpg', 'https://signed/u1']]));
-  assert.equal(items.length, 2, 'an unknown kind is dropped');
-  assert.equal(items[0].reaction, 'strong');
-  assert.equal(items[1].reaction, null, 'an unknown reaction is not shown');
-  assert.equal(items[0].avatarUrl, 'https://signed/u1');
-  assert.equal(items[0].postPreview, 'Leg day');
-  assert.notEqual(items[0].key, toActivityItems([{ ...row, kind: 'follow' }], new Map())[0].key);
-});
-
-test('a follow push opens the follower, and only a well-formed profile link is trusted', () => {
+test('retired social notifications are ignored while team and activity links still open', () => {
   const { resolveNotificationLink } = createLoader()('src/navigation/notificationLink.ts');
-  const id = '00000000-0000-0000-0000-00000000000b';
-  assert.equal(resolveNotificationLink({ type: 'athlete-follow', url: 'gruntz://athletes', profileUrl: `gruntz://athlete/${id}` }, Date.now()), `gruntz://athlete/${id}`);
-  assert.equal(resolveNotificationLink({ type: 'athlete-follow', url: 'gruntz://athletes', profileUrl: 'https://evil.example/athlete/x' }, Date.now()), 'gruntz://athletes');
-  assert.equal(resolveNotificationLink({ type: 'athlete-follow', url: 'gruntz://athletes', profileUrl: `gruntz://athlete/${id}/../settings` }, Date.now()), 'gruntz://athletes');
-  const push = fs.readFileSync(path.join(root, 'supabase/functions/team-push/index.ts'), 'utf8');
-  assert.match(push, /profileUrl: `gruntz:\/\/athlete\/\$\{userId\}`/, 'the follower id is the verified caller, not request input');
+  for (const resource of ['athletes', 'athlete/abc', 'feed', 'post/abc', 'activity', 'communities']) {
+    assert.equal(resolveNotificationLink({ url: 'gruntz://' + resource }, Date.now()), null);
+  }
+  assert.equal(resolveNotificationLink({ type: 'athlete-follow', profileUrl: 'gruntz://athlete/00000000-0000-0000-0000-00000000000b' }), null);
+  assert.equal(resolveNotificationLink({ type: 'team-message', url: 'gruntz://team/abc-123' }), 'gruntz://team/abc-123?tab=chat');
+  assert.equal(resolveNotificationLink({ type: 'team-nudge', url: 'gruntz://team/abc-123' }), 'gruntz://team/abc-123');
+  assert.equal(resolveNotificationLink({ url: 'gruntz://activities/42' }), 'gruntz://activities/42');
 });
 
 test('Instagram stories are offered only through the allow-listed scheme', () => {

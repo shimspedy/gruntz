@@ -62,3 +62,10 @@ supabase/.temp/
 
 # Local Xcode release archives
 /build/
+
+# Generated offline training and diary artifacts
+/studio/native/
+/studio/frontend/public/nutrition-app/
+/studio/nutrition/.local-out/
+/studio/nutrition/local/**/node_modules/
+/studio/nutrition/.next/

@@ -337,7 +337,7 @@ export default function RunTrackerScreen() {
   const close = () => {
     if (pendingRef.current) return;
     if (!tracker.isTracking) return navigation.goBack();
-    Alert.alert('Activity in progress', tracker.isPaused ? 'Your activity will stay paused. Open the + menu to return and resume.' : indoor ? 'Your walk keeps timing. Open the + menu to return to it.' : tracker.backgroundEnabled ? 'Recording will continue. Open the + menu to return to your activity.' : 'Your activity stays open in Gruntz. Keep the app in the foreground to record location.', [
+    Alert.alert('Activity in progress', tracker.isPaused ? 'Your activity will stay paused. Open Run or ruck to return and resume.' : indoor ? 'Your walk keeps timing. Open Run or ruck to return to it.' : tracker.backgroundEnabled ? 'Recording will continue. Open Run or ruck to return to your activity.' : 'Your activity stays open in Gruntz. Keep the app in the foreground to record location.', [
       { text: 'Stay here', style: 'cancel' },
       { text: tracker.isPaused ? 'Leave paused' : 'Keep recording', onPress: () => navigation.goBack() },
       { text: indoor ? 'End walk' : 'End & save', onPress: () => void (indoor ? stopForReview() : stopAndSave()) },

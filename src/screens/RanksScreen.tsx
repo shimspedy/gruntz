@@ -149,7 +149,7 @@ export default function RanksScreen() {
         </Text>
       ) : null}
 
-      <SectionTitle title="Training Measures" action="Stats" onAction={() => navigation.navigate('Stats')} style={styles.section} />
+      <SectionTitle title="Measures" action="Mission records" onAction={() => navigation.navigate('Stats')} style={styles.section} />
       <View style={{ gap: space.sm, paddingHorizontal: space.md }}>
         {skills.map((sk) => (
           <SkillRow key={sk.key} name={sk.name} blurb={sk.blurb} icon={sk.icon} score={sk.score} basis={sk.basis} />

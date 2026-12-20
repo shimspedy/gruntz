@@ -1,21 +1,18 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { useNavigation, useScrollToTop } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, TextInput, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { ToolScreen } from '../components/TabHeader';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { TabHeader } from '../components/TabHeader';
-import { branchDefaultTest, getTestReadiness, getTestsForBranch, type TestEventDefinition } from '../data/militaryTests';
-import { useTabChromeInset } from '../navigation/TabBar';
+import { branchDefaultTest, getTestReadiness, getTestsForBranch, militaryTests, type TestEventDefinition } from '../data/militaryTests';
 import { useReadinessStore } from '../store/useReadinessStore';
 import { isCardHidden, useChromePrefs } from '../store/useUiStore';
 import { useUserStore } from '../store/useUserStore';
 import type { FitnessTestType, ServiceBranch } from '../types';
 import { Button } from '../ui/Button';
 import { Icon } from '../ui/Icon';
-import { SectionTitle } from '../ui/Layout';
+import { Group, Row, SectionTitle } from '../ui/Layout';
 import { Bar, Ring } from '../ui/Progress';
 import { Tap } from '../ui/Pressable';
-import { Segmented } from '../ui/Segmented';
 import { Sheet } from '../ui/Sheet';
 import { SwipeDismiss } from '../ui/SwipeDismiss';
 import { Text } from '../ui/Text';
@@ -90,10 +87,6 @@ function weeksOutLabel(weeks: number) {
 
 export default function TestScreen() {
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
-  const bottom = useTabChromeInset();
-  const ref = React.useRef<ScrollView>(null);
-  useScrollToTop(ref);
   const profile = useUserStore((s) => s.profile);
   const setProfile = useUserStore((s) => s.setProfile);
   const testScores = useReadinessStore((s) => s.testScores);
@@ -106,19 +99,29 @@ export default function TestScreen() {
   const [sharing, setSharing] = useState(false);
   const metric = useUserStore((s) => s.profile?.settings.units === 'metric');
 
-  const branch = profile?.service_branch ?? 'general';
-  const tests = getTestsForBranch(branch);
-  const test = tests.find((t) => t.id === profile?.fitness_test_type) ?? tests.find((t) => t.id === branchDefaultTest[branch]) ?? tests[0] ?? getTestsForBranch('general')[0];
+  // Browsing another service is local to this screen. Keep the account's
+  // training focus and countdown attached to its saved test.
+  const [choosingTest, setChoosingTest] = useState(false);
+  const [selection, setSelection] = useState<{ from: FitnessTestType; id: FitnessTestType } | null>(null);
+  const service = profile?.service_branch ?? 'general';
+  const tests = getTestsForBranch(service);
+  const saved = tests.find(t => t.id === profile?.fitness_test_type)
+    ?? tests.find(t => t.id === branchDefaultTest[service]) ?? militaryTests.general_readiness;
+  const test = selection?.from === saved.id ? militaryTests[selection.id] : saved;
+  const branch = test.branch;
+  const isSavedTest = test.id === saved.id;
+  const testDate = isSavedTest ? profile?.fitness_test_date : null;
   const key = (id: string) => `${test.id}:${id}`;
   const scoped = Object.fromEntries(test.events.map((e) => [e.id, testScores[key(e.id)] ?? 0]));
   const readiness = getTestReadiness(test, scoped);
-  const countdown = daysUntil(profile?.fitness_test_date);
+  const countdown = daysUntil(testDate);
   const ranked = test.events.filter((event) => scoped[event.id] > 0).map((e) => {
     const target = targetScores[key(e.id)] || e.target;
     return { e, score: e.direction === 'higher' ? scoped[e.id] / target : target / scoped[e.id] };
   }).sort((a, b) => a.score - b.score);
   const anyLogged = Object.values(scoped).some((v) => v > 0);
-  const focus = getTrainingFocus(profile, testScores, targetScores);
+  const focus = isSavedTest && (!profile?.fitness_test_type || profile.fitness_test_type === test.id)
+    ? getTrainingFocus(profile, testScores, targetScores) : null;
   // Swiped away for the day, or until the focus itself changes.
   const purposeKey = `test-purpose:${focus?.title ?? ''}`;
   const purposeHidden = useChromePrefs((s) => isCardHidden(s.dismissedCards, purposeKey, getLocalDateKey()));
@@ -138,27 +141,25 @@ export default function TestScreen() {
   });
 
   return (
-    <ScrollView ref={ref} style={styles.screen} contentContainerStyle={{ paddingTop: insets.top, paddingBottom: bottom }} showsVerticalScrollIndicator={false}>
-      <TabHeader />
-
+    <ToolScreen title="Fitness test">
+      <Group style={styles.testPicker}>
+        <Row icon="test" title="Military tests" subtitle="Choose a test by service" onPress={() => setChoosingTest(true)} />
+      </Group>
       <View style={styles.card}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ flex: 1 }}>
-            <Text variant="overline" tone="secondary">
-              {BRANCH_LABEL[branch]}
-            </Text>
-            <Text variant="title" style={{ fontSize: 26, marginTop: 4 }}>
+        <View style={styles.testHead}>
+          <View style={{ flexBasis: 144, flexGrow: 1 }}>
+            <Text variant="section">
               {test.name}
             </Text>
-            {/* The test date could only ever be set during onboarding, leaving this
-                reading "No test date set" with nothing to tap. */}
-            <Tap feedback="opacity" hitSlop={8} onPress={() => setDateSheet(true)} accessibilityLabel="Set test date">
-              <Text variant="callout" tone={countdown == null ? 'accent' : 'secondary'} style={{ marginTop: 4 }}>
-                {countdown == null ? 'Set a test date' : countdown === 0 ? 'Test day' : countdown < 0 ? 'Set your next test date' : `${countdown} ${countdown === 1 ? 'day' : 'days'} to test`}
-              </Text>
-            </Tap>
+            {profile && isSavedTest ? (
+              <Tap feedback="opacity" hitSlop={8} onPress={() => setDateSheet(true)} accessibilityLabel="Set test date">
+                <Text variant="callout" tone={countdown == null ? 'accent' : 'secondary'} style={{ marginTop: 4 }}>
+                  {countdown == null ? 'Set a test date' : countdown === 0 ? 'Test day' : countdown < 0 ? 'Set your next test date' : `${countdown} ${countdown === 1 ? 'day' : 'days'} to test`}
+                </Text>
+              </Tap>
+            ) : null}
           </View>
-          <Ring progress={readiness.score / 100} size={104} stroke={8} trackColor={color.surfaceHigh}>
+          <Ring progress={readiness.score / 100} size={90} stroke={7} trackColor={color.surfaceHigh}>
             <Text style={styles.pct} tabular>
               {readiness.score}
               <Text style={styles.pctSign}>%</Text>
@@ -194,15 +195,6 @@ export default function TestScreen() {
           </Tap>
         ) : null}
 
-        {tests.length > 1 ? (
-          <Segmented
-            style={{ marginTop: space.lg }}
-            value={test.id}
-            onChange={(id: FitnessTestType) => profile && setProfile({ ...profile, fitness_test_type: id })}
-            options={tests.map((t) => ({ value: t.id, label: t.id === 'marine_pft' ? 'PFT' : t.id === 'marine_cft' ? 'CFT' : t.name }))}
-          />
-        ) : null}
-
         {anyLogged ? (
           <View style={styles.priority}>
             <View style={{ flex: 1 }}>
@@ -225,7 +217,8 @@ export default function TestScreen() {
           </View>
         ) : null}
 
-        <Button title={anyLogged ? 'Log scores' : 'Log your first scores'} onPress={() => setLogging(true)} style={{ marginTop: space.lg }} />
+        <Button title="Run a mock test" icon="play" onPress={() => navigation.navigate('MockTest', { testId: test.id })} style={{ marginTop: space.md }} />
+        <Button title="Log scores" size="md" variant="secondary" onPress={() => setLogging(true)} style={{ marginTop: space.sm }} />
         {anyLogged ? (
           <Button title="Share my scores" icon="share" variant="secondary" size="md" onPress={() => setSharing(true)} style={{ marginTop: space.sm }} />
         ) : null}
@@ -247,7 +240,7 @@ export default function TestScreen() {
           <Button title={focusedDay ? 'View focused mission' : 'View my training'} variant="secondary" size="md" style={{ marginTop: space.md }} onPress={guard(() => {
             trackRetentionEvent('test_focus_opened');
             if (focusedDay) navigation.navigate('WorkoutDetail', { workoutId: focusedDay.id, dateKey: getLocalDateKey() });
-            else navigation.navigate('Tabs', { screen: 'Train' });
+            else navigation.navigate('Tabs', { screen: 'Train', params: { entry: 'home' } });
           })} />
         </>)}</SwipeDismiss>
       ) : null}
@@ -259,9 +252,6 @@ export default function TestScreen() {
           <Text variant="callout" tone="secondary" style={{ marginTop: 6 }}>
             {retest ? 'A progress check about every two weeks helps you see what is changing. Log the same events under comparable conditions when you are ready.' : 'Your earlier scores are kept. Save your next attempt to start a dated progress record.'}
           </Text>
-          <Button title="Log a progress check" size="md" variant="secondary" onPress={() => setLogging(true)} style={{ marginTop: space.md }} />
-          {/* The same check, run as the test itself: every event in order against one clock. */}
-          <Button title="Run a mock test" size="md" variant="outline" icon="play" onPress={() => navigation.navigate('MockTest', { testId: test.id })} style={{ marginTop: space.sm }} />
         </View>
       ) : null}
 
@@ -278,7 +268,7 @@ export default function TestScreen() {
         <Button title={screening ? 'Log a new measurement' : 'Log measurement'} size="md" variant="secondary" onPress={() => setTaping(true)} style={{ marginTop: space.md }} />
       </View>
 
-      <SectionTitle title="Event Board" action="Branch" onAction={() => navigation.navigate('ServiceProfile')} style={styles.section} />
+      <SectionTitle title="Events" style={styles.section} />
       <View style={{ gap: space.sm, paddingHorizontal: space.md }}>
         {test.events.map((e, i) => {
           const current = testScores[key(e.id)] ?? 0;
@@ -287,7 +277,7 @@ export default function TestScreen() {
           const trend = getTestTrend(test.id, e, attempts);
           const chart = estimate?.events[e.id];
           // Two dated checks and a test date ahead, or nothing: one result is not a pace.
-          const pace = eventPace(e, attempts, target, profile?.fitness_test_date);
+          const pace = eventPace(e, attempts, target, testDate);
           return (
             <Animated.View key={e.id} entering={FadeInDown.delay(i * motion.stagger).duration(320)} style={styles.event}>
               <View style={styles.eventHead}>
@@ -390,6 +380,25 @@ export default function TestScreen() {
       <BodyCompSheet visible={taping} onClose={() => setTaping(false)} metric={metric} />
       <LogScoresSheet visible={logging} onClose={() => setLogging(false)} testId={test.id} events={test.events} />
 
+      <Sheet visible={choosingTest} onClose={() => setChoosingTest(false)} title="Choose a test" scrollable>
+        <View style={styles.testPicker}>
+          <Text variant="footnote" tone="secondary" style={{ marginBottom: space.sm }}>
+            Try any test without changing your service profile.
+          </Text>
+          <Group>
+            {Object.values(militaryTests).map(option => (
+              <Row key={option.id} title={option.name} chevron={false}
+                subtitle={`${option.events.length} events${option.id === test.id ? ' · Selected' : ''}`}
+                icon={option.id === test.id ? 'check' : 'test'}
+                onPress={() => {
+                  haptic.selection();
+                  setSelection(option.id === saved.id ? null : { from: saved.id, id: option.id });
+                  setChoosingTest(false);
+                }} />
+            ))}
+          </Group>
+        </View>
+      </Sheet>
       <Sheet visible={dateSheet} onClose={() => setDateSheet(false)} title="Test date">
         <View style={{ paddingBottom: space.sm }}>
           {TEST_DATE_CHOICES.map((weeks) => (
@@ -422,7 +431,7 @@ export default function TestScreen() {
           ))}
         </View>
       </Sheet>
-    </ScrollView>
+    </ToolScreen>
   );
 }
 
@@ -594,8 +603,9 @@ function BodyCompSheet({ visible, onClose, metric }: { visible: boolean; onClose
 }
 
 const styles = StyleSheet.create({
+  testPicker: { marginHorizontal: space.md, marginTop: space.sm },
+  testHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm },
   dateRow: { height: 54, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.gutter },
-  screen: { flex: 1, backgroundColor: color.bg },
   card: {
     marginHorizontal: space.md,
     marginTop: space.sm,

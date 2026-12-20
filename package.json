@@ -16,9 +16,16 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "test": "node --test tests/*.test.cjs",
-    "postinstall": "node scripts/patch-expo-zod-bounds.cjs",
+    "postinstall": "node scripts/patch-expo-zod-bounds.cjs && node scripts/studio/patch.cjs",
     "security:audit": "node scripts/security/audit.cjs",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "studio:setup": "npm ci --prefix studio/frontend --no-fund --no-audit && npm ci --prefix studio/nutrition --no-fund --no-audit",
+    "studio:build": "npm --prefix studio/frontend run build:mobile",
+    "eas-build-post-install": "npm run studio:setup && npm run studio:build",
+    "preios": "npm run studio:build",
+    "preandroid": "npm run studio:build",
+    "studio:test": "npm --prefix studio/frontend test",
+    "studio:smoke": "node studio/frontend/src/qa/studio-offline-smoke.cjs"
   },
   "dependencies": {
     "@bacons/apple-targets": "^5.0.0",
@@ -77,6 +84,7 @@
     "react-native-screens": "~4.26.0",
     "react-native-svg": "15.15.4",
     "react-native-view-shot": "5.1.0",
+    "react-native-webview": "13.16.1",
     "react-native-worklets": "0.10.1",
     "zustand": "^5.0.16"
   },

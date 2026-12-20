@@ -14,6 +14,7 @@ import {
   DMSans_800ExtraBold,
   DMSans_900Black,
 } from '@expo-google-fonts/dm-sans';
+import { StudioEraser } from './src/studio/StudioEraser';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { setupNotificationChannels } from './src/services/notifications';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
@@ -27,7 +28,7 @@ import { initializeWatchLink } from './src/services/watchLink';
 import { initializeWorkoutPresence } from './src/services/workoutPresence';
 import { initializeProfilePhotoCloud } from './src/services/profilePhotoCloud';
 import { initializeReturningAthlete } from './src/services/returningAthlete';
-import { initializeSocial } from './src/services/socialStartup';
+import { initializeTeams } from './src/services/teamStartup';
 
 // Dev-only: suppress known RevenueCat config warnings while App Store Connect
 // products haven't propagated. In production we WANT these logs surfaced so
@@ -84,7 +85,7 @@ export default function App() {
     initializeWatchLink();
     initializeProfilePhotoCloud();
     initializeReturningAthlete();
-    initializeSocial();
+    initializeTeams();
   }, []);
 
   useEffect(() => {
@@ -132,6 +133,7 @@ export default function App() {
           <SideInsets>
             <RootNavigator fontsReady={fontsReady} />
             <ToastHost />
+            <StudioEraser />
           </SideInsets>
         </ErrorBoundary>
       </SafeAreaProvider>

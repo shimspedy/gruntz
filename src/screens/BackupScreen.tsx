@@ -93,7 +93,7 @@ export default function BackupScreen() {
   if (!isBackupAvailable()) {
     return (
       <View style={styles.screen}>
-        <NavHeader title={onboarding ? 'Restore progress' : 'Back up progress'} />
+        <NavHeader title={onboarding ? 'Restore progress' : 'Account and backup'} />
         <EmptyState
           icon="alert"
           title="Backup isn’t available"
@@ -114,6 +114,8 @@ export default function BackupScreen() {
     setBusy(false);
     if (result === 'sent') {
       haptic.success();
+      setEmail(trimmed);
+      setCode('');
       setStage('code');
       toast(`Check your email for a ${OTP_CODE_LENGTH}-digit code`, { icon: 'check' });
       return;
@@ -319,7 +321,7 @@ export default function BackupScreen() {
   const confirmDelete = () => {
     Alert.alert(
       'Delete my backup?',
-      'This removes the copy on the server. Your training stays on this phone — but if you lose it, there will be nothing to restore.',
+      'This removes your progress backup. Your local records and account stay on this phone. To remove a separate training and nutrition backup, open Home → Settings → Account → Delete cloud copy.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -351,7 +353,7 @@ export default function BackupScreen() {
   const confirmDeleteAccount = () => {
     Alert.alert(
       'Delete my account?',
-      'This permanently deletes your Gruntz account, your email address and your backup from the server. It cannot be undone.\n\nYour training stays on this phone — but there will be nothing to restore if you lose it.',
+      'This permanently deletes your Gruntz account, email address and cloud backups. It also removes this account’s training and nutrition diary from this phone.\n\nYour device profile and activity history stay here. Store subscriptions must be canceled separately. This cannot be undone.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -396,7 +398,7 @@ export default function BackupScreen() {
 
   return (
     <View style={styles.screen}>
-      <NavHeader title={onboarding ? 'Restore progress' : 'Back up progress'} />
+      <NavHeader title={onboarding ? 'Restore progress' : 'Account and backup'} />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         {signedInEmail && onboarding ? (
           <>
@@ -428,7 +430,7 @@ export default function BackupScreen() {
                 value={meta ? relativeTime(meta.updatedAt) : unchecked ? 'Couldn’t check' : 'Not yet'}
               />
               {/* The only other thing an account unlocks. Nobody without one is shown it. */}
-              <Row icon="people" title="Teams and communities" subtitle="Train with a crew, chat, and find open groups" onPress={() => navigation.navigate('LeaderTools')} />
+              <Row icon="people" title="Group training" subtitle="Join by code or start a team" onPress={() => navigation.navigate('LeaderTools')} />
             </Group>
 
             <Text variant="callout" tone="secondary" style={styles.note}>
@@ -477,7 +479,7 @@ export default function BackupScreen() {
             <Text variant="callout" tone="secondary" style={styles.note}>
               {onboarding
                 ? 'Enter the email you used for backup on your old phone. We’ll email you a code, then bring back your plan, streak and training history. No password needed.'
-                : 'Gruntz works completely offline and always will — everything you log is saved on this phone. Adding your email means there’s a copy to restore from if this phone is lost, broken or replaced. No password or ads. GPS routes stay on this device unless you separately turn on route backup after signing in.'}
+                : 'Sign in to back up your progress. GPS routes stay on this phone unless you turn on route backup. Gruntz Pro members can also enable training and food diary sync in Home → Settings → Account.'}
             </Text>
 
             {stage === 'email' ? (
@@ -502,6 +504,7 @@ export default function BackupScreen() {
                 ) : null}
                 <TextInput
                   value={email}
+                  editable={!busy}
                   onChangeText={setEmail}
                   placeholder="you@example.com"
                   placeholderTextColor={color.textTertiary}
@@ -523,12 +526,12 @@ export default function BackupScreen() {
                 </Text>
                 <TextInput
                   value={code}
-                  onChangeText={(value) => setCode(value.replace(/\D/g, ''))}
+                  editable={!busy}
+                  onChangeText={(value) => setCode(value.replace(/\D/g, '').slice(0, OTP_CODE_LENGTH))}
                   placeholder={'0'.repeat(OTP_CODE_LENGTH)}
                   placeholderTextColor={color.textTertiary}
                   keyboardType="number-pad"
                   textContentType="oneTimeCode"
-                  maxLength={OTP_CODE_LENGTH}
                   maxFontSizeMultiplier={1.8}
                   style={[styles.input, styles.codeInput]}
                   selectionColor={color.accent}

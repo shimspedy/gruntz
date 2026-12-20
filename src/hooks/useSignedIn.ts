@@ -34,7 +34,7 @@ const snapshot = () => signedIn;
 
 /**
  * Whether this phone has a Gruntz account signed in. Null until known. Accounts are
- * optional: this is what decides whether the social parts of the app are shown at all.
+ * optional. Group training requires a signed-in account.
  */
 export function useSignedIn(): boolean | null {
   return useSyncExternalStore(subscribe, snapshot, snapshot);

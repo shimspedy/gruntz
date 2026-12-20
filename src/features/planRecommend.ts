@@ -88,15 +88,7 @@ export function fieldGearOf(plan: WorkoutPlan): { ruck: boolean; pool: boolean }
   return out;
 }
 
-/**
- * Popularity breaks ties between plans that already fit; it never rescues one that does not.
- * Capped at one point (a goal match is three), reached at about a hundred followers.
- */
-export function popularityBonus(followers: number | undefined): number {
-  return followers && followers >= 3 ? Math.min(1, Math.log10(followers) / 2) : 0;
-}
-
-function scorePlan(plan: WorkoutPlan, profile: UserProfile, relaxed = false, followers: Record<string, number> = {}): PlanRecommendation | null {
+function scorePlan(plan: WorkoutPlan, profile: UserProfile, relaxed = false): PlanRecommendation | null {
   const m = plan.match;
   const reasons: string[] = [];
   let score = 0;
@@ -149,11 +141,6 @@ function scorePlan(plan: WorkoutPlan, profile: UserProfile, relaxed = false, fol
   }
 
   score += plan.stats.video_coverage * 2;
-  const following = followers[plan.id];
-  if (following && following >= 3) {
-    score += popularityBonus(following);
-    reasons.push(`${following} athletes on it`);
-  }
   return { plan, score: Math.round(score * 100) / 100, reasons };
 }
 
@@ -165,9 +152,9 @@ export const TARGET_EVENT_PLAN: Record<NonNullable<UserProfile['target_event']>,
   boot_camp: 'gz-boot-camp-prep',
 };
 
-const rank = (plans: WorkoutPlan[], profile: UserProfile, relaxed: boolean, followers: Record<string, number>) =>
+const rank = (plans: WorkoutPlan[], profile: UserProfile, relaxed: boolean) =>
   plans
-    .map((p) => scorePlan(p, profile, relaxed, followers))
+    .map((p) => scorePlan(p, profile, relaxed))
     .filter((r): r is PlanRecommendation => r !== null && (relaxed || r.score > 0))
     .sort((a, b) => b.score - a.score);
 
@@ -176,11 +163,11 @@ const rank = (plans: WorkoutPlan[], profile: UserProfile, relaxed: boolean, foll
  * level filters (e.g. advanced with no equipment), the list is topped up with the closest
  * plans the user can still do with their equipment.
  */
-export function recommendPlans(profile: UserProfile, limit = 10, followers: Record<string, number> = {}): PlanRecommendation[] {
+export function recommendPlans(profile: UserProfile, limit = 10): PlanRecommendation[] {
   const programs = plansFor(isMilitaryProfile(profile)).filter((p) => p.kind === 'program' && !BROWSE_ONLY_PLAN_IDS.has(p.id));
-  const strict = rank(programs, profile, false, followers).slice(0, limit);
+  const strict = rank(programs, profile, false).slice(0, limit);
   const taken = new Set(strict.map((r) => r.plan.id));
-  const list = strict.length >= limit ? strict : [...strict, ...rank(programs, profile, true, followers).filter((r) => !taken.has(r.plan.id))].slice(0, limit);
+  const list = strict.length >= limit ? strict : [...strict, ...rank(programs, profile, true).filter((r) => !taken.has(r.plan.id))].slice(0, limit);
   // The event they named always leads, even when a filter (gear, level) would drop it:
   // someone training for a ruck march should never be told there is no ruck plan.
   const eventPlan = profile.target_event ? programs.find((p) => p.id === TARGET_EVENT_PLAN[profile.target_event!]) : undefined;

@@ -1,22 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { useNavigation, useScrollToTop } from '@react-navigation/native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MyWorkouts } from '../components/MyWorkouts';
-import { HERO_MAX_WIDTH, PlanCarousel } from '../components/PlanCarousel';
-import { PlanCompleteCard } from '../components/PlanCompleteCard';
-import { TabHeader } from '../components/TabHeader';
+import { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { getExerciseById } from '../data/exercises';
-import { EXERCISE_LIBRARY } from '../data/exerciseLibrary';
-import { getAllMovementCards, getAllSwimCards } from '../data/movementCards';
 import { getProgramById } from '../data/programs';
 import { getFocusedProgramWorkout } from '../data/programWorkouts';
-import { getPlanWeek, pickHero } from '../features/plan';
-import { useTabChromeInset } from '../navigation/TabBar';
-import { planCountFor, type WorkoutPlan } from '../data/workoutPlans';
-import { displayTitle, planDayHero } from '../features/planDisplay';
+import { getPlanWeek, pickHero, plural } from '../features/plan';
+import type { CreateAction } from '../navigation/createActions';
+import { useMissionSchedule } from '../studio/missionSchedule';
+import { routineMinutes, useRoutineStore } from '../store/useRoutineStore';
+import { getWorkoutPlan } from '../data/workoutPlans';
+import { recommendPlans } from '../features/planRecommend';
+import { MissionChrome } from '../navigation/TabBar';
 import { nextPlanDay, useActivePlanDeferred, usePlanLibraryStore } from '../store/usePlanLibraryStore';
 import { useProgramStore } from '../store/useProgramStore';
 import { calculateDailyReadiness, getTodaysCheckIn, useReadinessStore } from '../store/useReadinessStore';
@@ -24,14 +18,12 @@ import { isCardHidden, useChromePrefs, useUiStore } from '../store/useUiStore';
 import { useUserStore } from '../store/useUserStore';
 import type { Exercise, MovementCard } from '../types';
 import { Button } from '../ui/Button';
-import { HeroArt } from '../ui/ExerciseArt';
-import { Icon, type IconName } from '../ui/Icon';
-import { Chip, SectionTitle } from '../ui/Layout';
+import { Group, Row } from '../ui/Layout';
+import { Icon } from '../ui/Icon';
 import { Tap } from '../ui/Pressable';
 import { SwipeDismiss } from '../ui/SwipeDismiss';
 import { Text } from '../ui/Text';
 import { color, radius, space } from '../ui/tokens';
-import { useContentSize } from '../ui/useContentSize';
 import { useExerciseLogStore } from '../store/useExerciseLogStore';
 import { useSessionStore } from '../store/useSessionStore';
 import { comebackDays, nextTrainingDay, summarizeTrainingWeek, trainingDateKeys } from '../features/retention';
@@ -45,23 +37,12 @@ import { useActivityStatus } from '../hooks/useRunTracker';
 import { trialNotice } from '../features/paywall';
 import { getAccessState, getTrialDaysRemaining, useSubscriptionStore } from '../store/useSubscriptionStore';
 
-const CATEGORIES: { id: MovementCard['category']; label: string }[] = [
-  { id: 'total_body', label: 'Total body' },
-  { id: 'core', label: 'Core' },
-  { id: 'ruck', label: 'Ruck' },
-  { id: 'swim', label: 'Swim' },
-];
-
 export function cardHero(card: MovementCard) {
   return pickHero(card.sections.flatMap((s) => s.exercises.map((ce) => getExerciseById(ce.exercise_id)).filter((e): e is Exercise => !!e)));
 }
 
 export default function TrainScreen() {
   const navigation = useNavigation();
-  const insets = useSafeAreaInsets();
-  const bottom = useTabChromeInset();
-  const scrollRef = React.useRef<ScrollView>(null);
-  useScrollToTop(scrollRef);
 
   const program = useProgramStore((s) => s.selectedProgram);
   const week = useProgramStore((s) => s.currentWeek);
@@ -70,7 +51,7 @@ export default function TrainScreen() {
   const military = isMilitaryProfile(profile);
   // A recording already under way must stay one tap away, whoever started it.
   const trackerActive = !!useActivityStatus().sessionId;
-  const categories = military ? CATEGORIES : CATEGORIES.filter((c) => c.id !== 'ruck' && c.id !== 'swim');
+
   const claimed = useUserStore((s) => s.progress.claimed_missions);
   const checkIns = useReadinessStore((s) => s.checkIns);
   const testScores = useReadinessStore((s) => s.testScores);
@@ -79,15 +60,16 @@ export default function TrainScreen() {
   const trainingChoice = useReadinessStore((s) => s.trainingChoice);
   const logs = useExerciseLogStore((s) => s.logs);
   const sessionActive = useSessionStore((s) => s.active);
-  const [category, setCategory] = useState<MovementCard['category']>('total_body');
+  const mission = useMissionSchedule();
+  const completedDays = usePlanLibraryStore(s => s.completedDayIds);
+  const routines = useRoutineStore(s => s.routines);
+  const [showSaved, setShowSaved] = useState(false);
   const now = useNow(true, 60000);
   const dateKey = getLocalDateKey(new Date(now));
   // The plan and the focus only change with the calendar day, not with each minute tick.
   const day = useMemo(() => parseLocalDateKey(dateKey) ?? new Date(), [dateKey]);
 
   const days = useMemo(() => (program ? getPlanWeek(program, week, profile, claimed, day) : []), [program, week, profile, claimed, day]);
-  const cards = useMemo(() => [...getAllMovementCards(), ...getAllSwimCards()], []);
-  const quick = cards.filter((c) => c.category === category).slice(0, 3);
   const today = getTodaysCheckIn(checkIns);
   const readiness = calculateDailyReadiness(today);
   const programInfo = program ? getProgramById(program) : undefined;
@@ -103,12 +85,11 @@ export default function TrainScreen() {
   const focusMission = useMemo(() => program && focus && !activePlan && !planPending ? getFocusedProgramWorkout(program, week, profile, focus) : null, [program, week, profile, focus, activePlan, planPending]);
   const todayMission = days.find((day) => day.isToday && day.workout && !day.completed);
   const nextMission = todayMission ?? days.find((day) => !day.isPast && day.workout && !day.completed);
-  const purposeMission = activePlan || planPending ? null : nextMission;
+  const libraryDay = activePlan ? nextPlanDay(activePlan, completedDays) : undefined;
   const choice = getTodaysTrainingChoice(trainingChoice, new Date(now));
   // A swiped-away card stays away for the day, or until what it says changes.
   const dismissed = useChromePrefs((s) => s.dismissedCards);
   const comebackKey = 'comeback';
-  const briefKey = `brief:${choice}:${focus?.title ?? purposeMission?.workout?.id ?? ''}`;
   const hidden = (key: string) => isCardHidden(dismissed, key, dateKey);
   const hide = (key: string, untilKey = dateKey) => () => useChromePrefs.getState().dismissCard(key, untilKey, dateKey);
   // The debrief is weekly, so swiping it away hides it until next week starts.
@@ -135,322 +116,191 @@ export default function TrainScreen() {
     if (noticeShown) trackRetentionEvent('trial_notice_viewed', { variant: noticeKey });
   }, [noticeShown, noticeKey]);
 
+  const openPlan = () => {
+    if (activePlan) navigation.navigate('LibraryPlanDetail', { planId: activePlan.id });
+    else if (program) navigation.navigate('Plan');
+    else navigation.navigate('PlanBrowse');
+  };
+  const preview = () => {
+    if (activePlan && libraryDay) {
+      navigation.navigate('LibraryPlanDay', { planId: activePlan.id, dayId: libraryDay.id });
+    } else if (!activePlan && nextMission?.workout) {
+      navigation.navigate('WorkoutDetail', { workoutId: nextMission.workout.id, dateKey: nextMission.dateKey });
+    } else openPlan();
+  };
+  const openDebrief = () => navigation.navigate('WeeklyDebrief', { weekStart: weekSummary.startKey });
   const shorterSession = () => {
     useReadinessStore.getState().setTrainingChoice('shorter');
     trackRetentionEvent('comeback_started', { source: 'train', mode: 'shorter' });
-    const day = activePlan ? nextPlanDay(activePlan, usePlanLibraryStore.getState().completedDayIds) : undefined;
-    if (activePlan && day) {
-      navigation.navigate('LibraryPlanDay', { planId: activePlan.id, dayId: day.id });
-    } else if (nextMission?.workout) {
-      navigation.navigate('WorkoutDetail', { workoutId: nextMission.workout.id, dateKey: nextMission.dateKey });
-    } else {
-      navigation.navigate('PlanBrowse');
-    }
+    preview();
   };
 
-  return (
-    <ScrollView
-      ref={scrollRef}
-      style={styles.screen}
-      contentContainerStyle={{ paddingTop: insets.top, paddingBottom: bottom }}
-      showsVerticalScrollIndicator={false}
-    >
-      <TabHeader />
+  // Use the same dated claims and scheduling rules as Home. An upcoming day
+  // opens its preview so it is never logged early by tapping through a rest day.
+  const scheduled = activePlan ? mission?.planned && !mission.done : !!todayMission;
+  const workout = activePlan ? undefined : nextMission?.workout;
+  const planName = activePlan?.title ?? programInfo?.name;
+  const title = libraryDay?.title ?? workout?.title;
+  const duration = libraryDay?.estimated_minutes ?? workout?.estimated_duration;
+  const summary = [
+    activePlan ? libraryDay?.label : programInfo ? `Week ${week} of ${programInfo.duration_weeks}` : null,
+    duration ? `${duration} min` : null,
+    workout ? `+${workout.rewards.xp} XP` : null,
+  ].filter(Boolean).join(' · ');
+  const lead = justCompleted ? <CompletedPlan id={justCompleted} /> : planPending ? (
+    <View style={styles.card}><Text tone="secondary" accessibilityRole="progressbar">Loading your mission…</Text></View>
+  ) : !activePlan && !program ? (
+    <View style={styles.card}>
+      <Text variant="section">Choose a mission plan</Text>
+      <Text variant="callout" tone="secondary">Follow a weekly program alongside your own workouts.</Text>
+      <Button title="Browse mission plans" size="md" onPress={openPlan} />
+    </View>
+  ) : (
+    <View style={styles.card}>
+      <Text variant="subhead" tone={mission?.done ? 'success' : 'accent'}>
+        {mission?.done ? 'Completed today' : scheduled ? 'Today' : 'Rest day'}{planName ? ` · ${planName}` : ''}
+      </Text>
+      {title ? (
+        <>
+          <Text variant="section">{title}</Text>
+          <Text variant="footnote" tone="secondary">
+            {!scheduled ? `Next${workout && nextMission ? ' on ' + nextMission.weekday : ''} · ` : ''}{summary}
+          </Text>
+          <Button title={scheduled ? 'Preview mission' : 'Preview next mission'} size="md" onPress={preview} />
+        </>
+      ) : (
+        <Text variant="bodyMedium">{days.some(d => d.workout) ? 'No more missions this week.' : 'Recovery week'}</Text>
+      )}
+      <Tap feedback="opacity" onPress={openPlan} style={styles.link}>
+        <Text variant="subhead" tone="accent">{activePlan ? 'See all plan workouts' : 'See weekly plan'}</Text>
+      </Tap>
+    </View>
+  );
 
-      {showComeback && !hidden(comebackKey) ? (
-        <SwipeDismiss key={comebackKey} style={styles.brief} onDismiss={hide(comebackKey)}>{(dismiss, guard) => (<>
-          <Text variant="overline" tone="accent" {...dismissAction(dismiss)}>Welcome back</Text>
-          <Text variant="question" style={{ marginTop: space.sm }}>Pick up from where you are</Text>
-          <Text variant="callout" tone="secondary" style={{ marginTop: space.sm }}>Your history and level are still here. Choose a shorter next session and leave room to build back up.</Text>
-          <Button title="Choose a shorter session" variant="primary" size="md" onPress={guard(shorterSession)} disabled={planPending} style={{ marginTop: space.md }} />
-          <Button title="Adjust my training week" variant="outline" size="md" onPress={guard(() => navigation.navigate('TrainingPreferences'))} style={{ marginTop: space.sm }} />
-        </>)}</SwipeDismiss>
+  const tools: CreateAction[] = [
+    { icon: 'strength', title: 'Training cards', subtitle: military ? 'Strength, core, ruck and swim' : 'Strength and core workouts',
+      onPress: () => navigation.navigate('CardLibrary') },
+    { icon: 'people', title: 'Group training', subtitle: 'Teams, workouts and messages',
+      onPress: () => navigation.navigate('Tabs', { screen: 'Groups' }) },
+    { icon: 'calendar', title: 'Training schedule', subtitle: 'Adjust your week and training days',
+      onPress: () => navigation.navigate('TrainingPreferences') },
+    { icon: 'book', title: 'Routine library', subtitle: 'Browse all 614 training plans',
+      onPress: () => navigation.navigate('Tabs', { screen: 'Train', params: { entry: 'plans' } }) },
+    { icon: 'list', title: 'Exercise library', subtitle: 'Movements and demonstrations',
+      onPress: () => navigation.navigate('Tabs', { screen: 'Train', params: { entry: 'library' } }) },
+  ];
+  if (military || focus) tools.unshift({ icon: 'test', title: 'Fitness test', subtitle: 'Scores, targets and practice tests',
+    onPress: () => navigation.navigate('Tabs', { screen: 'Test' }) });
+  if (planName && !justCompleted) tools.unshift({ icon: 'shield', title: 'Change mission plan',
+    subtitle: military ? 'Test prep, field training and running' : 'Base Camp and running plans',
+    onPress: () => navigation.navigate('PlanBrowse') });
+  if (hidden(weeklyKey)) tools.unshift({ icon: 'calendar', title: 'Weekly debrief', subtitle: 'Review your week', onPress: openDebrief });
+
+  return (
+    <MissionChrome lead={lead} tools={tools} trackerActive={trackerActive}>
+      {trackerActive ? (
+        <Group><Row icon="run" title="Return to current activity" onPress={() => navigation.navigate('RunTracker')} /></Group>
+      ) : null}
+
+      <Group>
+        {!hidden(weeklyKey) ? (
+          <SwipeDismiss key={weeklyKey} onDismiss={hide(weeklyKey, weekEndKey)}>{(dismiss, guard) => (
+            <Tap feedback="highlight" baseColor={color.surface} pressedColor={color.surfacePressed}
+              onPress={guard(openDebrief)} style={styles.weekly} accessibilityLabel="Open weekly debrief"
+              accessibilityActions={[{ name: 'dismiss', label: 'Hide for this week' }]}
+              onAccessibilityAction={e => { if (e.nativeEvent.actionName === 'dismiss') dismiss(); }}>
+              <Icon name="calendar" size={22} color={color.text} />
+              <View style={styles.copy}>
+                <Text variant="bodyMedium">Weekly debrief</Text>
+                <Text variant="footnote" tone="secondary">{weekSummary.trainingDays} of {weekSummary.currentTarget} days · Next {next.label}</Text>
+              </View>
+              <Icon name="arrowRight" size={18} color={color.textSecondary} />
+            </Tap>
+          )}</SwipeDismiss>
+        ) : null}
+        <Row icon="pulse" title="Readiness check-in"
+          subtitle={choice === 'shorter' ? 'Shorter session selected' : choice === 'recovery' ? 'Recovery selected'
+            : today ? `${readiness} · ${readiness >= 75 ? 'Train as planned' : readiness >= 50 ? 'Control volume' : 'Recovery priority'}` : 'Sleep, energy and soreness'}
+          onPress={() => useUiStore.getState().setReadiness(true)} />
+        {focus && choice === 'planned' ? (
+          <Row icon="test" title={focus.title} subtitle={focus.reason}
+            onPress={() => focusMission && focusMission.id !== workout?.id
+              ? navigation.navigate('WorkoutDetail', { workoutId: focusMission.id, dateKey })
+              : navigation.navigate('Tabs', { screen: 'Test' })} />
+        ) : null}
+        {routines.length ? (
+          <Row icon="book" title="Saved workouts" value={showSaved ? 'Hide' : String(routines.length)}
+            onPress={() => setShowSaved(v => !v)} />
+        ) : null}
+        {showSaved && routines.map(r => (
+          <Row key={r.id} title={r.name} subtitle={`${plural(r.items.length, 'exercise')} · ${routineMinutes(r)} min`}
+            onPress={() => navigation.navigate('RoutineDetail', { routineId: r.id })} />
+        ))}
+        <Row icon="more" title="Training tools" subtitle={military ? 'Runs, training cards, groups and plans' : 'Training cards, groups and plans'}
+          onPress={() => useUiStore.getState().setCreateMenu(true)} />
+      </Group>
+
+      {showComeback && !hidden(comebackKey) && choice === 'planned' && title && !justCompleted ? (
+        <SwipeDismiss key={comebackKey} onDismiss={hide(comebackKey)}>{(dismiss, guard) => (
+          <View style={styles.card}>
+            <Text variant="headline" {...dismissAction(dismiss)}>Welcome back</Text>
+            <Text variant="callout" tone="secondary">Ease back in with a shorter workout.</Text>
+            <Tap feedback="opacity" onPress={guard(shorterSession)} style={styles.link}>
+              <Text variant="subhead" tone="accent">Choose a shorter session</Text>
+            </Tap>
+          </View>
+        )}</SwipeDismiss>
       ) : null}
 
       {notice && noticeShown ? (
-        // The ended notice is said once; the countdown returns each day with a new number.
-        <SwipeDismiss key={notice.key} style={styles.brief} onDismiss={hide(notice.key, notice.key === 'trial:ended' ? '9999-12-31' : dateKey)}>{(dismiss, guard) => (<>
-          <Text variant="headline" {...dismissAction(dismiss)}>{notice.title}</Text>
-          <Text variant="callout" tone="secondary" style={{ marginTop: space.xs }}>{notice.body}</Text>
-          <Tap feedback="opacity" onPress={guard(() => navigation.navigate('Paywall', { source: 'notice' }))} style={styles.briefLink} accessibilityRole="button">
-            <Text variant="subhead" tone="accent">{notice.action}</Text><Icon name="arrowRight" color={color.accent} size={15} />
-          </Tap>
-        </>)}</SwipeDismiss>
+        <SwipeDismiss key={notice.key} onDismiss={hide(notice.key, notice.key === 'trial:ended' ? '9999-12-31' : dateKey)}>{(dismiss, guard) => (
+          <View style={styles.card}>
+            <Text variant="headline" {...dismissAction(dismiss)}>{notice.title}</Text>
+            <Text variant="callout" tone="secondary">{notice.body}</Text>
+            <Tap feedback="opacity" onPress={guard(() => navigation.navigate('Paywall', { source: 'notice' }))} style={styles.link}>
+              <Text variant="subhead" tone="accent">{notice.action}</Text>
+            </Tap>
+          </View>
+        )}</SwipeDismiss>
       ) : null}
-
-      {(focus || purposeMission?.workout?.objective || choice !== 'planned') && !hidden(briefKey) ? (
-        <SwipeDismiss key={briefKey} style={styles.brief} onDismiss={hide(briefKey)}>{(dismiss, guard) => (<>
-          <Text variant="overline" tone="accent" {...dismissAction(dismiss)}>{choice !== 'planned' ? 'Your choice for today' : focus ? 'Your test focus' : 'Mission purpose'}</Text>
-          <Text variant="headline" style={{ marginTop: space.sm }}>{choice === 'shorter' ? 'A shorter session is ready' : choice === 'recovery' ? 'A recovery session is ready' : focus?.title ?? purposeMission?.workout?.title}</Text>
-          <Text variant="callout" tone="secondary" style={{ marginTop: space.xs }}>{choice !== 'planned' ? 'Your next workout will use this choice when you start. You can change it in your readiness check-in.' : focus?.reason ?? purposeMission?.workout?.objective}</Text>
-          {focus && activePlan && choice === 'planned' ? <Text variant="footnote" tone="secondary" style={{ marginTop: space.xs }}>Use this focus alongside your chosen plan; library plans keep their exercise selection.</Text> : null}
-          {focusMission && choice === 'planned' ? (
-            <>
-              <Button title="See focus mission" variant="outline" size="md" onPress={guard(() => navigation.navigate('WorkoutDetail', { workoutId: focusMission.id, dateKey }))} style={{ marginTop: space.md }} />
-              <Text variant="footnote" tone="secondary" style={{ marginTop: space.xs }}>An option from your current program week. Swap it for a session and keep your recovery days.</Text>
-            </>
-          ) : null}
-          <Tap feedback="opacity" onPress={guard(() => choice !== 'planned' ? useUiStore.getState().setReadiness(true) : focus ? navigation.navigate('Tabs', { screen: 'Test' }) : navigation.navigate('Plan'))} style={styles.briefLink}>
-            <Text variant="subhead" tone="accent">{choice !== 'planned' ? 'Review today’s choice' : focus ? 'See test progress' : 'See weekly plan'}</Text><Icon name="arrowRight" color={color.accent} size={15} />
-          </Tap>
-        </>)}</SwipeDismiss>
-      ) : null}
-
-      {/* One label for one action: "See plan", "See More" and "Browse" all opened
-          the same kind of thing and read as three different features. */}
-      <SectionTitle
-        title="Your Plan"
-        action="See all"
-        onAction={() =>
-          activePlan
-            ? navigation.navigate('LibraryPlanDetail', { planId: activePlan.id })
-            : program
-              ? navigation.navigate('Plan')
-              : navigation.navigate('PlanBrowse')
-        }
-        style={styles.section}
-      />
-      {justCompleted ? (
-        <PlanCompleteCard />
-      ) : planPending ? (
-        <PlanCardPlaceholder />
-      ) : activePlan ? (
-        <ActivePlanCard
-          plan={activePlan}
-          onOpen={(dayId) => navigation.navigate('LibraryPlanDay', { planId: activePlan.id, dayId })}
-          onOpenPlan={() => navigation.navigate('LibraryPlanDetail', { planId: activePlan.id })}
-        />
-      ) : program ? (
-        days.some((d) => d.workout) ? (
-          <PlanCarousel days={days} onOpen={(d) => navigation.navigate('WorkoutDetail', { workoutId: d.workout!.id, dateKey: d.dateKey })} />
-        ) : (
-          <EmptyPlan title="Recovery week" body="No missions are scheduled this week. Rest, then come back ready." />
-        )
-      ) : (
-        <ChooseProgram onPress={() => navigation.navigate('PlanBrowse')} />
-      )}
-      {!activePlan && !planPending && programInfo ? (
-        <Text variant="footnote" tone="tertiary" align="center" style={{ marginTop: space.md }}>
-          {programInfo.name} · Week {week} of {programInfo.duration_weeks}
-        </Text>
-      ) : null}
-
-      {hidden(weeklyKey) ? null : (
-      <SwipeDismiss key={weeklyKey} style={styles.weeklySpace} onDismiss={hide(weeklyKey, weekEndKey)}>{(dismiss, guard) => (
-      <Tap
-        feedback="highlight"
-        baseColor={color.surface}
-        pressedColor={color.surfacePressed}
-        style={styles.weekly}
-        onPress={guard(() => navigation.navigate('WeeklyDebrief', { weekStart: weekSummary.startKey }))}
-        accessibilityLabel="Open weekly debrief"
-        {...dismissAction(dismiss)}
-      >
-        <View style={{ flex: 1 }}>
-          <Text variant="headline">Weekly debrief</Text>
-          <Text variant="callout" tone="secondary" style={{ marginTop: space.xxs }}>{weekSummary.trainingDays} / {weekSummary.currentTarget} training days this week · Next: {next.label}</Text>
-          <Text variant="footnote" tone="tertiary" style={{ marginTop: space.xxs }}>Review your week and choose your next focus.</Text>
-        </View>
-        <Icon name="arrowRight" size={18} color={color.textSecondary} />
-      </Tap>
-      )}</SwipeDismiss>
-      )}
-
-      <MyWorkouts />
-
-      <SectionTitle
-        title="Quick Workouts"
-        action="See all"
-        onAction={() => navigation.navigate('CardLibrary', { category })}
-        style={[styles.section, { marginTop: space.xxl }]}
-      />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {categories.map((c) => (
-          <Chip key={c.id} label={c.label} active={c.id === category} onPress={() => setCategory(c.id)} />
-        ))}
-      </ScrollView>
-      <Animated.View key={category} entering={FadeIn.duration(220)} exiting={FadeOut.duration(120)} layout={LinearTransition.duration(220)}>
-        {quick.map((card, i) => (
-          <QuickRow key={card.id} card={card} last={i === quick.length - 1} onPress={() => navigation.navigate('CardDetail', { cardId: card.id })} />
-        ))}
-      </Animated.View>
-
-      <SectionTitle title="Field Tools" style={[styles.section, { marginTop: space.xxl }]} />
-      <View style={{ gap: space.md, paddingHorizontal: space.gutter }}>
-        {military || trackerActive ? <ToolRow icon="run" title="Run or ruck" subtitle="GPS distance, pace and elevation" onPress={() => navigation.navigate('RunTracker')} /> : null}
-        <ToolRow
-          icon="pulse"
-          title="Readiness check-in"
-          subtitle={today ? `${readiness} · ${readiness >= 75 ? 'Train as planned' : readiness >= 50 ? 'Control volume' : 'Recovery priority'}` : 'Sleep, energy and soreness'}
-          onPress={() => useUiStore.getState().setReadiness(true)}
-        />
-        <ToolRow icon="list" title="Exercise library" subtitle={`${EXERCISE_LIBRARY.length} movements with video`} onPress={() => navigation.navigate('ExerciseLibrary')} />
-        <ToolRow icon="book" title="Workout plans" subtitle={`${planCountFor(military)} plans with video`} onPress={() => navigation.navigate('PlanBrowse')} />
-        {program && !activePlan && !planPending ? <ToolRow icon="calendar" title="Weekly plan" subtitle="Seven days at a glance" onPress={() => navigation.navigate('Plan')} /> : null}
-      </View>
-    </ScrollView>
+    </MissionChrome>
   );
 }
 
-function QuickRow({ card, last, onPress }: { card: MovementCard; last: boolean; onPress: () => void }) {
-  const difficulty = card.difficulty.charAt(0).toUpperCase() + card.difficulty.slice(1);
+/** Keep the completed plan's progress until the athlete explicitly makes a choice. */
+function CompletedPlan({ id }: { id: string }) {
+  const navigation = useNavigation();
+  const profile = useUserStore(s => s.profile);
+  const cycle = usePlanLibraryStore(s => s.cycle);
+  const plan = getWorkoutPlan(id);
+  const next = useMemo(() => profile && plan
+    ? recommendPlans(profile, 6).find(r => r.plan.id !== id)?.plan : undefined, [profile, plan, id]);
+  const browse = () => {
+    usePlanLibraryStore.getState().clearJustCompleted();
+    navigation.navigate('PlanBrowse');
+  };
+  if (!plan) return <Button title="Browse mission plans" onPress={browse} size="md" />;
   return (
-    <Tap feedback="highlight" baseColor={color.bg} pressedColor={color.bgRaised} onPress={onPress} style={styles.quick} accessibilityLabel={card.name}>
-      <HeroArt exercise={cardHero(card)} style={styles.quickThumb} />
-      <View style={[styles.quickBody, !last && styles.quickDivider]}>
-        <View style={{ flex: 1 }}>
-          <Text variant="headline" style={{ fontSize: 18 }} numberOfLines={1}>
-            {card.name} · {difficulty}
-          </Text>
-          <Text variant="callout" tone="secondary" style={{ marginTop: 4 }}>
-            {card.estimated_duration} mins
-          </Text>
-        </View>
-        <Icon name="arrowRight" size={18} color={color.textSecondary} />
-      </View>
-    </Tap>
-  );
-}
-
-function ToolRow({ icon, title, subtitle, onPress }: { icon: IconName; title: string; subtitle: string; onPress: () => void }) {
-  return (
-    <Tap feedback="highlight" baseColor={color.bg} pressedColor={color.bgRaised} onPress={onPress} style={styles.tool} accessibilityLabel={title}>
-      <View style={styles.toolIcon}>
-        <Icon name={icon} size={30} color={color.text} weight="light" />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text variant="headline" style={{ fontSize: 18 }}>
-          {title}
-        </Text>
-        <Text variant="callout" tone="secondary" style={{ marginTop: 3 }} numberOfLines={1}>
-          {subtitle}
-        </Text>
-      </View>
-    </Tap>
-  );
-}
-
-/** Holds the plan card's exact footprint for the frame before the plan is read, so nothing below it jumps. */
-function PlanCardPlaceholder() {
-  const { width } = useContentSize();
-  const w = Math.round(Math.min(width * 0.8, HERO_MAX_WIDTH));
-  return <View style={[styles.emptyCard, { width: w, height: Math.round(w * 1.1) }]} accessibilityLabel="Loading your plan" />;
-}
-
-function ChooseProgram({ onPress }: { onPress: () => void }) {
-  const { width } = useContentSize();
-  const w = Math.round(Math.min(width * 0.8, HERO_MAX_WIDTH));
-  return (
-    <View style={[styles.emptyCard, { width: w, height: Math.round(w * 1.1) }]}>
-      <HeroArt exercise={getExerciseById('deadlift')} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(8,9,11,0.97)']} locations={[0.3, 0.85]} style={StyleSheet.absoluteFill} />
-      <View style={styles.emptyBottom}>
-        <Text variant="hero">PICK YOUR PLAN</Text>
-        <Text variant="callout" tone="secondary" style={{ marginTop: 8, marginBottom: space.lg }}>
-          Choose a starting point for your goals, time and gear. Your next session will be waiting here.
-        </Text>
-        <Button title="Browse plans" onPress={onPress} size="md" />
-      </View>
-    </View>
-  );
-}
-
-/** The followed library plan: its next day as a hero card. */
-function ActivePlanCard({ plan, onOpen, onOpenPlan }: { plan: WorkoutPlan; onOpen: (dayId: string) => void; onOpenPlan: () => void }) {
-  const { width } = useContentSize();
-  const completed = usePlanLibraryStore((s) => s.completedDayIds);
-  const cycle = usePlanLibraryStore((s) => s.cycle);
-  const day = nextPlanDay(plan, completed);
-  if (!day) return null;
-  const doneCount = plan.days.filter((d) => completed.includes(d.id)).length;
-  const w = Math.round(Math.min(width * 0.8, HERO_MAX_WIDTH));
-  return (
-    // The card and the Start button did the same thing and were announced as two
-    // separate controls. The card stays tappable; only the button is announced.
-    <Tap onPress={() => onOpen(day.id)} scaleTo={0.98} style={[styles.emptyCard, { width: w, height: Math.round(w * 1.1) }]} accessible={false}>
-      <HeroArt exercise={planDayHero(day)} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={['rgba(0,0,0,0.1)', 'rgba(8,9,11,0.97)']} locations={[0.3, 0.85]} style={StyleSheet.absoluteFill} />
-      <View style={styles.emptyBottom}>
-        <Text variant="overline" tone="accent">
-          {plan.days.length > 1
-            ? `${doneCount} of ${plan.days.length} done${cycle ? ` · Round ${cycle + 1}` : ''}`
-            : 'Up next'}
-        </Text>
-        <Text variant="hero" style={{ marginTop: 6 }} numberOfLines={2}>
-          {displayTitle(day.title)}
-        </Text>
-        <Text variant="callout" tone="secondary" style={{ marginTop: 6 }} numberOfLines={2}>
-          {plan.title} · ~{day.estimated_minutes} min
-        </Text>
-        <Button
-          title={`Start ${day.label}`}
-          icon="play"
-          onPress={() => onOpen(day.id)}
-          size="md"
-          style={{ marginTop: space.lg }}
-        />
-        {/* Tapping the card only ever opened the next day; this is the way to any other. */}
-        <Tap feedback="opacity" hitSlop={8} onPress={onOpenPlan} style={{ marginTop: space.sm, alignSelf: 'center' }} accessibilityLabel="Pick another day">
-          <Text variant="subhead" tone="secondary">Pick another day</Text>
+    <View style={styles.card}>
+      <Text variant="subhead" tone="success">Plan complete</Text>
+      <Text variant="section">{plan.title}</Text>
+      <Text variant="callout" tone="secondary">{plural(plan.days.length, 'workout')} done{cycle > 1 ? ` · ${cycle} rounds` : ''}</Text>
+      <Button title="Repeat this plan" size="md" onPress={() => usePlanLibraryStore.getState().restartPlan(id)} />
+      {next ? (
+        <Tap feedback="opacity" style={styles.link} onPress={() => navigation.navigate('LibraryPlanDetail', { planId: next.id })}>
+          <Text variant="subhead" tone="accent">Try {next.title}</Text>
         </Tap>
-      </View>
-    </Tap>
-  );
-}
-
-function EmptyPlan({ title, body, action, onAction }: { title: string; body: string; action?: string; onAction?: () => void }) {
-  return (
-    <View style={[styles.restCard]}>
-      <Icon name="moon" size={30} color={color.textSecondary} />
-      <Text variant="headline" style={{ marginTop: space.md }}>
-        {title}
-      </Text>
-      <Text variant="callout" tone="secondary" align="center" style={{ marginTop: 6 }}>
-        {body}
-      </Text>
-      {action && onAction ? <Button title={action} variant="secondary" size="md" onPress={onAction} style={{ marginTop: space.lg }} /> : null}
+      ) : null}
+      <Tap feedback="opacity" onPress={browse} style={styles.link}>
+        <Text variant="subhead" tone="accent">Browse mission plans</Text>
+      </Tap>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.bg },
-  section: { paddingHorizontal: space.gutter, marginTop: space.sm, marginBottom: space.md },
-  brief: { marginHorizontal: space.gutter, marginBottom: space.lg, padding: space.lg, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: color.surface },
-  briefLink: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xs, paddingVertical: space.sm, marginTop: space.xs },
-  // Margins sit on the swipe wrapper so the space closes with the card.
-  weeklySpace: { marginHorizontal: space.gutter, marginTop: space.lg },
-  weekly: { padding: space.lg, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: color.surface, flexDirection: 'row', alignItems: 'center', gap: space.md },
-  chips: { paddingHorizontal: space.gutter, gap: 10, paddingBottom: space.md },
-  quick: { flexDirection: 'row', alignItems: 'center', paddingLeft: space.gutter },
-  quickThumb: { width: 96, height: 96, borderRadius: radius.md, borderCurve: 'continuous' },
-  quickBody: { flex: 1, flexDirection: 'row', alignItems: 'center', marginLeft: space.md, paddingRight: space.gutter, height: 128 },
-  quickDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
-  tool: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: radius.md },
-  toolIcon: {
-    width: 96,
-    height: 96,
-    borderRadius: radius.md,
-    borderCurve: 'continuous',
-    backgroundColor: color.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyCard: {
-    alignSelf: 'center',
-    borderRadius: radius.hero,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-    backgroundColor: color.surface,
-  },
-  emptyBottom: { position: 'absolute', left: space.xl, right: space.xl, bottom: space.xl },
-  restCard: {
-    marginHorizontal: space.gutter,
-    paddingVertical: space.xxxl,
-    paddingHorizontal: space.xl,
-    borderRadius: radius.hero,
-    borderCurve: 'continuous',
-    backgroundColor: color.surface,
-    alignItems: 'center',
-  },
+  card: { padding: space.md, gap: space.sm, backgroundColor: color.surface, borderRadius: radius.lg, borderCurve: 'continuous' },
+  copy: { flex: 1, gap: 2 },
+  link: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  weekly: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12, paddingHorizontal: space.md + 2 },
 });

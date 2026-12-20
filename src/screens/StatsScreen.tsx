@@ -53,7 +53,7 @@ export default function StatsScreen() {
 
   return (
     <View style={styles.screen}>
-      <NavHeader title="Stats" />
+      <NavHeader title="Mission records" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl }} showsVerticalScrollIndicator={false}>
         {isNew ? (
           <Text variant="callout" tone="secondary" style={styles.intro}>
@@ -103,7 +103,7 @@ export default function StatsScreen() {
             ))}
           </View>
         ) : (
-          <EmptyState icon="run" title="Your next adventure starts here" body="Record a run, ruck or hike from the + menu. Your route, stats and share card will be saved here." />
+          <EmptyState icon="run" title="Your next adventure starts here" body="Track a run, ruck or hike from Training tools. Your route, stats and share card will be saved here." />
         )}
 
         <Text variant="section" style={styles.h}>

@@ -68,7 +68,7 @@ export default function ServiceProfileScreen() {
       <NavHeader title="Service profile" />
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl, paddingHorizontal: space.md }} showsVerticalScrollIndicator={false}>
         <Text variant="callout" tone="secondary" style={styles.intro}>
-          Your branch sets the test on your Test tab. Scores are kept per test, so switching never erases them.
+          Your branch sets your fitness test. Scores are kept per test, so switching never erases them.
         </Text>
 
         <Choice label="Branch">
@@ -97,7 +97,7 @@ export default function ServiceProfileScreen() {
           ) : null}
         </Choice>
         <Text variant="footnote" tone="tertiary" style={styles.intro}>
-          The official score charts are normed by age and sex. Points on your Test tab are unofficial estimates.
+          The official score charts are normed by age and sex. Fitness test scores are unofficial estimates.
         </Text>
 
         <Choice label="Status">

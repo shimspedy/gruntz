@@ -7,8 +7,6 @@ import { startHealthSyncLifecycle } from '../services/healthSync';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import Animated, { FadeIn } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChallengeSheet } from '../components/ChallengeSheet';
 import { ReadinessSheet } from '../components/ReadinessSheet';
@@ -33,12 +31,8 @@ import ProfileScreen from '../screens/ProfileScreen';
 import ProgramDetailScreen from '../screens/ProgramDetailScreen';
 import ProgramSelectScreen from '../screens/ProgramSelectScreen';
 import RanksScreen from '../screens/RanksScreen';
-import FeedScreen from '../screens/FeedScreen';
-import PostDetailScreen from '../screens/PostDetailScreen';
-import AthleteProfileScreen from '../screens/AthleteProfileScreen';
-import ActivityScreen from '../screens/ActivityScreen';
-import ComposePostScreen from '../screens/ComposePostScreen';
 import RunTrackerScreen from '../screens/RunTrackerScreen';
+import StudioScreen from '../studio/StudioScreen';
 import ActivityHistoryScreen from '../screens/ActivityHistoryScreen';
 import ActivityDetailScreen from '../screens/ActivityDetailScreen';
 import ServiceProfileScreen from '../screens/ServiceProfileScreen';
@@ -46,8 +40,7 @@ import BackupScreen from '../screens/BackupScreen';
 import DataTransferScreen from '../screens/DataTransferScreen';
 import HealthSyncScreen from '../screens/HealthSyncScreen';
 import TeamScreen from '../screens/TeamScreen';
-import AthletesScreen from '../screens/AthletesScreen';
-import CommunitiesScreen from '../screens/CommunitiesScreen';
+import TeamWorkoutScreen from '../screens/TeamWorkoutScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import StatsScreen from '../screens/StatsScreen';
 import WeeklyDebriefScreen from '../screens/WeeklyDebriefScreen';
@@ -73,7 +66,6 @@ import { color } from '../ui/tokens';
 import { navigationRef } from './ref';
 import { useSavedNavigation } from './savedNavigation';
 import { BootFailure } from './BootFailure';
-import { TabBar } from './TabBar';
 import { createInitialLinkResolver } from './initialLink';
 import { usePlanLibraryStore } from '../store/usePlanLibraryStore';
 import { useExerciseLogStore } from '../store/useExerciseLogStore';
@@ -86,7 +78,6 @@ import { startRetentionLifecycle } from '../services/retentionLifecycle';
 import { trackRetentionEvent } from '../services/retentionAnalytics';
 import { resolveNotificationLink } from './notificationLink';
 import { startMetaInstallTracking } from '../services/metaInstallTracking';
-import { isMilitaryProfile } from '../features/serviceAudience';
 
 
 /** How long an entitlement check stays fresh before the next foreground re-checks. */
@@ -116,15 +107,24 @@ const getInitialLink = createInitialLinkResolver({
   clearNotification: () => Notifications.clearLastNotificationResponseAsync(),
 });
 
+// Keep existing notification and workout links pointing at the single training surface.
+function trainingLink(url: string): string;
+function trainingLink(url: string | null | undefined): string | null;
+function trainingLink(url: string | null | undefined) {
+  if (!url) return null;
+  if (/^gruntz:\/\/stats\/?$/i.test(url)) return 'gruntz://train?entry=stats';
+  return url.replace(/^gruntz:\/\/training(?=[/?#]|$)/i, 'gruntz://train');
+}
+
 const linking = {
   prefixes: ['gruntz://'],
-  getInitialURL: getInitialLink,
+  getInitialURL: async () => trainingLink(await getInitialLink()),
   subscribe(listener: (url: string) => void) {
-    const linkSub = Linking.addEventListener('url', ({ url }) => listener(url));
+    const linkSub = Linking.addEventListener('url', ({ url }) => listener(trainingLink(url)));
     const responseSub = Notifications.addNotificationResponseReceivedListener((response) => {
       const url = notificationUrl(response);
       if (url) {
-        listener(url);
+        listener(trainingLink(url));
         void Notifications.clearLastNotificationResponseAsync().catch(() => undefined);
       }
     });
@@ -142,9 +142,8 @@ const linking = {
         initialRouteName: 'Train' as const,
         screens: {
           Train: 'train',
-          Feed: 'feed',
-          // Only registered for Military Prep athletes; the link does not resolve
-          // for anyone else, so do not put it in general marketing.
+          Missions: 'missions',
+          Groups: 'groups',
           Test: 'test',
           Profile: 'profile',
         },
@@ -163,16 +162,11 @@ const linking = {
       ActivityDetail: 'activities/:sessionId',
       Settings: 'settings',
       Paywall: 'paywall',
-      // Social links only open a screen. Joining, following and posting still take a tap
-      // there, and the server decides what the signed-in athlete may see.
+      // An invitation opens the join sheet. Membership still requires confirmation.
       Team: 'team/:teamId',
       LeaderTools: 'join/:code',
-      Athletes: 'athletes',
       // Still `gruntz://ranks`, as it was when Ranks was a tab.
       Ranks: 'ranks',
-      PostDetail: 'post/:postId',
-      AthleteProfile: 'athlete/:userId',
-      Activity: 'activity',
     },
   },
 };
@@ -186,29 +180,25 @@ const theme = {
   colors: { ...DarkTheme.colors, primary: color.accent, background: color.bg, card: color.bg, text: color.text, border: color.line },
 };
 
+// Keep the established route names for saved links and returning from native sessions.
+// The training view owns the only tab bar. Native destinations go back to the same
+// mounted view, retaining its current page, open workout, scroll and nutrition diary.
 function MainTabs() {
-  const insets = useSafeAreaInsets();
-  // The branch fitness-test board only makes sense for Military Prep; everyone else gets Plans.
-  const military = useUserStore((s) => isMilitaryProfile(s.profile));
   return (
-    <Animated.View entering={FadeIn.duration(420)} style={styles.fill}>
-      <Tabs.Navigator
-        tabBar={(props) => <TabBar {...props} />}
-        screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg }, animation: 'none' }}
-      >
-        <Tabs.Screen name="Train" component={TrainScreen} />
-        <Tabs.Screen name="Feed" component={FeedScreen} />
-        {military ? <Tabs.Screen name="Test" component={TestScreen} /> : <Tabs.Screen name="Plans" component={PlanBrowseScreen} />}
-        <Tabs.Screen name="Profile" component={ProfileScreen} />
-      </Tabs.Navigator>
-      {/* Content scrolls under the status bar into black, never behind the clock. */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[color.bg, 'rgba(0,0,0,0.85)', 'rgba(0,0,0,0)']}
-        locations={[0, 0.6, 1]}
-        style={[styles.statusScrim, { height: insets.top + 14 }]}
-      />
-    </Animated.View>
+    <Tabs.Navigator
+      initialRouteName="Train"
+      backBehavior="initialRoute"
+      // Android can leave the training WebView black after reattaching a hidden tab.
+      detachInactiveScreens={Platform.OS !== 'android'}
+      tabBar={() => null}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.bg }, animation: 'none' }}
+    >
+      <Tabs.Screen name="Train" component={StudioScreen} />
+      <Tabs.Screen name="Missions" component={TrainScreen} />
+      <Tabs.Screen name="Groups" component={LeaderToolsScreen} />
+      <Tabs.Screen name="Test" component={TestScreen} />
+      <Tabs.Screen name="Profile" component={ProfileScreen} />
+    </Tabs.Navigator>
   );
 }
 
@@ -278,13 +268,8 @@ function AppStack() {
       <Stack.Screen name="TrainingPreferences" component={TrainingPreferencesScreen} />
       <Stack.Screen name="LeaderTools" component={LeaderToolsScreen} />
       <Stack.Screen name="Team" component={TeamScreen} />
-      <Stack.Screen name="Communities" component={CommunitiesScreen} />
-      <Stack.Screen name="Athletes" component={AthletesScreen} />
+      <Stack.Screen name="TeamWorkout" component={TeamWorkoutScreen} />
       <Stack.Screen name="Ranks" component={RanksScreen} />
-      <Stack.Screen name="PostDetail" component={PostDetailScreen} />
-      <Stack.Screen name="AthleteProfile" component={AthleteProfileScreen} />
-      <Stack.Screen name="Activity" component={ActivityScreen} />
-      <Stack.Screen name="ComposePost" component={ComposePostScreen} options={{ presentation: 'modal' }} />
       <Stack.Screen
         name="Sheet"
         component={SheetScreen}
@@ -578,5 +563,4 @@ export function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: color.bg },
   boot: { alignItems: 'center', justifyContent: 'center' },
-  statusScrim: { position: 'absolute', top: 0, left: 0, right: 0 },
 });

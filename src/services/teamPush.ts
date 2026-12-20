@@ -8,7 +8,7 @@ import { requestNotificationPermission } from './notifications';
 import { getSupabase } from './supabaseClient';
 
 /**
- * Push notifications for the social side: a teammate's chat line, a nudge, a new follower.
+ * Optional chat and nudge notifications for private teams.
  *
  * Off until the athlete turns it on. The phone's push token is stored against their
  * account only while it is on, and removed when they switch it off or sign out. Sending
@@ -22,7 +22,7 @@ async function deviceToken(): Promise<string | null> {
   const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId;
   if (!projectId || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return null;
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(TEAM_CHANNEL, { name: 'Teams and followers', importance: Notifications.AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync(TEAM_CHANNEL, { name: 'Group training', importance: Notifications.AndroidImportance.DEFAULT });
   }
   const { data } = await Notifications.getExpoPushTokenAsync({ projectId });
   return typeof data === 'string' && data.startsWith('ExponentPushToken[') ? data : null;

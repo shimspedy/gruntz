@@ -247,9 +247,10 @@ async function verifySignInCodeNow(email: string, code: string, generation: numb
     let lastBadCode = false;
     for (const type of OTP_TYPES) {
       if (generation !== sessionGeneration) return 'error';
-      const { error } = await supabase.auth.verifyOtp({ email: normalizedEmail, token, type });
+      const { data, error } = await supabase.auth.verifyOtp({ email: normalizedEmail, token, type });
       if (generation !== sessionGeneration) return 'error';
-      if (!error) return 'signed-in';
+      // A successful verification response can confirm an address without issuing a session.
+      if (!error) return data.session?.access_token && data.session.user?.id ? 'signed-in' : 'error';
 
       if (isBadCodeError(error.message)) {
         // Might just be the wrong type for this athlete — try the next one before
@@ -321,8 +322,7 @@ async function forgetAccountTeams(): Promise<void> {
   // silence. A forced sign-out or an offline one cannot reach the server, so the phone
   // itself stops receiving: the account that left must not keep buzzing it.
   await import('./teamPush').then((push) => push.silenceDevicePush()).catch(() => undefined);
-  // Posts fetched for that account must not stay readable by whoever holds the phone next.
-  await import('./feed').then((feed) => feed.clearFeedState()).catch(() => undefined);
+  await import('./accountMediaCache').then((cache) => cache.clearAccountMediaCache()).catch(() => undefined);
   try {
     const [{ useReadinessStore }, { useTeamInboxStore }] = await Promise.all([
       import('../store/useReadinessStore'),
@@ -604,6 +604,13 @@ export async function deleteAccount(): Promise<'deleted' | 'signed-out' | 'unava
       if (__DEV__) console.warn('[backup] deleteAccount failed', error);
       return 'error';
     }
+
+    // Bind local cleanup to the same verified ID even if someone signed in
+    // while the request ran. Ordinary sign-out and backup deletion keep it.
+    await import('../studio/erase').then(({ queueStudioErase }) => queueStudioErase([session.user.id]))
+      .catch(cleanupError => reportHandled(cleanupError, 'backup.deleteStudioData'));
+    await import('./studioServices').then(({ forgetStudioBilling }) => forgetStudioBilling(session.user.id))
+      .catch(cleanupError => reportHandled(cleanupError, 'backup.deleteStudioBinding'));
 
     // Server deletion is already committed. Cleanup failure cannot undo it, and
     // must not sign out a replacement account or report that deletion failed.

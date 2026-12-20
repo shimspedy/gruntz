@@ -1,8 +1,9 @@
 # Subscription and progress restore
 
-Gruntz Pro is tied to the athlete's Apple ID or Google account, not to a phone or a
-Gruntz login. RevenueCat (`react-native-purchases`) is the only source of truth; the
-app never validates receipts itself.
+The athlete's Apple ID or Google account owns their Gruntz Pro purchase.
+RevenueCat verifies store receipts. Local Pro works without a Gruntz login.
+Coach and optional Studio cloud storage require a signed-in Gruntz account
+and a server-side access check. See [Studio services](studio-services.md).
 
 ## How it works
 
@@ -48,8 +49,11 @@ Set in the RevenueCat dashboard:
    Real-time Developer Notifications), so grace, billing retry and refunds reach
    devices quickly.
 
-Athletes are anonymous RevenueCat App User IDs. When phone B restores the same store
-account, the purchase transfers to B's App User ID. Phone A's next check (live
+The SDK starts with an anonymous RevenueCat App User ID. After the trial,
+an athlete can approve connecting an existing subscription to their Gruntz
+account for Studio services. This uses a server-issued alias for that installation.
+It never triggers a purchase or restore. With the transfer setting above, when
+phone B restores the same store account, the purchase transfers to B's App User ID. Phone A's next check (live
 listener, launch or foreground) finds no `pro` entitlement at all and shows a calm
 sheet with a **Restore here** button that moves it back. Nothing on phone A is wiped.
 There is no device fingerprinting and reinstalling is never blocked: the store
@@ -79,7 +83,8 @@ other.
 ## Review notes (paste into App Store Connect / Play Console)
 
 > Gruntz Pro is an auto-renewing subscription sold through the App Store / Google
-> Play and managed by RevenueCat. Users do not need an account. "Restore purchases"
+> Play and managed by RevenueCat. Purchasing and restoring local Pro are available
+> to guests. Coach and optional Studio cloud sync require sign-in. "Restore purchases"
 > is on the first screen, on the paywall and in Settings. A subscription is active on
 > one device at a time: restoring it on another device moves it there, and the
 > previous device shows a message with a Restore button to move it back. No data is

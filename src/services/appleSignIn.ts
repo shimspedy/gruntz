@@ -22,6 +22,7 @@ export async function appleSignInAvailable(): Promise<boolean> {
  * raw value, so a token captured elsewhere cannot be replayed here.
  */
 export async function signInWithApple(): Promise<ProviderSignInResult> {
+  if (Platform.OS !== 'ios') return 'unavailable';
   try {
     const rawNonce = Array.from(await Crypto.getRandomBytesAsync(32), (byte) => byte.toString(16).padStart(2, '0')).join('');
     const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);

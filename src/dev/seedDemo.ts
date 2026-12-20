@@ -6,11 +6,8 @@ import { useSessionStore } from '../store/useSessionStore';
 import { useUserStore } from '../store/useUserStore';
 import { getLocalDateKey } from '../utils/dateKey';
 import { getLevelForXP, getRank } from '../utils/xp';
-import { setDemoPublicTeams, setDemoTeams } from '../services/teams';
+import { setDemoTeams } from '../services/teams';
 import { setDemoMessages } from '../services/teamChat';
-import { setDemoFeed, type FeedComment, type FeedPost } from '../services/feed';
-import { setDemoProfiles, type AthleteProfile } from '../services/athletes';
-import { setDemoActivity } from '../services/activity';
 import { saveRoute } from '../store/activityRoutes';
 import { useRoutineStore } from '../store/useRoutineStore';
 import type { RoutePoint } from '../types/activity';
@@ -156,8 +153,9 @@ export function seedDemo() {
 
   const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60000).toISOString();
   setDemoTeams([
-  {
+    {
       id: 'demo-team',
+      ptSupported: true, ptPlanId: 'gz-ruck-march-prep', ptNote: 'PT day 1 · Bring water and check in before training.',
       name: '2nd Platoon',
       inviteCode: 'RK7M4Q',
       isLeader: true,
@@ -174,11 +172,12 @@ export function seedDemo() {
     },
     {
       id: 'demo-team-2',
+      ptSupported: true, ptPlanId: 'gz-10k-builder', ptNote: 'PT day 3 · Saturday at 0700.',
       name: 'Saturday crew',
       inviteCode: 'HX4N7B',
       isLeader: false,
-      isPublic: true,
-      description: 'Open run and ruck group, every Saturday at 0700.',
+      isPublic: false,
+      description: '',
       members: [
         { userId: 'f', displayName: 'Priya', role: 'leader', sessions: 61, streak: 30, status: 'green', updatedAt: minutesAgo(20), isMe: false, weekSessions: 5, trainedToday: true, avatarUrl: null },
         { userId: 'me', displayName: 'Alex', role: 'member', sessions: claimed.size, streak: 12, status: 'green', updatedAt: minutesAgo(1), isMe: true, weekSessions: Math.min(4, claimed.size), trainedToday: true, avatarUrl: null },
@@ -192,51 +191,5 @@ export function seedDemo() {
     { id: 'm3', teamId: 'demo-team', userId: 'me', displayName: 'Alex', body: 'Good. Hydrate tonight, check in before you leave the house.', createdAt: minutesAgo(90), isMe: true, respect: 0, respected: false },
     { id: 'm4', teamId: 'demo-team', userId: 'c', displayName: 'Ortiz', body: 'Copy. Knee is holding up after the last one.', createdAt: minutesAgo(42), isMe: false, respect: 0, respected: false },
     { id: 'm5', teamId: 'demo-team-2', userId: 'f', displayName: 'Priya', body: 'Saturday is a 10K run then a 3 mile ruck. Pace is relaxed, nobody gets dropped.', createdAt: minutesAgo(400), isMe: false, respect: 0, respected: false },
-  ]);
-  setDemoPublicTeams([
-    { id: 'demo-team-2', name: 'Saturday crew', description: 'Open run and ruck group, every Saturday at 0700.', memberCount: 3, isMember: true },
-    { id: 'pub-1', name: 'OCS prep 2027', description: 'Working toward the Marine PFT and CFT together. All levels.', memberCount: 41, isMember: false },
-    { id: 'pub-2', name: 'Midwest ruckers', description: 'Weekly rucks, monthly 12-milers. Grand Rapids and around.', memberCount: 18, isMember: false },
-    { id: 'pub-3', name: 'Night shift', description: 'For people who train after 2200.', memberCount: 7, isMember: false },
-  ]);
-  const post = (id: string, name: string, level: number, rank: string, minutes: number, extra: Partial<FeedPost>): FeedPost => ({
-    id, userId: `demo-${name}`, displayName: name, level, rank, avatarUrl: null, kind: 'text', body: '', audience: 'everyone', workout: null,
-    photoUrl: null, createdAt: minutesAgo(minutes), reactions: {}, myReaction: null, commentCount: 0, isMine: false, isFollowing: false, authorFollowable: true, ...extra,
-  });
-  const comment = (id: string, name: string, minutes: number, body: string, parentId: string | null = null): FeedComment => ({
-    id, parentId, userId: `demo-${name}`, displayName: name, avatarUrl: null, body, createdAt: minutesAgo(minutes), isMine: false,
-  });
-  setDemoFeed({
-    posts: [
-      post('f1', 'Brooks', 14, 'Operator', 22, { kind: 'workout', body: 'Squat finally moved. Slept eight hours and it showed.', workout: { title: 'Lower Body Strength', minutes: 52, sets: 21, records: 2 }, reactions: { strong: 9, fire: 4, salute: 1 }, myReaction: 'strong', commentCount: 3, isFollowing: true }),
-      post('f2', 'Dana R.', 9, 'Cadet', 95, { body: 'Anyone else doing the 12-mile ruck this Saturday? Looking for a pace group around 15 min a mile.', reactions: { clap: 2 }, commentCount: 1 }),
-      post('f3', 'Ortiz', 11, 'Operator', 180, { kind: 'workout', workout: { title: 'Push-Up and Plank Builder', minutes: 28, sets: 12, records: 0 }, reactions: { fire: 3 } }),
-      post('f4', 'Priya', 22, 'Veteran', 400, { body: 'Thirty days straight. The trick was laying my kit out the night before.', reactions: { heart: 12, strong: 7, clap: 5 }, commentCount: 6, audience: 'followers', isFollowing: true }),
-      post('f5', 'Alex', 12, 'Operator', 600, { kind: 'workout', body: 'Short one before work.', workout: { title: 'Core and Mobility', minutes: 18, sets: 9, records: 0 }, isMine: true, reactions: { strong: 2 } }),
-    ],
-    comments: {
-      f1: [comment('c1', 'Dana R.', 18, 'Depth looked good too. What did you hit?'), comment('c2', 'Brooks', 15, '315 for five. Old best was 305.', 'c1'), comment('c3', 'Ortiz', 9, 'Strong. See you at 0600.')],
-      f2: [comment('c4', 'Priya', 60, 'In. I can hold 15s.')],
-    },
-  });
-  const profile = (name: string, level: number, rank: string, extra: Partial<AthleteProfile>): AthleteProfile => ({
-    userId: `demo-${name}`, displayName: name, level, rank, bio: '', avatarUrl: null, sessions: 40, streak: 6, weekSessions: 3,
-    lastTrainedAt: minutesAgo(30), postCount: 1, followerCount: 24, followingCount: 31, isMe: false, isFollowing: false, followsMe: false,
-    followable: true, discoverable: true, ...extra,
-  });
-  const profiles: Record<string, AthleteProfile> = {
-    me: profile('Alex', 12, 'Operator', { bio: 'Early lifts, weekend rucks. Working toward a 300 PFT.', isMe: true, followable: false, sessions: 86, streak: 12, followerCount: 18, followingCount: 27 }),
-    'demo-Brooks': profile('Brooks', 14, 'Operator', { bio: 'Squats, sleep, repeat. Ruck crew lead, Saturdays 0600.', isFollowing: true, followsMe: true, sessions: 152, streak: 21, followerCount: 212, followingCount: 88 }),
-    'demo-Dana R.': profile('Dana R.', 9, 'Cadet', { bio: 'Training for my first 12-miler.', sessions: 44, streak: 9 }),
-    'demo-Ortiz': profile('Ortiz', 11, 'Operator', { sessions: 39, streak: 14, followsMe: true }),
-    'demo-Priya': profile('Priya', 22, 'Veteran', { bio: 'Thirty days and counting. Kit out the night before.', isFollowing: true, sessions: 301, streak: 30, followerCount: 1204, followingCount: 140 }),
-  };
-  setDemoProfiles(profiles);
-  const base = { avatarUrl: null, commentId: null, reaction: null, body: '', postPreview: '', postKind: null, isFollowing: false, actorFollowable: true, unread: false } as const;
-  setDemoActivity([
-    { ...base, key: 'a1', kind: 'follow', actorId: 'demo-Ortiz', displayName: 'Ortiz', createdAt: minutesAgo(12), postId: null, unread: true },
-    { ...base, key: 'a2', kind: 'reaction', actorId: 'demo-Brooks', displayName: 'Brooks', createdAt: minutesAgo(40), postId: 'f5', reaction: 'strong', postPreview: 'Core and Mobility', postKind: 'workout', isFollowing: true, unread: true },
-    { ...base, key: 'a3', kind: 'comment', actorId: 'demo-Dana R.', displayName: 'Dana R.', createdAt: minutesAgo(180), postId: 'f5', body: 'Short and sharp. Same routine tomorrow?', postPreview: 'Core and Mobility', postKind: 'workout' },
-    { ...base, key: 'a4', kind: 'follow', actorId: 'demo-Priya', displayName: 'Priya', createdAt: minutesAgo(1500), postId: null, isFollowing: true },
   ]);
 }

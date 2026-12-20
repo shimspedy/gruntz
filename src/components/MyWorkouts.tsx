@@ -2,48 +2,34 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { EXERCISE_LIBRARY } from '../data/exerciseLibrary';
 import { getExerciseById, libraryExerciseId } from '../data/exercises';
 import { scheduleLabel } from '../screens/RoutineDetailScreen';
 import { routineMinutes, useRoutineStore, type Routine } from '../store/useRoutineStore';
 import { HeroArt } from '../ui/ExerciseArt';
-import { Icon } from '../ui/Icon';
 import { SectionTitle } from '../ui/Layout';
 import { Tap } from '../ui/Pressable';
 import { plural } from '../features/plan';
 import { Text } from '../ui/Text';
-import { haptic } from '../ui/haptics';
 import { color, radius, space } from '../ui/tokens';
 
 const W = 168;
 const H = 208;
 
-/** The user's own workouts: a "new" tile first, then each saved routine. */
+/** Existing mission workouts keep their original editor and schedule. */
 export function MyWorkouts() {
   const navigation = useNavigation();
   const routines = useRoutineStore((s) => s.routines);
 
-  const create = () => {
-    haptic.light();
-    useRoutineStore.getState().newDraft();
-    navigation.navigate('RoutineEditor');
-  };
-
+  if (!routines.length) return null;
   return (
     <View>
-      <SectionTitle title="My Workouts" style={styles.title} />
+      <SectionTitle
+        title="Saved workouts"
+        action="New routine"
+        onAction={() => navigation.navigate('Tabs', { screen: 'Train', params: { entry: 'routines' } })}
+        style={styles.title}
+      />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        <Tap onPress={create} scaleTo={0.96} style={styles.newTile} accessibilityLabel="Plan a new workout">
-          <View style={styles.plus}>
-            <Icon name="plus" size={26} color={color.text} weight="medium" />
-          </View>
-          <Text variant="headline" style={{ marginTop: space.md }}>
-            New workout
-          </Text>
-          <Text variant="footnote" tone="tertiary" align="center" style={{ marginTop: 4, paddingHorizontal: 12 }}>
-            Pick from {EXERCISE_LIBRARY.length} videos
-          </Text>
-        </Tap>
         {routines.map((r) => (
           <Animated.View key={r.id} entering={FadeIn.duration(240)}>
             <RoutineCard routine={r} onPress={() => navigation.navigate('RoutineDetail', { routineId: r.id })} />
@@ -78,18 +64,6 @@ function RoutineCard({ routine, onPress }: { routine: Routine; onPress: () => vo
 const styles = StyleSheet.create({
   title: { paddingHorizontal: space.gutter, marginTop: space.xxl, marginBottom: space.md },
   row: { paddingHorizontal: space.gutter, gap: 12 },
-  newTile: {
-    width: W,
-    height: H,
-    borderRadius: radius.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: color.lineStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  plus: { width: 52, height: 52, borderRadius: 26, backgroundColor: color.surface, alignItems: 'center', justifyContent: 'center' },
   card: { width: W, height: H, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: color.surface },
   cardCopy: { position: 'absolute', left: 14, right: 14, bottom: 14 },
 });

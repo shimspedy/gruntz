@@ -294,145 +294,17 @@ test('a finished workout posts to private teams only when switched on, as one pl
   assert.ok(sent.every((row) => row.body === 'Finished Back & Biceps · 42 min · 12 sets' && row.user_id === 'me'));
 });
 
-test('plan popularity only breaks ties between plans that already fit, and built-in programs get their own id', () => {
+test('account changes still clear downloaded pictures and prior sharing previews', async () => {
   const { createLoader } = require('./workout-test-utils.cjs');
-  const { popularityBonus } = createLoader({ '../data/workoutPlans': { allPlans: () => [], planExercises: () => ({}) } })('src/features/planRecommend.ts');
-  assert.equal(popularityBonus(undefined), 0);
-  assert.equal(popularityBonus(2), 0, 'fewer than three followers is never shown or counted');
-  assert.ok(popularityBonus(10) > 0 && popularityBonus(10) < popularityBonus(100));
-  assert.equal(popularityBonus(1_000_000), 1, 'a crowd cannot outweigh a goal match (three points)');
-
-  const noop = { subscribe() {}, getState: () => ({}) };
-  const { followedPlanId } = createLoader({
-    '../store/usePlanLibraryStore': { usePlanLibraryStore: noop }, '../store/useProgramStore': { useProgramStore: noop },
-    './athletes': {}, './planFollows': {}, './supabaseClient': {}, './teamPush': {},
-  })('src/services/socialStartup.ts');
-  assert.equal(followedPlanId('5-day-split', 'recon'), '5-day-split');
-  assert.equal(followedPlanId(null, 'recon'), 'program-recon');
-  assert.equal(followedPlanId(null, null), null);
-});
-
-test('feed: a reaction moves between emoji without double counting, and menu outcomes update the list', () => {
-  const { createLoader } = require('./workout-test-utils.cjs');
-  const { withReaction, applyPostChange } = createLoader({
-    'react-native': { ActionSheetIOS: {}, Alert: {}, Platform: { OS: 'ios' } },
-    '../services/athletes': {}, '../services/feed': { FEED_FAILURE: {} }, '../ui/haptics': { haptic: {} }, '../ui/Toast': { toast() {} },
-  })('src/hooks/usePostActions.ts');
-  const post = { id: 'p1', userId: 'a', reactions: { fire: 2 }, myReaction: null, isFollowing: false };
-  const fired = withReaction(post, 'fire');
-  assert.deepEqual([fired.reactions.fire, fired.myReaction], [3, 'fire']);
-  const switched = withReaction(fired, 'strong');
-  assert.deepEqual([switched.reactions.fire, switched.reactions.strong, switched.myReaction], [2, 1, 'strong']);
-  const cleared = withReaction(switched, null);
-  assert.deepEqual([cleared.reactions.fire, cleared.reactions.strong, cleared.myReaction], [2, 0, null]);
-  assert.equal(post.reactions.fire, 2, 'the post on screen is not mutated');
-
-  const posts = [post, { id: 'p2', userId: 'b', reactions: {}, myReaction: null, isFollowing: false }, { id: 'p3', userId: 'a', reactions: {}, myReaction: null, isFollowing: false }];
-  assert.deepEqual(applyPostChange(posts, { kind: 'removed', post }).map((p) => p.id), ['p2', 'p3']);
-  assert.deepEqual(applyPostChange(posts, { kind: 'author-removed', userId: 'a' }).map((p) => p.id), ['p2'], 'blocking removes every post by that athlete');
-  assert.deepEqual(applyPostChange(posts, { kind: 'following', userId: 'a', on: true }).map((p) => p.isFollowing), [true, false, true]);
-});
-
-test('feed: only a workout finished in the last 18 hours is offered for sharing, with bounded numbers', async () => {
-  const { createLoader } = require('./workout-test-utils.cjs');
-  const disk = new Map();
-  const { rememberWorkout, recentWorkout } = createLoader({
-    '@react-native-async-storage/async-storage': { __esModule: true, default: { getItem: async (k) => disk.get(k) ?? null, setItem: async (k, v) => { disk.set(k, v); } } },
-    './supabaseClient': { getSupabase: () => null },
-  })('src/services/feed.ts');
-  assert.equal(await recentWorkout(), null);
-  await rememberWorkout({ title: '  Lower Body  ', minutes: 42.4, sets: 99999, records: -3 });
-  assert.deepEqual(await recentWorkout(), { title: 'Lower Body', minutes: 42, sets: 1000, records: 0 });
-  disk.set('@gruntz_last_workout', JSON.stringify({ title: 'Old', minutes: 1, sets: 1, records: 0, at: Date.now() - 19 * 60 * 60 * 1000 }));
-  assert.equal(await recentWorkout(), null, 'yesterday\'s session is not today\'s post');
-  disk.set('@gruntz_last_workout', JSON.stringify({ title: 'Future', at: Date.now() + 60000 }));
-  assert.equal(await recentWorkout(), null);
-  disk.set('@gruntz_last_workout', '{not json');
-  assert.equal(await recentWorkout(), null);
-});
-
-test('feed: nothing fetched for one account stays on the phone after it leaves (audit run-9)', async () => {
-  const { createLoader } = require('./workout-test-utils.cjs');
-  const disk = new Map();
+  const removed = [];
   let cleared = 0;
-  const feed = createLoader({
-    '@react-native-async-storage/async-storage': { __esModule: true, default: { getItem: async (k) => disk.get(k) ?? null, setItem: async (k, v) => { disk.set(k, v); }, removeItem: async (k) => { disk.delete(k); } } },
-    './supabaseClient': { getSupabase: () => null },
+  const cache = createLoader({
+    '@react-native-async-storage/async-storage': { removeItem: async (key) => { removed.push(key); } },
     'expo-image': { Image: { clearMemoryCache: async () => { cleared += 1; }, clearDiskCache: async () => { cleared += 1; } } },
-  })('src/services/feed.ts');
-  feed.cachePosts([{ id: 'p1', body: 'followers only' }, { id: 'p2', body: 'another' }]);
-  await feed.rememberWorkout({ title: 'Lower Body', minutes: 40, sets: 12, records: 1 });
-  assert.equal(feed.cachedPost('p1').body, 'followers only');
-  assert.ok(await feed.recentWorkout());
-  const stamp = feed.feedChangeStamp();
-
-  await feed.clearFeedState();
-  assert.equal(feed.cachedPost('p1'), undefined);
-  assert.equal(feed.cachedPost('p2'), undefined);
-  assert.equal(await feed.recentWorkout(), null, 'the next account is not offered the previous one\'s workout');
-  assert.equal(cleared, 2, 'downloaded pictures are dropped from memory and disk');
-  assert.notEqual(feed.feedChangeStamp(), stamp, 'open feed screens know to reload');
-});
-
-test('feed: posting and commenting need the community rules accepted once per account', async () => {
-  const { createLoader } = require('./workout-test-utils.cjs');
-  const disk = new Map();
-  let user = 'athlete-a';
-  let answer = 'I agree';
-  let asked = 0;
-  const { ensureFeedRulesAccepted } = createLoader({
-    '@react-native-async-storage/async-storage': { __esModule: true, default: { getItem: async (k) => disk.get(k) ?? null, setItem: async (k, v) => { disk.set(k, v); } } },
-    'react-native': { Alert: { alert: (_t, _m, buttons) => { asked += 1; buttons.find((b) => b.text === answer).onPress(); } } },
-    '../utils/externalLinks': { openExternalUrl: async () => undefined },
-    './supabaseClient': { getSupabase: () => ({ auth: { getSession: async () => ({ data: { session: user ? { user: { id: user } } : null } }) } }) },
-  })('src/services/feedRules.ts');
-  answer = 'Cancel';
-  assert.equal(await ensureFeedRulesAccepted(), false, 'declining blocks the post');
-  answer = 'I agree';
-  assert.equal(await ensureFeedRulesAccepted(), true);
-  assert.equal(await ensureFeedRulesAccepted(), true);
-  assert.equal(asked, 2, 'asked until agreed, then never again for that account');
-  user = 'athlete-b';
-  assert.equal(await ensureFeedRulesAccepted(), true);
-  assert.equal(asked, 3, 'another account on the phone agrees for itself');
-  user = null;
-  assert.equal(await ensureFeedRulesAccepted(), false, 'signed out cannot post');
-});
-
-test('feed: a post fetched for an account that leaves mid-request is not cached for the next one (audit run-26)', async () => {
-  const { createLoader } = require('./workout-test-utils.cjs');
-  let release;
-  const row = {
-    id: 'p9', user_id: 'u1', display_name: 'Author', level: 3, rank: 'Recruit', avatar_version: 0, kind: 'text', body: 'followers only',
-    audience: 'followers', workout_title: null, workout_minutes: null, workout_sets: null, workout_records: null, photo_path: null,
-    created_at: '2026-12-07T00:00:00.000Z', reactions: {}, my_reaction: null, comment_count: 0, is_mine: false, is_following: true, author_followable: true,
-  };
-  const supabase = {
-    auth: { getSession: async () => ({ data: { session: { user: { id: 'viewer' } } } }) },
-    rpc: () => new Promise((resolve) => { release = () => resolve({ data: [row], error: null }); }),
-    storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) },
-  };
-  const feed = createLoader({
-    '@react-native-async-storage/async-storage': { __esModule: true, default: { getItem: async () => null, setItem: async () => {}, removeItem: async () => {} } },
-    './supabaseClient': { getSupabase: () => supabase },
-    'expo-image': { Image: { clearMemoryCache: async () => {}, clearDiskCache: async () => {} } },
-  })('src/services/feed.ts');
-
-  const pending = feed.fetchPost('p9');
-  await new Promise((resolve) => setImmediate(resolve));
-  await feed.clearFeedState();
-  release();
-  const late = await pending;
-  assert.equal(late.ok, false);
-  assert.equal(feed.cachedPost('p9'), undefined);
-
-  // With nobody leaving, the same request is answered and cached.
-  const again = feed.fetchPost('p9');
-  await new Promise((resolve) => setImmediate(resolve));
-  release();
-  const ok = await again;
-  assert.equal(ok.ok, true);
-  assert.equal(feed.cachedPost('p9').body, 'followers only');
+  })('src/services/accountMediaCache.ts');
+  await cache.clearAccountMediaCache();
+  assert.deepEqual(removed.sort(), ['@gruntz_last_workout', '@gruntz_plan_followers']);
+  assert.equal(cleared, 2);
 });
 
 test('weeks on target count whole weeks, so rest days never break the run', () => {

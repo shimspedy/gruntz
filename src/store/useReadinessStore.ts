@@ -79,13 +79,12 @@ interface ReadinessState {
   includeActivityRoutesInBackup: boolean;
   /** Off unless chosen: a finished workout posts its name, time and set count to the athlete's private teams. */
   shareWorkoutsWithTeams: boolean;
-  /** Off unless chosen: this phone receives pushes for team chat, nudges and new followers. */
+  /** Off unless chosen: this phone receives pushes for team chat and nudges. */
   teamNotifications: boolean;
   /** Off unless chosen: teammates see this athlete's test, estimated chart points and pass / not yet. */
   shareTestWithTeams: boolean;
-  /** Off unless chosen: other signed-in athletes can find this athlete by name and follow them. */
+  /** Legacy privacy flags, still scrubbed when switching accounts and restoring a backup. */
   discoverable: boolean;
-  /** Set once the athlete follows someone, so their own card stays current for the people they follow. */
   followsAthletes: boolean;
   /** The first team's name and code, kept for older builds; `teamCount` says how many there are. */
   teamName: string;
@@ -98,7 +97,7 @@ interface ReadinessState {
   saveTestAttempt: (testId: FitnessTestType, scores: Record<string, number>, recordedAt?: string) => boolean;
   setTrainingChoice: (mode: TrainingMode, date?: string) => void;
   setTargetScore: (eventId: string, value: number) => void;
-  setFieldPreference: (key: 'fieldMode' | 'audioCues' | 'keepScreenAwake' | 'batterySaver' | 'trimRouteEnds' | 'deployedMode' | 'shareTestWithTeams' | 'shareWorkoutsWithTeams' | 'teamNotifications' | 'discoverable' | 'followsAthletes', value: boolean) => void;
+  setFieldPreference: (key: 'fieldMode' | 'audioCues' | 'keepScreenAwake' | 'batterySaver' | 'trimRouteEnds' | 'deployedMode' | 'shareTestWithTeams' | 'shareWorkoutsWithTeams' | 'teamNotifications', value: boolean) => void;
   /**
    * Adds a summary. True only for a newly saved activity, so callers award lifetime
    * stats once. An activity with a route is refused: use `saveTrackedActivity`, which
