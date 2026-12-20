@@ -4,7 +4,7 @@ The bundled training log, food diary and plan browser work without a server logi
 
 ## Release setup
 
-Apply this release's [migration](../supabase/migrations/20261215180914_gruntz_studio_services.sql) to the **Gruntz** project before enabling the [gruntz-studio Edge Function](../supabase/functions/gruntz-studio/index.ts). Use the repository root when packaging the function because it imports shared, credential-free validation and Coach modules from `studio/api`. Keep [JWT verification](https://supabase.com/docs/guides/functions/auth-headers) enabled.
+Apply the three migrations ([services](../supabase/migrations/20261215180914_gruntz_studio_services.sql), [included share](../supabase/migrations/20261220184305_gruntz_studio_included_share.sql), [Pro names](../supabase/migrations/20261220184919_gruntz_pro_names.sql)) to the **Gruntz** project before enabling the [gruntz-pro Edge Function](../supabase/functions/gruntz-pro/index.ts). App versions up to 1.26.0 call the same function by its first name, `gruntz-studio`: keep that name deployed from the same source until those versions are retired. Use the repository root when packaging the function because it imports shared, credential-free validation and Coach modules from `studio/api`. Keep [JWT verification](https://supabase.com/docs/guides/functions/auth-headers) enabled.
 
 Configure these function secrets in Gruntz's secret manager. Keep all server keys out of the mobile app, Expo public environment, Studio frontend and Git.
 
@@ -40,8 +40,8 @@ Run with Node dependencies installed, Deno 2 and PostgreSQL 15 or newer. The SQL
 ```sh
 node --test tests/studio-services.test.cjs
 npm --prefix studio/frontend test -- src/components/TestPrep src/lib/gruntz-host.test.js
-supabase/tests/gruntz-studio-local.sh
-(cd supabase/functions/gruntz-studio && deno check --frozen index.ts && deno test --frozen service_test.ts)
+supabase/tests/gruntz-pro-local.sh
+(cd supabase/functions/gruntz-pro && deno check --frozen index.ts && deno test --frozen service_test.ts)
 ```
 
 Before release, verify the signed-in request and decline flows on native devices. Check a real Coach reply and a food estimate in staging, expired access, separate accounts on one device, two-device sync conflicts, and post-expiry export and deletion. Recheck the public privacy disclosures and store data forms for cloud data, AI input and billing identifiers before enabling services.

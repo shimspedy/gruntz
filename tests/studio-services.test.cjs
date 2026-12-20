@@ -21,7 +21,7 @@ function setup(t) {
   const old = globalThis.fetch;
   t.after(()=>{globalThis.fetch=old;});
   globalThis.fetch = async (url,options) => {
-    assert.equal(url,'https://example.invalid/functions/v1/gruntz-studio');
+    assert.equal(url,'https://example.invalid/functions/v1/gruntz-pro');
     assert.equal(options.headers.Authorization,'Bearer test-'+state.uid);
     const body = JSON.parse(options.body);
     state.calls.push(body);

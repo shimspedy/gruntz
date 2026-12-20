@@ -10,7 +10,7 @@ function services(url: string, key: string): Services {
   const db = createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
-  const data = (uid: string) => db.from('gruntz_studio_cloud').select('rev,wid,snapshot').eq('user_id', uid);
+  const data = (uid: string) => db.from('gruntz_pro_cloud').select('rev,wid,snapshot').eq('user_id', uid);
   return {
     apiKey: Deno.env.get('GRUNTZ_OPENAI_KEY') || '',
     revenueCatKey: Deno.env.get('GRUNTZ_REVENUECAT_SECRET') || '',
@@ -26,16 +26,16 @@ function services(url: string, key: string): Services {
       return { id: user.id, createdAt: user.created_at };
     },
     async reserve(uid, feature, included = false) {
-      const { data } = await db.rpc('gruntz_studio_reserve', { p_user: uid, p_feature: feature, p_included: included })
+      const { data } = await db.rpc('gruntz_pro_reserve', { p_user: uid, p_feature: feature, p_included: included })
         .throwOnError();
       return data === true;
     },
     async trial(uid, start) {
-      const { data } = await db.rpc('gruntz_studio_trial', { p_user: uid, p_start: start }).throwOnError();
+      const { data } = await db.rpc('gruntz_pro_trial', { p_user: uid, p_start: start }).throwOnError();
       return data === true;
     },
     async billingId(user_id, device_hash, create) {
-      const links = () => db.from('gruntz_studio_links');
+      const links = () => db.from('gruntz_pro_links');
       if (create) {
         // A retry can reuse this mapping but can never replace it.
         const { error } = await links().insert({ user_id, device_hash });
@@ -50,14 +50,14 @@ function services(url: string, key: string): Services {
         return (await data(uid).maybeSingle<Row>().throwOnError()).data;
       },
       async revision(user_id) {
-        return (await db.from('gruntz_studio_cloud').select('rev,wid').eq('user_id', user_id)
+        return (await db.from('gruntz_pro_cloud').select('rev,wid').eq('user_id', user_id)
           .maybeSingle<Pick<Row, 'rev' | 'wid'>>().throwOnError()).data;
       },
       async erase(user_id) {
-        await db.from('gruntz_studio_cloud').delete().eq('user_id', user_id).throwOnError();
+        await db.from('gruntz_pro_cloud').delete().eq('user_id', user_id).throwOnError();
       },
       async swap(user_id, existing, next) {
-        const table = db.from('gruntz_studio_cloud');
+        const table = db.from('gruntz_pro_cloud');
         if (!existing) {
           const { error } = await table.insert({ ...next, user_id });
           if (error?.code === '23505') return false;

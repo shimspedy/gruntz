@@ -37,7 +37,7 @@ async function send(uid: string, body: Data): Promise<Data> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), body.action === 'coach' ? 118_000 : 38_000);
   try {
-    const response = await fetch(SUPABASE_URL.replace(/\/+$/, '') + '/functions/v1/gruntz-studio', {
+    const response = await fetch(SUPABASE_URL.replace(/\/+$/, '') + '/functions/v1/gruntz-pro', {
       method: 'POST', credentials: 'omit', redirect: 'error', signal: controller.signal,
       headers: { Authorization: 'Bearer ' + session.access_token, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
