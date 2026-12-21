@@ -11,6 +11,19 @@ const ACCEPTED = {
   'GHSA-g3hv-75wg-m249': '2027-01-31',
   // glob <= 14.0.1. Same consumers and same reasoning; fixed only in glob 14.0.2+.
   'GHSA-3g3m-2fjr-6pw4': '2027-01-31',
+  // glob <= 14.0.5 and minimatch <= 11.0.7: two more advisories on the same build-time
+  // copies (Expo's config tooling, @bacons/apple-targets, ESLint). The patterns come from
+  // this repository's own config. Fixed only in majors Expo 57 has not adopted.
+  'GHSA-qxr8-q827-836c': '2027-01-31',
+  'GHSA-c6wh-w8c3-cv3g': '2027-01-31',
+  'GHSA-c859-jr93-m5j4': '2027-01-31',
+  // css-what < 8.1.0. App: pulled in by react-native-svg's CSS entry point
+  // (react-native-svg/css), which nothing in the app imports, so no selector is ever
+  // parsed. Website: svgo inside Astro's build, run on this repository's own SVG files.
+  // The fix is css-what 8, which css-select 5 does not accept.
+  'GHSA-4x64-245j-54h4': '2027-01-31',
+  'GHSA-2xp8-p559-r942': '2027-01-31',
+  'GHSA-9j36-46c5-8qff': '2027-01-31',
 };
 
 function advisories(prefix) {
